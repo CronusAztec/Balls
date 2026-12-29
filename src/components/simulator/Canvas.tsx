@@ -130,6 +130,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 import { HOUSE_COLORS, houseBallColor, houseRunColors, linkBaseColors, type RunBase, type RunColors } from "@/lib/houseColors"; // --- plate-redesign ---
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
+import { shrinkStage } from "./shrinkStage"; // --- plate-redesign ---
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
@@ -1612,6 +1613,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     };
     // --- end slow-motion --- (offline)
 
+    /** The page's background round this canvas' picture: in an export's bars, and in the strip and at the sides of the live stage's smaller picture (--- plate-redesign --- shrinkStage.ts). */
+    const paintGround = (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => {
+      bgPainter().paintExport(c, width, height, crop, backgroundLook());
+      if (engine.isFightLeagueMode()) flLayer.paintExportBackdrop(c, width, height, crop); // --- fl-overhaul --- (Stage 3) the stage in the bars, the 9:16 plates
+      if (engine.isBeatMachineMode()) machineLayer.paintExportBackdrop(c, width, height); // --- stage-fill --- (round two, B8) Beat Machines' stage in the bars
+    };
+
     const draw = (ts?: number) => {
       const now = offline ? offline.now() : (ts ?? performance.now()); // --- fast-render --- (offline: the export's clock) --- review fix (performance) --- (the rAF timestamp: vsync-aligned)
       // --- fast-render --- the page's canvas keeps its last frame while a fast export renders (the run is paused meanwhile)
@@ -2977,7 +2985,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- plate-redesign --- (Bullseye's first shot is one of several and Brick Smash's ball one of a crowd to come: no last
         // line, no lone tail and no launch ring for either)
         const houseCrowd = bullseyeView !== null || brView !== null;
-        if (!houseCrowd && balls.length === 1 && !pfView /* (Perfect Fit's anchor ball is not drawn: no last line, no tail, no launch ring) */) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
+        // (the escape replay shows the ball's last way itself: nothing is noted from it, and the line and its disc wait for its end)
+        if (replay) {
+          // (the path stays as the run left it)
+        } else if (!houseCrowd && balls.length === 1 && !pfView /* (Perfect Fit's anchor ball is not drawn: no last line, no tail, no launch ring) */) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
         else if (balls.length > 1 || (!houseVerdict && engine.getElapsedMs() < (housePath.ms[housePath.ms.length - 1] ?? 0))) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
         // --- plate-redesign --- (the pattern modes – Circle Illusion, Wave Tank, Sand Plate, Drawing Machines – draw their own
         // bodies, or none: the engine's ball there leaves no last line, no tail and no launch ring)
@@ -2986,7 +2997,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
         if (balls.length === 1) housePathRadius = balls[0].radius;
-        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() /* (Paint's still is its painting, Grow's the full disc, Lines' its string art) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */ && !mazeView /* (Maze: the ways through it are the lines) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
+        if (houseVerdict && houseLook && !replay && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() /* (Paint's still is its painting, Grow's the full disc, Lines' its string art) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */ && !mazeView /* (Maze: the ways through it are the lines) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
         // the feed's strength (houseFeed.ts): a lone ball's way for its longer tail, and its launch as one 3 px ring from
         // where it entered, so the first event of a clip is its first frame; a swarm keeps the engine's tails
         const tailMs = engine.getElapsedMs();
@@ -4896,23 +4907,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;
           headOnStageRef.current = false;
           if (stage && canvas.width > 0 && canvas.height > 0 /* (a canvas without a size cannot be copied) */) {
-            const w = canvas.width * stage.shrink;
-            const h = canvas.height * stage.shrink;
-            const x = (canvas.width - w) / 2;
-            const y = canvas.height - h;
-            ctx.save();
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.globalAlpha = 1;
-            ctx.globalCompositeOperation = "source-over";
-            ctx.shadowBlur = 0;
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = "high";
-            ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);
-            ctx.fillStyle = p.backgroundColor;
-            ctx.fillRect(0, 0, canvas.width, Math.ceil(y));
-            ctx.fillRect(0, Math.floor(y), Math.ceil(x), canvas.height - Math.floor(y));
-            ctx.fillRect(Math.floor(x + w), Math.floor(y), canvas.width - Math.floor(x + w), canvas.height - Math.floor(y));
-            ctx.restore();
+            shrinkStage(ctx, canvas, stage.shrink, paintGround);
             ctx.save();
             ctx.globalAlpha = 1;
             drawHead(ctx, block, stage.geometry);
@@ -5055,11 +5050,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         loopHudPicture: () => Math.abs(loopHudPictureRef.current), // --- hud-room ---
         hud: () => liveHud, // --- low-findings --- (the HUD the last frame reported, in canvas px)
         stepOnce: realTimeStepper.step, // --- slow-motion --- (a driver that paces the steps with the switch off: one whole step, its time scale)
-        paintBackground: (c, width, height, crop) => {
-          bgPainter().paintExport(c, width, height, crop, backgroundLook());
-          if (engine.isFightLeagueMode()) flLayer.paintExportBackdrop(c, width, height, crop); // --- fl-overhaul --- (Stage 3) the stage in the bars, the 9:16 plates
-          if (engine.isBeatMachineMode()) machineLayer.paintExportBackdrop(c, width, height); // --- stage-fill --- (round two, B8) Beat Machines' stage in the bars
-        },
+        paintBackground: paintGround,
         ready: () => {
           const pics = picturesRef.current;
           return clipFontsLoaded() /* --- plate-redesign --- (the clip's faces: no first frame in a stand-in face) */ && (!pics.ballImage || imageLoadedRef.current) && (!pics.paintPicture || !!paintImageRef.current) && (!pics.backgroundImage || !!bgImageRef.current) && (!engine.isFightLeagueMode() || flFontsLoaded()); // (--- fl-overhaul --- Fight League's fonts)
