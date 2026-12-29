@@ -1035,8 +1035,13 @@ describe("the editor's failures, progress and preview", () => {
         expect(attrOf(tag, "aria-label"), `${locale} ${testId}`).toBe(name);
         expect(attrOf(tag, "aria-valuetext"), `${locale} ${testId}`).toBe(value);
       }
-      // the value shown beside each slider is the one said
-      for (const [, name, value] of sliders.slice(1)) expect(html, `${locale} ${name}`).toContain(`<span>${name}</span><span class="tabular-nums text-ink">${value}</span>`);
+      // the value on each slider's own line is the one said (--- plate-redesign --- the field draws its number and unit, and the
+      // label holds the whole value for a screen reader; one the field cannot say, the crop-in's share, stands beside it in words)
+      for (const [testId, name, value] of sliders.slice(1)) {
+        const look = testId === "clip-edit-zoom" ? "num shrink-0 text-sm text-ink-3" : "num sr-only";
+        expect(html, `${locale} ${name}`).toContain(`<span class="flex min-w-0 items-center">${name}</span><span class="${look}">${value}</span>`);
+      }
+      expect(html.match(/data-field-unit=""[^>]*>s</g), locale).toHaveLength(3);
     }
   });
 

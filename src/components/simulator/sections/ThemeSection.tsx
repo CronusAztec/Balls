@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Tooltip from "../Tooltip";
-import { ColorPicker, dropZone, Searchable, Slider, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
+import { dropZone, Searchable, Slider, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look ---
 import { BACKGROUND_TYPES, PARTICLE_STYLES, THEMES, isThemeIntact, normalizeHexColor, plainLookPatch, themeById, themePatch, type BackgroundType, type ParticleStyle, type Theme } from "@/lib/themes";
@@ -154,10 +154,6 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
             <div>
               <ColorRow label={t("themeBgTop")} value={hex(colors[0])} onChange={(v) => setColor(0, v)} />
               <ColorRow label={t("themeBgBottom")} value={hex(colors[1])} onChange={(v) => setColor(1, v)} />
-              <div className="space-y-1">
-                <span className="text-xs text-ink-3">{t("themeBgBottom")}</span>
-                <ColorPicker value={hex(colors[1])} onChange={(v) => setColor(1, v)} label={t("themeBgBottom")} />
-              </div>
             </div>
           )}
           {s.backgroundType === "image" &&
