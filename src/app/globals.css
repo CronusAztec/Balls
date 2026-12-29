@@ -3220,9 +3220,10 @@ header:has([inert] [data-pending]) {
   .gallery-tab {
     border-bottom-color: Canvas;
   }
+  /* (.studio-rail-under: a group that is open under the one the panel shows. The rail marks one) */
   :is([aria-checked="true"], [aria-pressed="true"]) > .switch-track,
   input[type="checkbox"].switch:checked,
-  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], :has(> .switch-track)),
+  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], .studio-rail-under, :has(> .switch-track)),
   :checked ~ .chip-mode,
   :checked ~ .gallery-tab {
     forced-color-adjust: none;
@@ -3231,7 +3232,7 @@ header:has([inert] [data-pending]) {
     color: HighlightText;
   }
   /* (a count or a mark inside keeps no colour of its own there) */
-  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], :has(> .switch-track)) *,
+  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], .studio-rail-under, :has(> .switch-track)) *,
   :checked ~ :is(.chip-mode, .gallery-tab) * {
     color: inherit;
   }

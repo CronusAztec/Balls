@@ -46,6 +46,8 @@ describe("the studio's access rules", () => {
     const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
     for (const rule of ['input[type="range"]', ".switch-knob", '[aria-pressed="true"]', "Highlight", "CanvasText"]) expect(forced).toContain(rule);
     expect(read("src/components/simulator/ControlPrimitives.tsx")).toMatch(/switch-track[\s\S]*switch-knob/);
+    // (the rail marks one group there too: "Mode" stays open under the panel shown and was lit beside it)
+    expect(forced.split(':not([role="switch"], .studio-rail-under, :has(> .switch-track))')).toHaveLength(3);
   });
 
   it("an info icon is a button with the page's name for it and the bubble as its description", () => {
