@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { drawUncapHud, type UncapLabels } from "@/components/simulator/uncapRenderer";
+import { BounceMathLayer, DEFAULT_BOUNCE_MATH_LABELS } from "@/components/simulator/bounceMathRenderer";
+import { DEFAULT_UNLIMITED_LABELS, UnlimitedLayer, type RealTimeState } from "@/components/simulator/unlimitedRenderer";
+import type { BounceMathView } from "@/lib/physics/bounceMathRuntime";
+import type { UnlimitedView } from "@/lib/physics/limits";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { CLIP } from "@/lib/clipLook";
 import { beginHead, emptyHead, endHead } from "@/lib/recording/headBlock";
@@ -64,6 +68,21 @@ describe("the readouts of a run past its sliders", () => {
       const { drawn } = run(wordsOf(m as typeof en), 1870);
       endHead();
       expect(drawn[1].text, locale).toBe(said);
+    }
+  });
+
+  it("writes the Show values chips and the real-time badge with the frame's own decimal mark", () => {
+    const view = { active: true, showValues: true, hasBall: true, bounciness: 0.95, color: "#ffffff", speed: 412, size: 12.5, gravity: 1.5, balls: 1, timeScale: 1, thickness: NaN, wobble: NaN, damping: 0, trail: 0, fires: [3], totalFires: 3, lastFireMs: -1000, lastRule: -1 } as unknown as BounceMathView;
+    const slow = { slow: true, ratio: 0.4 } as RealTimeState;
+    for (const [locale, mark] of [[null, "."], ["en", "."], ["pl", ","], ["es", ","]] as const) {
+      const { ctx } = fakeCanvas(1080, 1080);
+      const g = ctx as unknown as CanvasRenderingContext2D;
+      if (locale) beginHead(emptyHead(), undefined, locale);
+      new BounceMathLayer().drawHud(g, view, DEFAULT_BOUNCE_MATH_LABELS, { x0: 0, y0: 0, side: 1080, bottom: 1080, top: 0, toTop: false }, 0);
+      new UnlimitedLayer().drawHud(g, { on: false } as UnlimitedView, slow, DEFAULT_UNLIMITED_LABELS, 0, 0, 1080, 0, 0, true);
+      endHead();
+      const words = ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]));
+      for (const part of ["0.95", "12.5", "1.5", "x0.4 "]) expect(words.join("|"), `${locale} ${part}`).toContain(part.replace(".", mark));
     }
   });
 });

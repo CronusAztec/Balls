@@ -38,6 +38,12 @@ export function splitTile(width: number, height: number): SplitTile {
   };
 }
 
+/** Where in a `width` × `height` tile's own picture the point lies that the tile shows at `x` (the picture may be smaller, under a strip). */
+export function splitTileX(x: number, width: number, height: number): number {
+  const { picture } = splitTile(width, height);
+  return ((x - picture.x) * width) / picture.width;
+}
+
 /** The size of an arena's name in its tile: smaller in a strip, where the head block's words stand under it. */
 export function splitLabelSize(width: number, height: number, strip: boolean): number {
   return strip ? Math.max(8, 0.052 * Math.min(width, height)) : Math.max(10, Math.min(26, 0.07 * Math.min(width, height)));

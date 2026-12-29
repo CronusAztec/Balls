@@ -14,8 +14,8 @@ import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
 import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
 import { drawHead, headPreview, headStage, localDecimals, publishHead, publishedHead, type HeadFrame } from "@/lib/recording/headBlock"; // --- plate-redesign ---
-import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead } from "@/lib/recording/splitHeads"; // --- plate-redesign ---
-import { paintAround, shrinkStage, shrunkCrop, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
+import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead, splitTileX } from "@/lib/recording/splitHeads"; // --- plate-redesign ---
+import { paintAround, shrinkStage, shrunkCrop, unshrunkX, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
 import { FrameGate } from "./renderBudget"; // --- review fix (performance) ---
 import { RealTimeLanes, type RealTimeInput } from "@/lib/simulation/realTime"; // --- slow-motion ---
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
@@ -119,6 +119,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
   // --- plate-redesign --- (whether the last frame made its picture smaller for the race's hook, and until when none does)
   const headOnStageRef = useRef(false);
   const headOffUntilRef = useRef(0);
+  const stageShrinkRef = useRef(1); // (pictureX(): how much smaller the last frame drew its picture)
   const songProgressRef = useRef<number | null>(null);
   const captionLayerRef = useRef<CaptionLayer | null>(null);
   const painterRef = useRef<BackgroundPainter | null>(null);
@@ -210,6 +211,13 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
     prepareRecording: () => {
       headOffUntilRef.current = performance.now() + HEAD_OFF_MS;
       return headOnStageRef.current;
+    },
+    // (the pointer steers the first arena, whose picture may be smaller in its tile)
+    pictureX: (x: number) => {
+      const on = unshrunkX(x, world?.width ?? 0, stageShrinkRef.current);
+      const first = slotsRef.current[0]?.renderer;
+      const vp = viewports[0];
+      return vp && first && publishedHead(first.canvas) ? vp.x + splitTileX(on - vp.x, vp.width, vp.height) : on;
     },
     setAudioIntensity: () => {},
     setSongProgress: (v: number | null) => {
@@ -556,12 +564,14 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       // there is one, else in a strip that the finished picture, drawn a little smaller, leaves above it. Never in a square that
       // is being recorded: the compositor draws it there
       headOnStageRef.current = false;
+      stageShrinkRef.current = 1;
       if (stageHead) {
         const preview = headPreview(W, H, side, oy + side / 2);
         const strip = !recordingRef.current && now >= headOffUntilRef.current && canvas.width > 0 && canvas.height > 0 ? headStage(W, H, side, oy + side / 2) : null;
         const ground: GroundPainter = (c, width, height, crop) => slots[0]?.renderer?.paintBackground(c, width, height, crop);
         if (strip) {
           shrinkStage(ctx, canvas, strip.shrink, ground);
+          stageShrinkRef.current = strip.shrink;
           drawHead(ctx, stageHead, strip.geometry);
           liveHud.topBand(strip.bottom);
           headOnStageRef.current = true;

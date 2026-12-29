@@ -288,7 +288,7 @@ export function fillResultLine(template: string, view: BlueprintView, labels: Bl
       case "winner":
         return r.winner >= 0 ? (names[r.winner] ?? bp.look.teamNames[r.winner] ?? `${r.winner + 1}`) : labels.nobody;
       case "time":
-        return `${endTimeTenths(r.timeSec).toFixed(1)} s`; // --- review fix (blueprint) --- (the frozen HUD clock's rounding)
+        return localDecimals(`${endTimeTenths(r.timeSec).toFixed(1)} s`, headOpen()?.locale) /* --- plate-redesign --- (the head block's decimal mark) */; // --- review fix (blueprint) --- (the frozen HUD clock's rounding)
       case "balls":
         return String(view.balls);
       case "escaped":

@@ -17,6 +17,11 @@ export function shrunkCrop(sw: number, sh: number, x: number, y: number, scale: 
   return { sx, sy, side, dx: x + sx * scale, dy: y + sy * scale, dw: side * scale, dh: side * scale, sourceWidth: sw, sourceHeight: sh };
 }
 
+/** Where in a picture `width` wide the point lies that the stage shows at `x`, once the picture is drawn `shrink` times its size at the middle. */
+export function unshrunkX(x: number, width: number, shrink: number): number {
+  return shrink > 0 ? width / 2 + (x - width / 2) / shrink : x;
+}
+
 /** The background of a `width` × `height` frame everywhere but in the rectangle where its picture lies. */
 export function paintAround(ctx: CanvasRenderingContext2D, width: number, height: number, hole: { x: number; y: number; width: number; height: number }, crop: RecordingCrop, ground: GroundPainter): void {
   ctx.save();

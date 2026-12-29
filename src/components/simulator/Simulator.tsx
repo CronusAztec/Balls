@@ -2268,7 +2268,8 @@ export default function Simulator() {
       const rect = canvas.getBoundingClientRect();
       const f = engine.getPaddleView().field;
       // --- world --- the pointer in world px (the canvas draws the fixed world at the frame's scale)
-      const px = (e.clientX - rect.left) / Math.max(1e-6, liveWorldOf(rect).scale);
+      const seen = (e.clientX - rect.left) / Math.max(1e-6, liveWorldOf(rect).scale);
+      const px = canvasRef.current?.pictureX?.(seen) ?? seen; // --- plate-redesign --- (the stage may draw its picture smaller, under the head block)
       // --- split-screen --- during a race the first arena is drawn scaled into its viewport (world px)
       const vp = splitRunnerRef.current?.isActive() ? splitRunnerRef.current.viewports()[0] : undefined;
       const x = vp ? (px - vp.x) / vp.scale : px;

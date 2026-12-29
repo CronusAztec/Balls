@@ -130,7 +130,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 import { HOUSE_COLORS, houseBallColor, houseRunColors, linkBaseColors, type RunBase, type RunColors } from "@/lib/houseColors"; // --- plate-redesign ---
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { shrinkStage } from "./shrinkStage"; // --- plate-redesign ---
+import { shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
@@ -427,6 +427,11 @@ export interface CanvasHandle {
    * waits for one drawn frame when it did.
    */
   prepareRecording?: () => boolean;
+  /**
+   * --- plate-redesign --- The world x under a pointer at `x` (world px of the visible canvas), where the house look's live
+   * stage draws its picture smaller under the head block's strip: what is steered by hand follows the picture as it is seen.
+   */
+  pictureX?: (x: number) => number;
   /**
    * --- run-verdict --- (round four M3.3) The title of the verdict the canvas drew ("BLUE STAYS IN", "RED WINS!"), "" for none:
    * Mode Lab's end banner, a mode's end banner (the last of the stack) or the verdict plate a mode draws itself (the arenas' winner
@@ -817,6 +822,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   // pixels, and until when it stays off for a recording that is about to start)
   const headOnStageRef = useRef(false);
   const headOffUntilRef = useRef(0);
+  const stageShrinkRef = useRef(1); // (pictureX(): how much smaller the last frame drew its picture)
   /** --- captions --- performance.now() when the current recording started, and the export frame it records into. */
   const clipStartRef = useRef(0);
   /** --- review fix (modes-gerald-odd) --- the camera's slow-motion lag when the recording started (the clip clock subtracts what it adds since). */
@@ -1060,6 +1066,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       headOffUntilRef.current = performance.now() + HEAD_OFF_MS;
       return headOnStageRef.current;
     },
+    pictureX: (x: number) => unshrunkX(x, sizeRef.current.width, stageShrinkRef.current), // --- plate-redesign ---
     noteWallBreak: () => facesRef.current?.noteWallBreak(), // --- gerald-faces ---
     // --- themes
     paintRecordingBackground: (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => {
@@ -4906,8 +4913,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const headOff = !offline && performance.now() < headOffUntilRef.current;
           const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;
           headOnStageRef.current = false;
+          stageShrinkRef.current = 1;
           if (stage && canvas.width > 0 && canvas.height > 0 /* (a canvas without a size cannot be copied) */) {
             shrinkStage(ctx, canvas, stage.shrink, paintGround);
+            stageShrinkRef.current = stage.shrink;
             ctx.save();
             ctx.globalAlpha = 1;
             drawHead(ctx, block, stage.geometry);
@@ -4927,6 +4936,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           setCanvasData("head", `${block.verdict ? block.verdict.text : block.hook}|${block.counter ? [block.counter.label ?? "", block.counter.value, block.counter.unit ?? ""].join(";") : block.note}`);
         } else {
           headOnStageRef.current = false;
+          stageShrinkRef.current = 1;
           clearRingData("head"); // (the helper that takes a data-* attribute off)
         }
       }

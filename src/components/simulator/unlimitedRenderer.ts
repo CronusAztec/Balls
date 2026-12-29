@@ -22,6 +22,7 @@ import type { RealTimeTick } from "@/lib/simulation/realTime"; // --- slow-motio
 import { formatHuge } from "@/lib/unlimited";
 import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont } from "./clipType"; // --- plate-redesign ---
+import { headOpen, localDecimals } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 
 export interface UnlimitedLabels {
   /** "x{ratio} real time" – the run plays slower than asked. */
@@ -215,6 +216,7 @@ export class UnlimitedLayer {
     if (time.slow) badges.push({ text: labels.realTime(formatRealTime(time.ratio)), color: CLIP.bone, pulse: false });
     if (view.on && view.crowd > 0) badges.push({ text: labels.balls(formatHuge(view.crowd + view.objects)), color: CLIP.bone, pulse: false });
     if (badges.length === 0) return;
+    for (const badge of badges) badge.text = localDecimals(badge.text, headOpen()?.locale); // --- plate-redesign --- (the house look: one decimal mark in a frame)
     ctx.save();
     const fs = Math.max(11, 0.032 * side);
     const pad = 0.025 * side;

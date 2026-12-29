@@ -4,12 +4,15 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawHead, emptyHead, headStage, type HeadFrame } from "@/lib/recording/headBlock";
-import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead } from "@/lib/recording/splitHeads";
+import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead, splitTileX } from "@/lib/recording/splitHeads";
 import { arenaViewports, bannerAnchor } from "@/lib/splitScreen";
-import { shrinkStage, shrunkCrop } from "@/components/simulator/shrinkStage";
-import { fakeCanvas } from "./fakeCanvas";
+import { shrinkStage, shrunkCrop, unshrunkX } from "@/components/simulator/shrinkStage";
+import { BackgroundPainter } from "@/components/simulator/themeRenderer";
+import { fakeCanvas, fakeDocument } from "./fakeCanvas";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const head = (over: Partial<HeadFrame>): HeadFrame => ({ ...emptyHead(), ...over });
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
@@ -105,5 +108,40 @@ describe("the background round the live stage's smaller picture", () => {
     const canvas = read("src/components/simulator/Canvas.tsx");
     expect(canvas).toMatch(/shrinkStage\(ctx, canvas, stage\.shrink, paintGround\)/);
     expect(canvas).toMatch(/paintBackground: paintGround,/);
+  });
+});
+
+describe("a pointer over a smaller picture", () => {
+  it("finds the place of the picture it stands on, on the stage and in an arena's tile", () => {
+    // (the stage's picture lies at the middle of its bottom edge: its left wall, its middle and its right wall)
+    for (const at of [0, 175, 400, 800]) expect(unshrunkX(400 + (at - 400) * 0.88, 800, 0.88)).toBeCloseTo(at, 9);
+    expect(unshrunkX(123, 800, 1)).toBe(123);
+    for (const [w, h] of [[540, 540], [1080, 540], [540, 1080]] as const) {
+      const { picture } = splitTile(w, h);
+      for (const share of [0, 0.25, 0.5, 1]) expect(splitTileX(picture.x + share * picture.width, w, h), `${w}x${h}`).toBeCloseTo(share * w, 9);
+    }
+  });
+
+  it("is what steers the paddle by hand: the page asks the stage, which follows its own last frame", () => {
+    const page = read("src/components/simulator/Simulator.tsx");
+    expect(page).toContain("const px = canvasRef.current?.pictureX?.(seen) ?? seen;");
+    for (const file of ["Canvas.tsx", "splitScreenCanvas.tsx"]) expect(read(`src/components/simulator/${file}`), file).toMatch(/stageShrinkRef\.current = 1;[\s\S]*stageShrinkRef\.current = (?:stage|strip)\.shrink;/);
+  });
+});
+
+describe("a picture as the background of a split screen", () => {
+  it("is blurred once a size, however many sizes a frame asks for: the stage, a tile and a recording", () => {
+    const doc = fakeDocument();
+    vi.stubGlobal("document", doc);
+    const image = { naturalWidth: 400, naturalHeight: 300, width: 400, height: 300 } as unknown as HTMLImageElement;
+    const look = { type: "image" as const, colors: ["#000000", "#000000"], image, dim: 0.2 };
+    const painter = new BackgroundPainter();
+    const { ctx } = fakeCanvas(1080, 1920);
+    const paint = (w: number, h: number, picture = image) => painter.paintExport(ctx as unknown as CanvasRenderingContext2D, w, h, shrunkCrop(w, h, 0, 0, 1), { ...look, image: picture });
+    for (let frame = 0; frame < 5; frame++) for (const [w, h] of [[225, 225], [800, 450], [1080, 1920]]) paint(w, h);
+    expect(doc.made).toHaveLength(3);
+    // another picture starts over
+    paint(225, 225, { ...image } as HTMLImageElement);
+    expect(doc.made).toHaveLength(4);
   });
 });

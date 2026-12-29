@@ -30,6 +30,9 @@ function drawCover(g: CanvasRenderingContext2D, image: HTMLImageElement, w: numb
   g.drawImage(image, (w - iw * fit) / 2, (h - ih * fit) / 2, iw * fit, ih * fit);
 }
 
+/** --- plate-redesign --- How many sizes of the blurred copy a painter keeps: the live stage, a tile of a split screen and a recording. */
+const BACKDROPS_KEPT = 3;
+
 function makeCanvas(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = Math.max(1, w);
@@ -52,9 +55,8 @@ export class BackgroundPainter {
   private layer: HTMLCanvasElement | null = null;
   private layerKey = "";
   private layerImage: HTMLImageElement | null = null;
-  /** A blurred, darker full-frame copy for the letterbox bars of an export. */
-  private backdrop: HTMLCanvasElement | null = null;
-  private backdropKey = "";
+  /** Blurred, darker full-frame copies for the letterbox bars of an export, one a frame size (--- plate-redesign --- a split screen's tile, its stage and its recording ask for theirs in one frame: a single copy would be blurred again each time). */
+  private readonly backdrops = new Map<string, HTMLCanvasElement>();
   private backdropImage: HTMLImageElement | null = null;
 
   /**
@@ -145,7 +147,10 @@ export class BackgroundPainter {
     const { w: iw, h: ih } = imageSize(image);
     if (!(iw > 0 && ih > 0)) return null;
     const key = `${w}x${h}|${dim.toFixed(3)}`;
-    if (this.backdrop && this.backdropImage === image && this.backdropKey === key) return this.backdrop;
+    if (this.backdropImage !== image) this.backdrops.clear();
+    this.backdropImage = image;
+    const kept = this.backdrops.get(key);
+    if (kept) return kept;
     const c = makeCanvas(w, h);
     const g = c.getContext("2d");
     if (!g) return null;
@@ -159,9 +164,11 @@ export class BackgroundPainter {
     if (typeof g.filter === "string") g.filter = "none";
     g.fillStyle = `rgba(0, 0, 0, ${Math.min(1, dim + (1 - dim) * 0.35).toFixed(3)})`;
     g.fillRect(0, 0, w, h);
-    this.backdrop = c;
-    this.backdropImage = image;
-    this.backdropKey = key;
+    for (const oldest of this.backdrops.keys()) {
+      if (this.backdrops.size < BACKDROPS_KEPT) break;
+      this.backdrops.delete(oldest);
+    }
+    this.backdrops.set(key, c);
     return c;
   }
 }
