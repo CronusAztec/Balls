@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DM_HARMONOGRAPH_LOOK, DM_ORBITS_LOOK, DrawingMachineLayer } from "@/components/simulator/drawingMachineRenderer";
+import { DM_HOUSE_CHORD_ALPHA, DM_HARMONOGRAPH_LOOK, DM_ORBITS_LOOK, DrawingMachineLayer, dmChordInk, rampPalette } from "@/components/simulator/drawingMachineRenderer";
 import { houseNoteColor } from "@/components/simulator/houseEvents";
 import { IllusionLayer, illusionHouseHook, illusionHouseSecondsToLine, stageReveal, type IllusionRenderOptions } from "@/components/simulator/illusionRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -509,7 +509,7 @@ describe("Drawing Machines in the house look", () => {
     return { ctx, drawn };
   };
 
-  it("keeps its own colours and leaves the sky to the frame's ground", () => {
+  it("draws the years through the look's one ramp and leaves the sky to the frame's ground", () => {
     vi.stubGlobal("document", { createElement: () => fakeCanvas(8, 8) });
     const engine = engineOf(START.drawingMachine);
     run(engine, 2);
@@ -524,8 +524,33 @@ describe("Drawing Machines in the house look", () => {
     const light = (d: Drawn) => d.name === "fill" && (d.fill === DM_ORBITS_LOOK.sunGlow || d.alpha !== 1);
     expect(own.drawn.filter(light).length).toBe(5);
     expect(house.drawn.filter(light)).toEqual([]);
-    expect(house.drawn.length).toBe(own.drawn.length - 6);
-    expect(drawnOf(house)).toEqual(drawnOf({ ...own, drawn: own.drawn.filter((d) => !light(d) && !(d.name === "fillRect" && d.fill === DM_ORBITS_LOOK.sky)) }));
+    const core = (d: Drawn) => d.name === "fill" && d.fill === DM_ORBITS_LOOK.sunCore;
+    expect(own.drawn.filter(core).length).toBe(1);
+    expect(house.drawn.filter(core)).toEqual([]); // (one flat disc)
+    expect(house.drawn.length).toBe(own.drawn.length - 7);
+    // the same calls in the same places: the orbits a guide's grey, the sun amber, the marks and their joins bone, the chords
+    // on the ramp from vermilion to bone; the planets in the colours they are known by
+    const names = (f: ReturnType<typeof stage>) => f.drawn.map((d) => d.name);
+    expect(names(house)).toEqual(names({ ...own, drawn: own.drawn.filter((d) => !light(d) && !core(d) && !(d.name === "fillRect" && d.fill === DM_ORBITS_LOOK.sky)) }));
+    const strokes = new Set(house.drawn.filter((d) => d.name === "stroke").map((d) => String(d.stroke)));
+    const ramp = rampPalette([CLIP.vermilion, CLIP.amber, CLIP.bone], DM_HOUSE_CHORD_ALPHA);
+    expect(strokes.has(CLIP.ghost)).toBe(true);
+    for (const c of strokes) expect([CLIP.ghost, CLIP.bone, ...ramp]).toContain(c);
+    expect([...strokes].some((c) => ramp.includes(c))).toBe(true);
+    const fills = drawnOf(house).join();
+    const view = engine.getDrawingMachineView();
+    for (const c of [view.innerColor, view.outerColor, CLIP.amber]) expect(fills).toContain(c);
+  });
+
+  it("draws an ink the visitor chose as chosen, and keeps the machine's own ink out of the look", () => {
+    const view = engineOf(START.drawingMachine).getDrawingMachineView();
+    expect(view.settings.ink).toBe("auto");
+    expect(dmChordInk(view, false)).toBe(view.ink);
+    expect(dmChordInk(view, true)).toEqual([CLIP.vermilion, CLIP.amber, CLIP.bone]);
+    const chosen = engineOf(`${START.drawingMachine}&dmi=ocean`).getDrawingMachineView();
+    expect(dmChordInk(chosen, true)).toBe(chosen.ink);
+    const pen = engineOf("mode=drawingMachine&dmm=harmonograph").getDrawingMachineView();
+    expect(dmChordInk(pen, true)).toBe(pen.ink); // (the harmonograph's ink lies on paper)
   });
 });
 
@@ -563,7 +588,7 @@ describe("Drawing Machines' start", () => {
       if (house) beginHouse(SIDE, CLIP.bone, CLIP.ground, engine.getElapsedMs());
       new DrawingMachineLayer().drawStage(g, engine.getDrawingMachineView(), { dpr: 1, showGlow: false });
       endHouse();
-      return drawn.filter((d) => d.name === "stroke" && d.stroke === DM_ORBITS_LOOK.orbit).map((d) => d.width);
+      return drawn.filter((d) => d.name === "stroke" && d.stroke === (house ? CLIP.ghost : DM_ORBITS_LOOK.orbit)).map((d) => d.width);
     };
     const engine = engineOf(START.drawingMachine);
     run(engine, 0.1);
