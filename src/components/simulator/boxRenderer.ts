@@ -76,9 +76,6 @@ export interface BoxDigit {
   /** Its shape's centre: the number moves to the side of the other number its shape is on. */
   shapeY: number;
   fill: string;
-  /** --- plate-redesign --- Where the number stood before it was moved clear (the house look gives a moved number a patch of its tile's colour). */
-  homeX?: number;
-  homeY?: number;
 }
 /** The numbers drawn in a frame, reused frame after frame (nothing allocated once as many have been drawn). */
 const DIGITS: BoxDigit[] = [];
@@ -639,15 +636,16 @@ function houseShapePath(ctx: CanvasRenderingContext2D, shape: BoxShape, hw: numb
   } else shapePath(ctx, shape, hw, hh);
 }
 
-/** The shapes in the house look: tail, tile, then every countdown number over all of them. */
+/** The shapes in the house look, one over the other: tail, tile and its countdown number. */
 export function drawBoxHouseShapes(ctx: CanvasRenderingContext2D, balls: Ball[], view: BoxView, o: BoxRenderOptions, h: HouseFrame) {
   const shape = view.shape;
   const f = view.field;
-  let digits = 0;
   // the countdown is over: how long ago the last shape came to 0 (−1 while one still counts)
   const over = boxHouseOverMs(view);
   ctx.save();
   ctx.shadowBlur = 0;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   for (let i = 0; i < balls.length; i++) {
     const ball = balls[i];
     const st = view.shapes.get(ball.id);
@@ -729,48 +727,10 @@ export function drawBoxHouseShapes(ctx: CanvasRenderingContext2D, balls: Ball[],
     if (view.countdown > 0 && Math.min(hw, hh) >= 7) {
       const width = st.count >= 10 ? 2 : 1;
       const fs = BOX_HOUSE_DIGIT * DIGIT_SCALE * (shape === "dvd" ? Math.min(1.05 * hh, (1.5 * hw) / width) : Math.min(1.25 * hh, (1.6 * hw) / width));
-      if (digits >= DIGITS.length) DIGITS.push({ x: 0, y: 0, halfW: 0, halfH: 0, fs: 0, count: 0, shapeY: 0, fill: "" });
-      const d = DIGITS[digits++];
-      d.x = ball.x;
-      d.y = ball.y + (shape === "dvd" ? -0.28 * hh : 0.04 * fs);
-      d.homeX = d.x;
-      d.homeY = d.y;
-      d.shapeY = ball.y;
-      d.fs = fs;
-      d.count = st.count;
-      d.fill = fill;
-      d.halfH = 0.5 * DIGIT_BOX_HEIGHT * fs;
-      d.halfW = 0;
-    }
-  }
-  if (digits > 0) {
-    // from the shape drawn on top down: it keeps its number on its body, a covered shape's number moves clear (placeBoxDigits())
-    for (let a = 0, b = digits - 1; a < b; a++, b--) {
-      const swap = DIGITS[a];
-      DIGITS[a] = DIGITS[b];
-      DIGITS[b] = swap;
-    }
-    ctx.globalAlpha = 1;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    if (digits <= BOX_DIGITS_PLACED) {
-      for (let i = 0; i < digits; i++) {
-        const d = DIGITS[i];
-        ctx.font = clipFont(Number(d.fs.toFixed(1)));
-        d.halfW = 0.5 * ctx.measureText(String(d.count)).width + 0.5 * DIGIT_OUTLINE * d.fs;
-      }
-      placeBoxDigits(DIGITS, digits, f ? f.top : -Infinity, f ? f.bottom : Infinity, f ? f.left : -Infinity, f ? f.right : Infinity);
-    }
-    for (let i = digits - 1; i >= 0; i--) {
-      const d = DIGITS[i];
-      // a number moved off its tile stands on a patch of the tile's colour: still ground colour on a tile
-      if (Math.abs(d.x - (d.homeX ?? d.x)) > 0.5 || Math.abs(d.y - (d.homeY ?? d.y)) > 0.5) {
-        ctx.fillStyle = d.fill;
-        ctx.fillRect(d.x - d.halfW, d.y - d.halfH, 2 * d.halfW, 2 * d.halfH);
-      }
-      ctx.font = clipFont(Number(d.fs.toFixed(1)));
+      // (the number is part of its tile: a tile that passes over another covers it whole, number and all, for a moment)
+      ctx.font = clipFont(Number(fs.toFixed(1)));
       ctx.fillStyle = h.ground;
-      fillTabular(ctx, String(d.count), d.x, d.y, "center");
+      fillTabular(ctx, String(st.count), ball.x, ball.y + (shape === "dvd" ? -0.28 * hh : 0.04 * fs), "center");
     }
   }
   ctx.restore();

@@ -2,7 +2,7 @@ import { BULLSEYE_CARD_MS, KIND_BUMPER, KIND_WALL, SHOT_LANDED, bullseyeCardShow
 import { segmentEndpoints } from "@/lib/physics/obstacles";
 import type { ObstacleHit } from "@/lib/physics/types";
 // --- plate-redesign --- the house look (lib/clipLook.ts): the palette, the shared type and the flat events
-import { CLIP, clipRamp } from "@/lib/clipLook";
+import { CLIP, clipMix, clipRamp } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
 import { HOUSE_STRIKE, drawHouseStrike, houseSwell as houseStrikeLeft } from "./houseFeed";
 import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseSettle, houseStruck, houseSwell } from "./houseEvents";
@@ -428,10 +428,17 @@ export function bullseyeHouseRing(ring: number, rings: number): string {
   return clipRamp(rings > 1 ? ring / (rings - 1) : 0);
 }
 
-/** The colour of ring `ring` of `rings` before a shot reaches it: the bull vermilion, then from the rim in every other ring the waiting wall colour and the ground. */
+/** How far the darker rings of a board nobody hit are mixed from the ground to the waiting colour. */
+export const BULLSEYE_HOUSE_DARK = 0.42;
+
+/**
+ * The colour of ring `ring` of `rings` before a shot reaches it: the bull vermilion, then from the rim in every other ring the
+ * waiting wall colour and a darker step of it. Both are grey on the ground, so between lit rings a ring still to hit reads as
+ * unlit and never as a hole in the board.
+ */
 export function bullseyeHouseWaiting(ring: number, rings: number, h: Pick<HouseFrame, "waiting" | "ground">): string {
   if (ring === 0) return CLIP.vermilion;
-  return (rings - 1 - ring) % 2 === 0 ? h.waiting : h.ground;
+  return (rings - 1 - ring) % 2 === 0 ? h.waiting : clipMix(h.ground, h.waiting, BULLSEYE_HOUSE_DARK);
 }
 
 /** A ball's colour in the house look (shot `index`): vermilion in flight, the colour of the ring it landed in, lit as it lands. */
@@ -541,6 +548,12 @@ export function drawBullseyeHouse(ctx: CanvasRenderingContext2D, view: BullseyeV
     ctx.beginPath();
     ctx.ellipse(tx, ty, k * R, k * D, 0, 0, TWO_PI);
     ctx.fill();
+    // (a seam of the ground round every ring but the rim: neighbours on the ramp are close, and the board stays rings to count)
+    if (i < n - 1) {
+      ctx.strokeStyle = h.ground;
+      ctx.lineWidth = 0.5 * h.hair;
+      ctx.stroke();
+    }
   }
   // (a rim of the ground round a ball at rest on it, so a ball stands off the ring of its own colour)
   for (let k = 0; k < view.shots; k++) {

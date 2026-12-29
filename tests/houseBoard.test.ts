@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOX_HOUSE_AIM, BOX_HOUSE_BREAK, boxHouseColor, boxHouseCorner, boxHouseCounter, boxHouseOverMs, drawBoxArena, drawBoxCornerFlash, drawBoxShapes, type BoxRenderOptions } from "@/components/simulator/boxRenderer";
-import { BRICK_HOUSE, BrickRebuildLayer, brickHouseCounter, brickHousePaper, brickPalette, type BrickRebuildRenderOptions } from "@/components/simulator/brickRebuildRenderer";
+import { BRICK_HOUSE, BRICK_HOUSE_BOX, BrickRebuildLayer, brickHouseCounter, brickHousePaper, brickHouseZoom, brickPalette, type BrickRebuildRenderOptions } from "@/components/simulator/brickRebuildRenderer";
 import {
   BULLSEYE_HOUSE_BULL,
   BullseyeHouseNotes,
@@ -12,6 +12,7 @@ import {
   bullseyeHouseCounter,
   bullseyeHouseRing,
   bullseyeHouseVerdict,
+  BULLSEYE_HOUSE_DARK,
   bullseyeHouseWaiting,
   drawBullseyeHouse,
   drawBullseyeHouseEffects,
@@ -26,12 +27,14 @@ import {
   drawCollideBodies,
   drawCollideOverlay,
   collideHouseReserve,
+  COLLIDE_HOUSE_CLOSE,
+  collideHouseZoom,
   type CollideLabelPlate,
   type CollideRenderOptions,
 } from "@/components/simulator/collideRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, clipRamp, clipSetColor } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, clipMix, clipRamp, clipSetColor } from "@/lib/clipLook";
 import { clipContrast } from "./houseMeasure";
 import { HUE_BUCKETS } from "@/lib/physics/modes/collide";
 import { BR_EMBLEM_PALETTE, BR_MANDALA_PALETTE, BR_TEXT_PALETTE } from "@/lib/physics/brickPicture";
@@ -279,6 +282,21 @@ describe("Bouncing Shapes in the house look", () => {
     expect(BOX_HOUSE_AIM.weight).toBeGreaterThan(1);
   });
 
+  it("prints a number on its own tile and lets a tile that passes over another cover it whole: no number is moved off its tile", () => {
+    const e = engineOf("box");
+    step(e, () => e.getBoxView().totalHits >= 3);
+    const view = e.getBoxView();
+    const [under, over, ...rest] = e.getBalls();
+    beginHouse(1080, CLIP.bone, CLIP.ground, 60_000);
+    const { g, drawn } = recorder();
+    drawBoxShapes(g, [under, { ...over, x: under.x + 0.4 * under.radius, y: under.y + 0.4 * under.radius }, ...rest], view, opts);
+    expect(drawn.some((d) => d.name === "fillRect")).toBe(false); // (no patch)
+    // the lower tile, its number, then the upper tile over both
+    const lower = drawn.findIndex((d) => d.name === "fillText" && d.fill === CLIP.ground);
+    expect(lower).toBeGreaterThan(0);
+    expect(drawn.slice(lower).some((d) => d.name === "fill" && d.fill !== CLIP.ground)).toBe(true);
+  });
+
   it("leaves a shape at 0 as a ghost with its pieces, and counts the bounces left", () => {
     const e = engineOf("box");
     expect(step(e, () => e.getBoxView().doneCount >= 1, 60 * 120)).toBe(true);
@@ -396,9 +414,9 @@ describe("Bullseye in the house look", () => {
     const rings = Array.from({ length: view.settings.rings }, (_, i) => bullseyeHouseRing(i, view.settings.rings));
     const lit = new Set(Array.from({ length: view.shots }, (_, i) => i).filter((i) => view.shotState[i] === SHOT_LANDED && view.shotRing[i] >= 0).map((i) => view.shotRing[i]));
     for (let i = 0; i < rings.length; i++) {
-      // (a ring a shot reached is its full colour or still lit; one no shot reached waits: every other one the wall colour's, round a vermilion bull)
+      // (a ring a shot reached is its full colour or still lit; one no shot reached waits: every other one the waiting colour and a darker step of it, never a hole, round a vermilion bull)
       const fill = slab[n - 1 - i].fill;
-      if (!lit.has(i)) expect(fill, `ring ${i}`).toBe(i === 0 ? CLIP.vermilion : (n - 1 - i) % 2 === 0 ? h.waiting : h.ground);
+      if (!lit.has(i)) expect(fill, `ring ${i}`).toBe(i === 0 ? CLIP.vermilion : (n - 1 - i) % 2 === 0 ? h.waiting : clipMix(h.ground, h.waiting, BULLSEYE_HOUSE_DARK));
       else expect(fill === rings[i] || view.timeMs - view.ringHitMs[i] < 520, `ring ${i}`).toBe(true);
       if (!lit.has(i)) expect(fill).toBe(bullseyeHouseWaiting(i, n, h));
     }
@@ -559,6 +577,32 @@ describe("Collision Playground in the house look", () => {
     expect(collideHouseCounter(view, "collisions", "orbs left", "en")).toEqual({ value: new Intl.NumberFormat("en").format(view.collisions), unit: "", label: "collisions" });
   });
 
+  it("draws the closed stage as large as the look's other rings and has stepped back to the engine's own when it opens", () => {
+    const e = engineOf("collide");
+    expect(step(e, () => e.getCollideView().collisions >= 50)).toBe(true);
+    const view = e.getCollideView();
+    const f = view.field!;
+    const side = Math.min(f.canvasWidth, f.canvasHeight);
+    const near = collideHouseZoom(view, side)!;
+    expect(near.k * f.radius).toBeCloseTo(COLLIDE_HOUSE_CLOSE.radius * side, 6);
+    expect(near.k * f.cx + near.x).toBeCloseTo(f.canvasWidth / 2, 6);
+    expect(near.k * f.cy + near.y).toBeCloseTo(f.canvasHeight / 2, 6);
+    // on the way back it only shrinks, inside the square, and is the engine's own from the tick the stage opens
+    const at = (1000 * view.settings.pourAt!) / view.tickMs;
+    let last = near.k;
+    for (let ms = COLLIDE_HOUSE_CLOSE.backMs; ms > 0; ms -= 50) {
+      const z = collideHouseZoom({ ...view, tick: at - ms / view.tickMs }, side)!;
+      expect(z.k).toBeLessThanOrEqual(last + 1e-9);
+      expect(z.k * (f.cy - f.radius) + z.y).toBeGreaterThanOrEqual((f.canvasHeight - side) / 2);
+      last = z.k;
+    }
+    expect(last).toBeLessThan(1.02);
+    expect(collideHouseZoom({ ...view, tick: at }, side)).toBeNull();
+    expect(collideHouseZoom({ ...view, pourActive: true }, side)).toBeNull();
+    // (a run that never pours fills the square as it is)
+    expect(collideHouseZoom({ ...view, settings: { ...view.settings, pourAt: 0 } }, side)).toBeNull();
+  });
+
   it("turns the orbs hollow at the switch, with the stage struck once and no flash or plate", () => {
     const e = engineOf("collide");
     expect(step(e, () => e.getCollideView().antiActive, 60 * 20)).toBe(true);
@@ -682,6 +726,21 @@ describe("Brick Smash in the house look", () => {
     layer.drawBodies(house.g, view, balls, opts);
     expect(new Set(house.drawn.filter((d) => d.name === "fill").map((d) => d.fill))).toEqual(new Set(["#ff5a36"]));
     expect(house.drawn.filter((d) => d.name === "stroke")).toEqual([]);
+  });
+
+  it("draws the box as tall as the square allows, over the watermark's corner, and leaves the circle and the paddle's box as they are", () => {
+    const view = engineOf("brickRebuild").getBrickRebuildView();
+    const f = view.field;
+    const side = 2 * Math.min(f.cx, f.cy);
+    const z = brickHouseZoom(view, side)!;
+    const top = f.cy - side / 2;
+    expect(z.k).toBeGreaterThan(1.1);
+    expect(z.k * f.cx + z.x).toBeCloseTo(f.cx, 6);
+    expect(z.k * f.y0 + z.y).toBeGreaterThanOrEqual(top + BRICK_HOUSE_BOX.top * side - 1e-6);
+    expect(z.k * f.y1 + z.y).toBeLessThanOrEqual(top + BRICK_HOUSE_BOX.bottom * side + 1e-6);
+    expect(z.k * (f.x1 - f.x0)).toBeLessThanOrEqual(BRICK_HOUSE_BOX.width * side + 1e-6);
+    expect(brickHouseZoom({ ...view, paddleOn: true }, side)).toBeNull();
+    expect(brickHouseZoom({ ...view, field: { ...f, layout: "mandala" } }, side)).toBeNull();
   });
 
   it("counts the bricks standing of the whole picture under a label of its own", () => {

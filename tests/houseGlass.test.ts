@@ -7,7 +7,7 @@ import { PERFECT_FIT_ENGLISH, PF_HOUSE, PerfectFitLayer, perfectFitHouseColor, p
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SPIRAL_GLASS_LABELS, HOUSE_GLASS, HOUSE_SPIRAL_BALLS, SpiralGlassLayer, houseGlassFill, spiralGlassHouseBall, type SpiralGlassRenderOptions } from "@/components/simulator/spiralGlassRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipLine, clipMix, clipRamp } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, clipMix, clipRamp } from "@/lib/clipLook";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { puzzleAt } from "@/lib/simulation/polyominoPlan";
@@ -263,12 +263,15 @@ describe("Spiral Glass in the house look", () => {
     const line = drawn.filter((d) => d.name === "stroke" && d.width === clipLine(1080));
     expect(line.length).toBeGreaterThanOrEqual(1);
     for (const d of line) expect(d.stroke).toBe(h.color);
+    // the seams between the tiles: one hairline of the ground, under the line
+    expect(drawn.filter((d) => d.name === "stroke" && d.width === clipHair(1080) && d.stroke === h.ground).length).toBe(1);
     // with the rainbow on (a link that names the theme and nothing else) the same frame
     endHouse();
     beginHouse(1080);
     const again = recorder();
     layer.drawWorld(again.g, { ...view, settings: { ...view.settings, rainbow: true } } as typeof view, opts);
-    expect(again.drawn.filter((d) => d.name === "stroke").every((d) => d.stroke === h.color)).toBe(true);
+    expect(again.drawn.filter((d) => d.name === "stroke" && d.width === clipLine(1080)).every((d) => d.stroke === h.color)).toBe(true);
+    expect(again.drawn.filter((d) => d.name === "stroke").every((d) => d.stroke === h.color || d.stroke === h.ground)).toBe(true);
     expect(again.drawn.every((d) => !/hsl/.test(String(d.stroke)) && !/hsl/.test(String(d.fill)))).toBe(true);
   });
 
@@ -310,6 +313,31 @@ describe("Glass Smash in the house look", () => {
     expect(texts(drawn).map((t) => t.args[0])).toEqual(["Home"]);
     expect(texts(drawn)[0].font).toMatch(/Archivo Clip/);
     for (const d of drawn) expect(ofTheLook(d.name === "stroke" || d.name === "strokeRect" ? d.stroke : d.fill), JSON.stringify(d)).toBe(true);
+  });
+
+  it("flies the shards under the ball, keeps a gone pane off the walls and takes the sign down once the ball is home", () => {
+    const e = engineOf("glass");
+    expect(step(e, () => e.getGlassView().shardCount > 0)).toBe(true);
+    const view = e.getGlassView();
+    const h = beginHouse(1080);
+    const level = view.level!;
+    const { g, drawn } = recorder();
+    drawGlassWorld(g, view, opts, level.field.top - 100, level.home.groundY + 400, e.getBalls()[0]);
+    const shards = drawn.filter((d) => d.name === "fill" && d.fill === h.color).length;
+    expect(shards).toBeGreaterThanOrEqual(view.shardCount);
+    const over = recorder();
+    drawGlassShards(over.g, view, level.field.top - 100, level.home.groundY + 400, true);
+    expect(over.drawn).toEqual([]);
+    const gone = level.panes.find((p) => p.shattered)!;
+    const lit = drawn.filter((d) => d.name === "fillRect" && d.args[1] === gone.y - gone.thickness / 2);
+    expect(lit.length).toBeGreaterThan(0);
+    for (const d of lit) {
+      expect(d.args[0] as number).toBeGreaterThanOrEqual(level.field.left + h.line / 2 - 1e-6);
+      expect((d.args[0] as number) + (d.args[2] as number)).toBeLessThanOrEqual(level.field.right - h.line / 2 + 1e-6);
+    }
+    const home = recorder();
+    drawGlassWorld(home.g, { ...view, homeReached: true, homeAtMs: view.timeMs }, opts, level.field.top - 100, level.home.groundY + 400, e.getBalls()[0]);
+    expect(texts(home.drawn)).toEqual([]); // (the verdict says "Home.")
   });
 
   it("draws what it drew in every other look: the stage names, in the shared type", () => {

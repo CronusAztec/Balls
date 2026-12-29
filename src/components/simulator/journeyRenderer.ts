@@ -15,7 +15,7 @@ import type { ObstacleHit } from "@/lib/physics/types"; // --- plate-redesign --
 import { handCounter, handHook } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { capitalFirst, clipFont, textFont } from "./clipType"; // --- plate-redesign ---
 // --- plate-redesign --- (the house look: one wall colour for the whole way down)
-import { JourneyHouseHits, drawJourneyHouseBullseye, drawJourneyHouseFunnel, drawJourneyHouseObstacles, drawJourneyHouseRings, drawJourneyHouseSteps } from "./journeyHouseRenderer";
+import { JourneyHouseHits, drawJourneyHouseBullseye, drawJourneyHouseFunnel, drawJourneyHouseObstacles, drawJourneyHouseRings, drawJourneyHouseSteps, journeyHouseCamera } from "./journeyHouseRenderer";
 import { DEFAULT_MULTIPLIER_LABELS, type MultiplierLabels } from "./multiplierRenderer";
 import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
@@ -125,7 +125,13 @@ export class JourneyLayer implements StagePainter {
 
   /** Scrolls the world by the journey's camera (inside the canvas' camera transform, before the world is drawn). */
   applyCamera(ctx: CanvasRenderingContext2D, view: JourneyView) {
-    if (view.cameraY !== 0) ctx.translate(0, -view.cameraY);
+    const y = this.cameraY(view);
+    if (y !== 0) ctx.translate(0, -y);
+  }
+
+  /** The world offset a frame is drawn at: the journey's own camera, and in the house look the last stage set down (journeyHouseCamera()). */
+  private cameraY(view: JourneyView): number {
+    return houseFrame() ? journeyHouseCamera(view) : view.cameraY; // --- plate-redesign ---
   }
 
   /** The stages in view, their markers and everything a stage draws under the ball. */
@@ -136,8 +142,8 @@ export class JourneyLayer implements StagePainter {
     this.view = view;
     this.opts = opts;
     this.labels = labels;
-    this.top = view.cameraY - 40;
-    this.bottom = view.cameraY + height + 40;
+    this.top = this.cameraY(view) - 40;
+    this.bottom = this.cameraY(view) + height + 40;
     const g = this.glassOpts;
     g.wallColor = opts.wallColor;
     g.wallThickness = opts.wallThickness;
@@ -196,8 +202,8 @@ export class JourneyLayer implements StagePainter {
 
   /** Over the ball: the shards of the glass stages. */
   drawEffects(ctx: CanvasRenderingContext2D, view: JourneyView, height: number) {
-    const top = view.cameraY - 40;
-    const bottom = view.cameraY + height + 40;
+    const top = this.cameraY(view) - 40;
+    const bottom = this.cameraY(view) + height + 40;
     for (const stage of view.stages) if (stage.kind === "glass") drawGlassShards(ctx, (stage as GlassStage).view, top, bottom);
   }
 

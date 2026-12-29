@@ -108,6 +108,8 @@ export const HOUSE_SPIRAL_BALLS = 9;
 export const HOUSE_POP_REACH = 3.8;
 /** The share of the pitch the start's strike measures the line's room on (houseFeed.ts `houseStartWeight()` takes 0.6 of it: a line a third of the band at most). */
 export const HOUSE_SPIRAL_ROOM = 0.6;
+/** A tile this many seams wide or wider at its inner wall has its seam drawn. */
+export const HOUSE_SPIRAL_SEAM = 3;
 
 /** The house look's colour of ball `index` (its place among the run's balls): the ramp, one step a ball, so a new ball never recolours an old one. */
 export function spiralGlassHouseBall(index: number): string {
@@ -264,6 +266,28 @@ export class SpiralGlassLayer {
         ctx.fill();
       }
     }
+    // the seams: a hairline of the ground between two tiles, so the glass reads as tiles to count, not as a grey disc (not
+    // toward the centre, where a tile is hardly wider than its seam)
+    ctx.strokeStyle = h.ground;
+    ctx.lineWidth = h.hair;
+    ctx.lineCap = "butt";
+    ctx.beginPath();
+    for (let c = 0; c < L.turns; c++) {
+      for (let i = 0; i < TILES_PER_TURN; i++) {
+        const t = c * TILES_PER_TURN + i;
+        // (the tile before it on the line: at a band's first seam that is the last tile of the next band out)
+        const before = i > 0 ? t - 1 : c + 1 < L.turns ? t + 2 * TILES_PER_TURN - 1 : t;
+        if (view.hp[t] <= 0 && view.hp[before] <= 0) continue;
+        const phi = i * sector;
+        const inner = bandInner(L, c, phi);
+        if (inner * sector < HOUSE_SPIRAL_SEAM * h.hair) continue;
+        const a = pointOf(L, inner, phi);
+        ctx.moveTo(a.x, a.y);
+        const b = pointOf(L, bandOuter(L, c, phi), phi);
+        ctx.lineTo(b.x, b.y);
+      }
+    }
+    ctx.stroke();
     // (the start's strike: the turns stand a pitch apart, and the glass between them stays in sight)
     ctx.lineWidth = houseStartWeight(clipLine(h.side), h.struck, HOUSE_SPIRAL_ROOM * L.pitch);
     ctx.lineCap = "round";
@@ -278,16 +302,7 @@ export class SpiralGlassLayer {
       else ctx.lineTo(q.x, q.y);
     }
     ctx.stroke();
-    ctx.restore();
-  }
-
-  // --- plate-redesign --- the house look, over the balls: the shards as flat bone pieces and each multiply as one 3 px
-  // ring out of the ball that lapped (no "x n" beside it and no badge at the entrance: the head block counts)
-  private drawHouseEffects(ctx: CanvasRenderingContext2D, view: SpiralGlassView, h: HouseFrame) {
-    const L = view.layout!;
-    const now = view.timeMs;
-    ctx.save();
-    ctx.shadowBlur = 0;
+    // the shards as flat bone pieces, over the glass and under the balls: a break never hides the ball that made it
     ctx.fillStyle = h.color;
     for (let i = 0; i < view.shardCount; i++) {
       const size = view.shardSize[i];
@@ -306,6 +321,13 @@ export class SpiralGlassLayer {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  // --- plate-redesign --- the house look, over the balls: each multiply as one 3 px ring out of the ball that lapped (no
+  // "x n" beside it and no badge at the entrance: the head block counts)
+  private drawHouseEffects(ctx: CanvasRenderingContext2D, view: SpiralGlassView, h: HouseFrame) {
+    const L = view.layout!;
+    const now = view.timeMs;
     for (let i = 0; i < view.popMs.length; i++) drawHouseWiden(ctx, view.popX[i], view.popY[i], now - view.popMs[i], L.ballRadius, HOUSE_POP_REACH * L.ballRadius, h.color, h.hair, POP_MS);
   }
 

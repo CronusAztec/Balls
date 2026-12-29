@@ -109,6 +109,8 @@ export const HOUSE_PANE = { whole: 0.2, cracked: 0.42, steps: 4 } as const;
 /** How long a shattered pane's place stays lit (simulation ms), and how far a hit's ring widens (× the pane's thickness). */
 export const HOUSE_SHATTER_MS = 420;
 export const HOUSE_IMPACT_REACH = 1.8;
+/** The size of a gate's words (a share of the field's height). */
+export const HOUSE_GATE_WORD = 0.035;
 
 const housePanes = new Map<string, string[]>();
 
@@ -169,8 +171,12 @@ function drawGlassWorldHouse(ctx: CanvasRenderingContext2D, view: GlassView, opt
       // (its place in bone for a moment: the event a thumb-scroller sees)
       const gone = houseStruck(now - pane.shatteredAtMs, HOUSE_SHATTER_MS);
       if (gone > 0) {
+        // (between the walls' lines: a pane that settles into the ground must not bite into them)
+        const wall = h.line / 2;
+        const px0 = Math.max(pane.x - pane.halfWidth, f.left + wall);
+        const px1 = Math.min(pane.x + pane.halfWidth, f.right - wall);
         ctx.fillStyle = houseSettle(h.color, h.ground, gone);
-        ctx.fillRect(pane.x - pane.halfWidth, y0, 2 * pane.halfWidth, pane.thickness);
+        if (px1 > px0) ctx.fillRect(px0, y0, px1 - px0, pane.thickness);
       }
       continue;
     }
@@ -266,12 +272,46 @@ function drawGlassWorldHouse(ctx: CanvasRenderingContext2D, view: GlassView, opt
     ctx.lineTo(x0 + 1.3 * w, y0 + 0.02 * dh);
     ctx.lineWidth = h.line;
     ctx.stroke();
-    const fs = Math.max(10, 0.34 * w);
-    ctx.font = clipFont(Number(fs.toFixed(1)));
-    ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
-    ctx.fillStyle = h.color;
-    ctx.fillText(opts.homeLabel, home.doorX, y0 - 0.5 * w - 0.5 * h.line - 4);
+    // (the sign, until the ball is home: the head block says the word then, and the ball's last line crosses this place)
+    if (since < 0) {
+      const fs = Math.max(10, 0.34 * w);
+      ctx.font = clipFont(Number(fs.toFixed(1)));
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = h.color;
+      ctx.fillText(opts.homeLabel, home.doorX, y0 - 0.5 * w - 0.5 * h.line - 4);
+    }
+  }
+  ctx.restore();
+  // the shards fly under the ball: the ball is the one thing to watch, and a break never hides it
+  drawGlassShardsHouse(ctx, view, viewTop, viewBottom, h);
+}
+
+/** The flying shards in the house look: flat bone pieces without an edge, over the panes and under the ball. */
+function drawGlassShardsHouse(ctx: CanvasRenderingContext2D, view: GlassView, viewTop: number, viewBottom: number, h: HouseFrame) {
+  if (view.shardCount === 0) return;
+  const shape = view.shardShape;
+  ctx.save();
+  ctx.fillStyle = h.color;
+  for (let i = 0; i < view.shardCount; i++) {
+    const x = view.shardX[i];
+    const y = view.shardY[i];
+    const size = view.shardSize[i];
+    if (y + size < viewTop || y - size > viewBottom) continue;
+    const life = view.shardMaxLife[i] > 0 ? view.shardLife[i] / view.shardMaxLife[i] : 0;
+    ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 * life));
+    const c = Math.cos(view.shardRot[i]) * size;
+    const s = Math.sin(view.shardRot[i]) * size;
+    const o = 8 * i;
+    ctx.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const ux = shape[o + 2 * k];
+      const uy = shape[o + 2 * k + 1];
+      if (k === 0) ctx.moveTo(x + ux * c - uy * s, y + ux * s + uy * c);
+      else ctx.lineTo(x + ux * c - uy * s, y + ux * s + uy * c);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -282,7 +322,7 @@ function drawGlassGatesHouse(ctx: CanvasRenderingContext2D, view: GlassView, opt
   const f = level.field;
   const labels = opts.multLabels ?? DEFAULT_MULTIPLIER_LABELS;
   const bandH = Math.max(14, 0.04 * f.height);
-  const fs = Math.max(10, 0.028 * f.height);
+  const fs = Math.max(10, HOUSE_GATE_WORD * f.height); // (read at a phone's width: 38 px at 1080)
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -314,7 +354,7 @@ function drawGlassGatesHouse(ctx: CanvasRenderingContext2D, view: GlassView, opt
         ctx.font = clipFont(Number(size.toFixed(1)));
       }
       ctx.fillStyle = color;
-      ctx.fillText(text, (slot.x0 + slot.x1) / 2, row.y + 0.5 * bandH);
+      ctx.fillText(text, (slot.x0 + slot.x1) / 2, row.y + 0.62 * bandH);
     }
   }
   ctx.restore();
@@ -713,8 +753,7 @@ function drawGlassGates(ctx: CanvasRenderingContext2D, view: GlassView, opts: Gl
 
 /** The flying shards (world space, drawn over the ball). */
 export function drawGlassShards(ctx: CanvasRenderingContext2D, view: GlassView, viewTop: number, viewBottom: number, stageTints = false /* --- glass-real --- (E4 review) */) {
-  if (view.shardCount === 0) return;
-  const house = houseFrame(); // --- plate-redesign --- (the house look: flat bone pieces, no edge)
+  if (view.shardCount === 0 || houseFrame()) return; // (--- plate-redesign --- the house look: drawn under the ball with the panes, drawGlassShardsHouse())
   ctx.save();
   ctx.lineWidth = 1;
   ctx.strokeStyle = "rgba(255, 255, 255, 0.85)"; // --- glass-real --- (a brighter edge on the tinted shards)
@@ -726,7 +765,7 @@ export function drawGlassShards(ctx: CanvasRenderingContext2D, view: GlassView, 
     if (y + size < viewTop || y - size > viewBottom) continue;
     const life = view.shardMaxLife[i] > 0 ? view.shardLife[i] / view.shardMaxLife[i] : 0;
     ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 * life));
-    ctx.fillStyle = house ? house.color : shardFill(stageTints ? glassStageTint(view.shardHue[i]) : view.shardHue[i]);
+    ctx.fillStyle = shardFill(stageTints ? glassStageTint(view.shardHue[i]) : view.shardHue[i]);
     const c = Math.cos(view.shardRot[i]) * size;
     const s = Math.sin(view.shardRot[i]) * size;
     const o = 8 * i;
@@ -741,7 +780,7 @@ export function drawGlassShards(ctx: CanvasRenderingContext2D, view: GlassView, 
     }
     ctx.closePath();
     ctx.fill();
-    if (!house) ctx.stroke();
+    ctx.stroke();
   }
   ctx.restore();
 }
