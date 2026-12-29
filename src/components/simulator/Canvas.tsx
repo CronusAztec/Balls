@@ -149,7 +149,7 @@ import { DEFAULT_STRING_CIRCLE_LABELS, STRING_CIRCLE_DATA_KEYS, StringCircleLaye
 import { LiveHud, primeLiveWatermark, stampLiveFrame, type LiveFrame } from "@/lib/watermark/live";
 import { noteBullseyePile, noteCollideHeap, noteCornerReadouts, noteEdgeText, noteFightLeagueCard, noteFlCardCaptions, noteHomeBand, noteHomeCounter, noteJourneyHud, notePendulumBar, noteRaceHud, noteRhythmBand, noteTitleBlock, type HudSquare, type HudView } from "./liveMarkHud";
 import { GROW_DATA_KEYS, GrowLayer, growHouseTail, growMeterShare, growShowsShare, writeGrowDataset, type GrowLook } from "./growRenderer"; // --- loop-foundation ---
-import { SWARM_DATA_KEYS, SwarmLayer, writeSwarmDataset } from "./multiplySwarmRenderer"; // --- multiply-race ---
+import { SWARM_DATA_KEYS, SwarmLayer, restingSwarm /* --- plate-redesign --- */, writeSwarmDataset } from "./multiplySwarmRenderer"; // --- multiply-race ---
 import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, colourSortHouseColor, writeColourSortDataset, type ColourSortRenderOptions } from "./colourSortRenderer"; // --- colour-sort ---
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
 import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsHouseAllUp, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseRate, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
@@ -2081,7 +2081,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const vortexView = engine.isVortexMode() ? engine.getVortexView() : null; // --- gerald-vortex ---
       const bullseyeView = engine.isBullseyeMode() ? engine.getBullseyeView() : null; // --- gerald-bullseye ---
       const mergeRingView = engine.isMergeRingMode() ? engine.getMergeRingView() : null; // --- merge-ring ---
-      const swarmView = engine.isMultiplyModeActive() ? engine.getMultiplyView() : null; // --- multiply-race ---
+      const swarmRun = engine.isMultiplyModeActive() ? engine.getMultiplyView() : null; // --- multiply-race ---
+      const swarmView = swarmRun && house ? restingSwarm(swarmRun, engine.config) : swarmRun; // --- plate-redesign --- (its limit stands before the start too)
       const spiralGlassView = engine.isSpiralGlassMode() ? engine.getSpiralGlassView() : null; // --- spiral-glass ---
       const songRingView = engine.isSongRingMode() ? engine.getSongRingView() : null; // --- song-ring ---
       const sandPlateView = engine.isSandPlateMode() ? engine.getSandPlateView() : null; // --- sand-plate ---
