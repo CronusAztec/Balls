@@ -29,7 +29,7 @@ export const WORD_OFF = "data-word-off";
 export const RUN_ROOM = "data-run-room";
 export const ROOM_OFF = "data-room-off";
 
-/** A button (or anything inside one) marked `data-word-steady` changes no word's room: its new words are never longer (Link copied!). */
+/** A button (or anything inside one) marked `data-word-steady` changes no word's room: its new words are never longer (Link copied). */
 export const WORD_STEADY = "data-word-steady";
 
 interface Box {

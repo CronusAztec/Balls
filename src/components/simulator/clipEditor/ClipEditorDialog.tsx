@@ -357,7 +357,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
               </div>
             )}
             <div className="relative flex">
-              <input type="range" min={0} max={timeline.totalSec} step={1 / CLIP_EDIT_OUTPUT.fps} value={Math.min(scrub, timeline.totalSec)} disabled={rendering || durationSec === null} onChange={(e) => setScrub(Number(e.target.value))} className="w-full accent-accent" aria-label={t("scrub")} aria-valuetext={sec(Math.min(scrub, timeline.totalSec))} data-testid="clip-edit-scrub" />
+              <input type="range" min={0} max={timeline.totalSec} step={1 / CLIP_EDIT_OUTPUT.fps} value={Math.min(scrub, timeline.totalSec)} disabled={rendering || durationSec === null} onChange={(e) => setScrub(Number(e.target.value))} className="w-full" aria-label={t("scrub")} aria-valuetext={sec(Math.min(scrub, timeline.totalSec))} data-testid="clip-edit-scrub" />
               {endingSec !== null && <span aria-hidden="true" className={`pointer-events-none absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ink ${markAt === null ? "invisible" : ""}`} style={{ left: `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${markAt ?? 0})` }} />}
             </div>
           </div>

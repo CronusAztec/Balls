@@ -83,13 +83,12 @@
  * tests/siteRedesign.test.ts computes them from the values written here.
  */
 @theme {
-  /* Type: one family. The old role names stay as aliases until the chrome has left them: display and heading are the
-     family itself, mono is the family with tabular figures (it was the face of every number that changes or lines up). */
+  /* Type: one family, one name. There is no display, heading or mono role: a number that changes or lines up is the
+     family with tabular figures (the `num` utility below), and Tailwind's own mono and serif stacks are taken out, so a
+     second typeface has no class to come in by. */
   --font-sans: "Archivo", "Archivo Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-sans);
-  --font-heading: var(--font-sans);
-  --font-mono: var(--font-sans);
-  --font-mono--font-feature-settings: "tnum";
+  --font-mono: initial;
+  --font-serif: initial;
 
   /* Modular scale: 12 / 13 / 14 / 16 / 20 / 24 / 32 / 48 / 64 – text at 1.5, display at 1.1–1.2. Nothing under 12 px.
      The design's own steps (d1, d2, h2, h3, lede, body, caption, ui, small) are the type-* utilities below. */
@@ -121,7 +120,6 @@
   --font-weight-black: 700;
 
   --tracking-display: -0.012em;
-  --tracking-label: 0.08em;
 
   /* Colour, PAPER: the page, three surface steps, a hairline and a control border, three inks and three state colours. */
   --color-bg: #f2f2ed;
@@ -138,14 +136,12 @@
   --color-danger: #b3261e;
   /* The ground of a picture, on either ground: a clip sits on the page as a dark, square-cornered plate. */
   --color-plate: #0b0b0d;
-  /* The old accent names, aliases until the chrome has left them: the accent is the ink, and what stood on it is the ground. */
+  /* The ink under the one name the solid button carries (bg-accent, components/ui/Button.tsx): the smoke suite tells the solid
+     button from every other by that class. Nothing else needs it: a fill, a border or a word in the ink says ink. */
   --color-accent: var(--color-ink);
-  --color-accent-strong: var(--color-ink-2);
-  --color-accent-dim: var(--color-ink-2);
-  --color-accent-ink: var(--color-bg);
 
   /* Radii: 0 for plates, pictures, the stage frame and tables; 4 px for controls, fields, chips, dialogs and toasts. The
-     stock scale and the old panel and stage names are folded onto the two. */
+     stock scale is folded onto the 4 px, so no class of it can bring a rounder corner back. */
   --radius-plate: 0px;
   --radius-control: 4px;
   --radius-xs: 4px;
@@ -156,18 +152,15 @@
   --radius-2xl: 4px;
   --radius-3xl: 4px;
   --radius-4xl: 4px;
-  --radius-panel: 4px;
-  --radius-stage: 0px;
 
-  /* No shadows and no glows: a floating sheet is told from the page by its surface step and a 1 px edge. The old name
-     for a float's shadow is that edge, until the chrome has left it. */
+  /* No shadows and no glows: a floating sheet is told from the page by its surface step and a 1 px border. The stock names are
+     folded onto none for the same reason as the radii. */
   --shadow-xs: 0 0 #0000;
   --shadow-sm: 0 0 #0000;
   --shadow-md: 0 0 #0000;
   --shadow-lg: 0 0 #0000;
   --shadow-xl: 0 0 #0000;
   --shadow-2xl: 0 0 #0000;
-  --shadow-float: 0 0 0 1px var(--color-line-strong);
 
   /* Motion: 150–200 ms ease-out for panels, sheets and dialogs; a gentle pulse on the recording dot. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -212,8 +205,8 @@
  * the studio opens, the inside of a plate) and everything in it reads the PLATE values under the same names; a
  * data-ground="paper" inside it reads PAPER again. A page that is a plate as a whole (its root is the body's child) turns
  * the document to the plate too, so what it draws outside its root (a tooltip's layer, a tab's hover label), the page
- * behind an overscroll and the scrollbars are the plate's. The aliases are written again in every scope: a custom
- * property that names another is settled where it is declared, and its settled value is what a child inherits.
+ * behind an overscroll and the scrollbars are the plate's. The solid button's name for the ink is written again in
+ * every scope: a custom property that names another is settled where it is declared, and a child inherits the settled value.
  * In the base layer, so a utility restyles a scope's own ground (a dialog is bg-surface-1).
  */
 @layer base {
@@ -232,10 +225,6 @@
     --color-warn: #e9b44c;
     --color-danger: #ff5d73;
     --color-accent: var(--color-ink);
-    --color-accent-strong: var(--color-ink-2);
-    --color-accent-dim: var(--color-ink-2);
-    --color-accent-ink: var(--color-bg);
-    --shadow-float: 0 0 0 1px var(--color-line-strong);
     color-scheme: dark;
   }
   [data-ground="paper"] {
@@ -252,10 +241,6 @@
     --color-warn: #7a5200;
     --color-danger: #b3261e;
     --color-accent: var(--color-ink);
-    --color-accent-strong: var(--color-ink-2);
-    --color-accent-dim: var(--color-ink-2);
-    --color-accent-ink: var(--color-bg);
-    --shadow-float: 0 0 0 1px var(--color-line-strong);
     color-scheme: light;
   }
   [data-ground] {
@@ -344,16 +329,6 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* The old label style: uppercase, wide tracking. (--- plate-redesign --- in the one family now; the design has no label
-   in capitals, and the chrome's lanes take it out call by call.) */
-@utility eyebrow {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-}
-
 /* The site container and the reading column (680 px). --- plate-redesign --- the page column of the design: 1200 px of
    content with 24 px sides (16 px on a phone), which twelve columns with a 24 px gutter divide (it was 1136 px with 32 px
    sides). The header and the footer stand in the same column. */
@@ -386,17 +361,9 @@
 
 /* Base elements – in the base layer, so the utilities can restyle them. */
 @layer base {
-  /* --- plate-redesign --- paper is light: the browser's own controls and scrollbars follow (a plate scope says dark).
-     The font variables the old loader used to set on <html>, which the Fight League renderer reads for its canvas
-     type (fightLeague/text.ts): all the one family now. Here, not in the theme: nothing in a stylesheet reads them. */
+  /* --- plate-redesign --- paper is light: the browser's own controls and scrollbars follow (a plate scope says dark). */
   :root {
     color-scheme: light;
-    --font-ui-latin: "Archivo";
-    --font-ui-ext: "Archivo";
-    --font-display-latin: "Archivo";
-    --font-display-ext: "Archivo";
-    --font-mono-latin: "Archivo";
-    --font-mono-ext: "Archivo";
     /* --- plate-redesign --- the pages' header: 56 px on a phone, 64 px from 640 px (Navbar.tsx; the studio's header keeps
        56 px at every width, the height its stage is measured from). What sticks under the header reads it. */
     --site-header-h: 56px;
@@ -432,7 +399,6 @@
 
   h1,
   h2 {
-    font-family: var(--font-display);
     letter-spacing: var(--tracking-display);
   }
   /* --- plate-redesign --- a page's title balances its lines */
@@ -445,10 +411,13 @@
     color: var(--color-ink);
   }
 
+  /* (the browser's own monospace stays out: a key, a code or a file's text is the family with tabular figures) */
+  pre,
   kbd,
   code,
   samp {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
   }
 }
 
@@ -594,7 +563,7 @@ input[type="radio"] {
 }
 
 /* Checkboxes drawn as switches (the role stays checkbox): Show Advanced Options and friends. --- plate-redesign --- 36 × 20,
-   an outlined track that fills with the ink when on: the switch of components/ui/Switch.tsx. */
+   an outlined track that fills with the ink when on, as the settings panel's own switch (SwitchTrack in ControlPrimitives.tsx). */
 input[type="checkbox"].switch {
   -webkit-appearance: none;
   appearance: none;
@@ -637,11 +606,6 @@ input[type="checkbox"].switch:checked::after {
 /* The stage's ground. --- plate-redesign --- Flat, the plate's own colour (it was a faint vignette behind the frame). */
 .stage-vignette {
   background-color: var(--color-bg);
-}
-
-/* A rainbow swatch: content (it shows what a Rainbow option does), not chrome. */
-.swatch-rainbow {
-  background: conic-gradient(#ff4d4d, #ffb84d, #f5f53d, #5ad17a, #4dc3ff, #8a6bff, #ff4dd2, #ff4d4d);
 }
 
 .animate-fadeIn {
@@ -734,7 +698,7 @@ dialog.ui-dialog[open] {
     aspect-ratio: 1 / 1;
     width: min(calc(100cqw - 24px), max(240px, calc(var(--studio-h) - var(--studio-chrome))));
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-stage);
+    border-radius: var(--radius-plate);
     background: #000;
   }
   /* --- plate-redesign --- the canvas's own box (Simulator.tsx): the whole frame here, the 16:9 box inside the format's frame
@@ -857,10 +821,10 @@ dialog.ui-dialog[open] {
     bottom: -7px;
     height: 2px;
     border-radius: 2px;
-    background: var(--color-accent);
+    background: var(--color-ink);
   }
   .studio-rail-item[aria-pressed="true"] svg {
-    color: var(--color-accent);
+    color: var(--color-ink);
   }
   .studio-rail-label {
     max-width: 14rem;
@@ -1024,7 +988,7 @@ dialog.ui-dialog[open] {
     gap: 2px 8px;
     margin-bottom: 16px;
     border: 1px solid var(--color-line-strong);
-    border-radius: var(--radius-panel);
+    border-radius: var(--radius-control);
     background: var(--color-surface-1);
     padding: 8px 8px 8px 12px;
     /* --- steady-desk --- (round five S3.2) the card fades in over the stage's foot, its done line with it (it came in one
@@ -2490,14 +2454,14 @@ dialog.ui-dialog[open] {
     }
   }
 
-  /* --- clip-end-mark --- (round four S4.2, idea 9) the clock's clip length ("/ 30s"), in ink-3 and in the accent colour from
+  /* --- clip-end-mark --- (round four S4.2, idea 9) the clock's clip length ("/ 30s"), in ink-3 and in the ink from
      the second the clip ends (StageStrip.tsx writeRunClock: data-clip-past). Colour only, no weight: the readout keeps its
      width mid-run. (Here, not a utility on the span: this layer's rule would lose to it.) */
   .stage-clip-len {
     color: var(--color-ink-3);
   }
   .stage-row [data-clip-past] .stage-clip-len {
-    color: var(--color-accent);
+    color: var(--color-ink);
   }
 
   /* --- studio-first-open --- the studio skeleton's load bar (StudioSkeleton.tsx): it fills most of the strip while the page's
@@ -2521,9 +2485,9 @@ dialog.ui-dialog[open] {
     }
   }
 
-  /* A control the command palette jumped to: a brief accent outline. */
+  /* A control the command palette jumped to: a brief outline in the ink. */
   [data-palette-hit] {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-ink);
     outline-offset: 4px;
     border-radius: var(--radius-control);
   }
@@ -2796,10 +2760,10 @@ dialog.ui-dialog[open] {
   opacity: 1;
 }
 /* (S1 review) On a phone the header's destinations and Open the studio live in its sheet, which closes at the tap and is inert
-   (and invisible) while closed, so the marked link is out of sight: the header itself answers with a 2 px accent bar along its
+   (and invisible) while closed, so the marked link is out of sight: the header itself answers with a 2 px ink bar along its
    foot until the page arrives. Static, as above. */
 header:has([inert] [data-pending]) {
-  box-shadow: inset 0 -2px 0 var(--color-accent);
+  box-shadow: inset 0 -2px 0 var(--color-ink);
 }
 
 /* --- plate-redesign --- Unlayered on purpose, so it wins over the utilities of markup that the layouts below 1024 px share:

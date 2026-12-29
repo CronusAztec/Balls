@@ -12,8 +12,8 @@ import { LEGAL_LAST_UPDATED } from "@/lib/legalDates";
  * row of looks). It is as wide as the page, so the column's container moves from <main> to a <div> around the column on
  * that page only: a page that passes none keeps its <main> exactly as it was.
  * --- plate-redesign --- The title is the page's one narrow title (type-d2), the lede its paragraph (type-lede), the text
- * 17 px with heads in the h3 step (`.prose-body`). The label over the title is no longer drawn: a page is named by its
- * title (`eyebrow` is still accepted, so the pages that pass one need no change). The contents rail stays in the left
+ * 17 px with heads in the h3 step (`.prose-body`). No label stands over the title: a page is named by its
+ * title. The contents rail stays in the left
  * margin from 1280 px, as plain words on a hairline. A `wide` page with contents (the changelog: a list, not prose)
  * keeps the page's whole column: the rail takes 212 px at its left and the list the rest.
  * (pages review) One head for every page: the title starts 40 px under the header on a phone, 56 px from 640 px and 64 px
@@ -49,8 +49,6 @@ export default function ProseLayout({
   testId,
   mainClassName,
 }: {
-  /** --- plate-redesign --- not drawn any more (the design has no label over a title); kept so its callers stand. */
-  eyebrow?: ReactNode;
   title: ReactNode;
   lede?: ReactNode;
   /** A small line under the lede (the legal pages' "Last updated"). */

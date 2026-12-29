@@ -2,7 +2,7 @@
  * --- panel-foot --- (round five S3.3) The wide slider track in the site's own colours (src/components/simulator/
  * unlimitedSlider.tsx, trackStyle()). Wide sliders is on by default, so this track is the one most sliders show. It drew its
  * empty part in #27272a and everything past the comfort range in a brown (#3f2a12), on every slider all the time: a warning
- * colour with nothing to warn about. Now: the panel's surface token for the empty track, the accent for the fill, a 1 px tick
+ * colour with nothing to warn about. Now: the panel's surface token for the empty track, the ink for the fill, a 1 px tick
  * where the comfort range ends, and amber only where the thumb is past that end.
  */
 import { describe, expect, it } from "vitest";
@@ -31,12 +31,12 @@ const stops = (background: string) => {
 const colourOf = (stop: string) => (stop.startsWith("var(") ? stop.slice(0, stop.indexOf(")") + 1) : stop.split(" ")[0]);
 
 describe("the wide slider track (--- panel-foot ---)", () => {
-  it("inside the usual range it names no raw colour: the accent up to the thumb, the panel's surface after it, a tick at the range's end", () => {
+  it("inside the usual range it names no raw colour: the ink up to the thumb, the panel's surface after it, a tick at the range's end", () => {
     for (const pos of [0, 1, LINEAR_SPAN / 4, LINEAR_SPAN / 2, LINEAR_SPAN - 1, LINEAR_SPAN]) {
       const style = trackStyle(pos);
       expect(style.background, String(pos)).not.toMatch(HEX);
-      expect(style.accentColor).toBe("var(--color-accent)");
-      expect(style.background).toMatch(/^linear-gradient\(to right, var\(--color-accent\) 0%, var\(--color-accent\) [\d.]+%, var\(--color-surface-3\) [\d.]+%/);
+      expect(style.accentColor).toBe("var(--color-ink)");
+      expect(style.background).toMatch(/^linear-gradient\(to right, var\(--color-ink\) 0%, var\(--color-ink\) [\d.]+%, var\(--color-surface-3\) [\d.]+%/);
       expect(style.background).toMatch(/var\(--color-surface-3\) 100%\)$/);
       expect(style.background).not.toContain(WIDE_TRACK_AMBER);
     }
@@ -53,13 +53,14 @@ describe("the wide slider track (--- panel-foot ---)", () => {
     for (const pos of [LINEAR_SPAN + 1, (LINEAR_SPAN + SLIDER_SPAN) / 2, SLIDER_SPAN]) {
       const pct = (pos / SLIDER_SPAN) * 100;
       const bg = trackStyle(pos).background;
-      expect(bg, String(pos)).toContain(`var(--color-accent) ${normal}%, ${WIDE_TRACK_AMBER} ${normal}%, ${WIDE_TRACK_AMBER} ${pct}%, var(--color-surface-3) ${pct}%`);
-      // the one raw colour is the amber
-      const raw = stops(bg).map(colourOf).filter((c) => HEX.test(c));
-      expect(new Set(raw), String(pos)).toEqual(new Set([WIDE_TRACK_AMBER]));
+      expect(bg, String(pos)).toContain(`var(--color-ink) ${normal}%, ${WIDE_TRACK_AMBER} ${normal}%, ${WIDE_TRACK_AMBER} ${pct}%, var(--color-surface-3) ${pct}%`);
+      // --- plate-redesign --- no raw colour at all: the amber is the ground's own warning token, the ink before it
+      expect(bg, String(pos)).not.toMatch(HEX);
+      const filled = stops(bg).map(colourOf).filter((c) => c !== "var(--color-surface-3)");
+      expect(new Set(filled), String(pos)).toEqual(new Set(["var(--color-ink)", WIDE_TRACK_AMBER]));
       expect(bg).not.toContain("--color-line-strong");
     }
-    expect(WIDE_TRACK_AMBER).toBe("#f59e0b");
+    expect(WIDE_TRACK_AMBER).toBe("var(--color-warn)");
   });
 
   it("the old track colours are gone from the slider's file", async () => {

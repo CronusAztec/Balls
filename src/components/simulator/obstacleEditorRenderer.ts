@@ -12,7 +12,7 @@ import {
   type ObstacleField,
   type Vec,
 } from "@/lib/physics/obstacleEditor";
-import { ACCENT } from "@/lib/site";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign --- the selection is drawn in bone, a tool's one colour on the frame
 
 /**
  * Drawing and pointer editing of the obstacle editor's pegs, bumpers, blockers and spinners (lib/physics/obstacleEditor.ts)
@@ -146,7 +146,7 @@ export class ObstacleEditorLayer {
         const r = item.radius * (bumper ? 1 + 0.22 * flash : 1);
         if (outline > 0) {
           ctx.globalAlpha = outline;
-          ctx.fillStyle = ACCENT;
+          ctx.fillStyle = CLIP.bone;
           ctx.beginPath();
           ctx.arc(item.x, item.y, r + 7, 0, TWO_PI);
           ctx.fill();
@@ -193,7 +193,7 @@ export class ObstacleEditorLayer {
         const width = Math.max(item.thickness, o.wallThickness);
         if (outline > 0) {
           ctx.globalAlpha = outline;
-          ctx.strokeStyle = ACCENT;
+          ctx.strokeStyle = CLIP.bone;
           ctx.lineWidth = width + 12;
           ctx.beginPath();
           ctx.moveTo(e.x1, e.y1);

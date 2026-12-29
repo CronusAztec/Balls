@@ -54,9 +54,9 @@ export const INK = "#121214";
 export const PLATE = "#0b0b0d";
 
 /**
- * The lime of the old look. The pages and the studio have no accent colour any more (globals.css: the accent tokens are
- * the ink). These two stay for what still draws with them: the mode renderers on the canvas, the offline page
- * (scripts/pwa/build.mjs reads them from this file) and the Press page's swatches, until each is redrawn.
+ * The lime. No page and no tool of the studio draws with it (globals.css has no accent colour; what the studio lays over the
+ * frame is bone, src/lib/clipLook.ts). Two things still do, on purpose: the watermark (src/lib/watermark/paint.ts, a badge
+ * every free clip carries unchanged) and the mode renderers in a look a clip has chosen itself, so an old link keeps its picture.
  */
 export const ACCENT = "#93d119";
 export const ACCENT_LIGHT = "#b0f02a";

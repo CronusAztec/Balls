@@ -196,7 +196,7 @@ export function FinderOutcomeSelect({ outcomes, outcome, onOutcome, disabled, ba
   if (outcomes.length === 0 || (outcomes.length === 1 && outcomes[0] === "duration")) return null;
   return (
     <span className={rows ? "flex min-h-10 min-w-0 items-center justify-between gap-3" : "ml-auto flex items-center gap-1 min-w-0"} data-testid="finder-outcome">
-      <label className={rows ? "flex shrink-0 items-center text-ink-2" : "eyebrow text-ink-3 hidden sm:flex items-center shrink-0"} htmlFor="find-outcome">
+      <label className={rows ? "flex shrink-0 items-center text-ink-2" : "hidden shrink-0 items-center text-sm text-ink-3 sm:flex"} htmlFor="find-outcome">
         {r("outcome")}
         <Tooltip text={r("outcomeTip")} />
       </label>
@@ -454,7 +454,7 @@ export function outcomeButtonText(t: Translate, outcome: FinderOutcomeKind | nul
   }
 }
 
-/** The panel's "Found!" line for an outcome result; null for a duration result. */
+/** The panel's "Found:" line for an outcome result; null for a duration result. */
 export function outcomeFoundText(t: Translate, result: FinderResult, c: OutcomeTextContext): string | null {
   switch (result.outcome) {
     case "never-escapes":

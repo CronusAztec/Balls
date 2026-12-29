@@ -85,7 +85,7 @@ export default function HitSampleSection({ t, search, matches, settings: s, upda
           </select>
           {hitSampleStatus === "loading" && (
             <div className="flex items-center gap-2 text-xs text-ink-2" role="status">
-              <div className="w-3.5 h-3.5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+              <div className="w-3.5 h-3.5 border-2 border-ink border-t-transparent rounded-full animate-spin" />
               {t("hitSampleLoading")}
             </div>
           )}

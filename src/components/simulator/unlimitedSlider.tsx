@@ -60,20 +60,20 @@ export function rulesForRange(range: NumericRange, key: string | undefined = key
 // --- panel-foot --- (round five S3.3) the wide track in the site's own colours. It drew its empty part in a grey of its
 // own and the part past the comfort range in a brown, on every slider, all the time (Wide sliders is on by default): a
 // warning colour with nothing to warn about. Now the track is the panel's own surface (as a plain slider's, sliderStyle()), the fill
-// the accent, the comfort range's end a 1 px tick on the empty track, and amber only where the thumb is past that end.
-/** Amber: the fill past the comfort range, and only there. */
-export const WIDE_TRACK_AMBER = "#f59e0b";
+// the ink, the comfort range's end a 1 px tick on the empty track, and amber only where the thumb is past that end.
+/** Amber, the ground's own warning colour: the fill past the comfort range, and only there. */
+export const WIDE_TRACK_AMBER = "var(--color-warn)";
 
-/** The wide track for a slider position (0 … `SLIDER_SPAN`): the accent up to the thumb, amber past the comfort range. */
+/** The wide track for a slider position (0 … `SLIDER_SPAN`): the ink up to the thumb, amber past the comfort range. */
 export function trackStyle(pos: number) {
   const pct = (pos / SLIDER_SPAN) * 100;
   const normal = (LINEAR_SPAN / SLIDER_SPAN) * 100;
-  const fill = pos > LINEAR_SPAN ? `var(--color-accent) 0%, var(--color-accent) ${normal}%, ${WIDE_TRACK_AMBER} ${normal}%, ${WIDE_TRACK_AMBER} ${pct}%` : `var(--color-accent) 0%, var(--color-accent) ${pct}%`;
+  const fill = pos > LINEAR_SPAN ? `var(--color-ink) 0%, var(--color-ink) ${normal}%, ${WIDE_TRACK_AMBER} ${normal}%, ${WIDE_TRACK_AMBER} ${pct}%` : `var(--color-ink) 0%, var(--color-ink) ${pct}%`;
   // (the tick stands on the empty track only: once the fill reaches the comfort range's end the fill's own colour change marks it)
   const empty = pos < LINEAR_SPAN ? `var(--color-surface-3) ${pct}%, var(--color-surface-3) ${normal}%, var(--color-line-strong) ${normal}%, var(--color-line-strong) calc(${normal}% + 1px), var(--color-surface-3) calc(${normal}% + 1px)` : `var(--color-surface-3) ${pct}%`;
   return {
     background: `linear-gradient(to right, ${fill}, ${empty}, var(--color-surface-3) 100%)`,
-    accentColor: "var(--color-accent)",
+    accentColor: "var(--color-ink)",
   };
 }
 

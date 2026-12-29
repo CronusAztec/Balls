@@ -4,24 +4,26 @@
  *  - **The speed readout** (bottom left of the square the recorder crops to, so exports have it): the fastest ball's
  *    speed in px/s, shown short (12.3K, 4.5M, 1e21) while a Bounciness grows the rebounds or any value is past its
  *    slider – the number the owner wants to watch climb "so fast it can break the web app".
- *  - **NUMBERS OVERFLOWED ×n**: a ball's numbers ran past the float range (±1.8e308) and it was put back at the centre –
+ *  - **Numbers overflowed ×n**: a ball's numbers ran past the float range (±1.8e308) and it was put back at the centre –
  *    the run did break, and says so.
  *  - `data-uncap-*` attributes mirror them for tools and the smoke test: `uncapSpeed` (px/s, the fastest ball),
  *    `uncapBounce` (the Bounciness rebound multiplier), `uncapRescued` (overflowed balls put back).
  */
 import type { Ball } from "@/lib/physics/types";
 import { formatCompact } from "@/lib/uncap";
+import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont } from "./clipType"; // --- plate-redesign ---
 
 export interface UncapLabels {
-  /** "⚡ {speed} px/s": the fastest ball. */
+  /** "{speed} px/s": the fastest ball. */
   speed: (speed: string) => string;
-  /** "NUMBERS OVERFLOWED ×{count}". */
+  /** "Numbers overflowed ×{count}". */
   overflow: (count: string) => string;
 }
 
 export const DEFAULT_UNCAP_LABELS: UncapLabels = {
-  speed: (speed) => `⚡ ${speed} PX/S`,
-  overflow: (count) => `NUMBERS OVERFLOWED ×${count}`,
+  speed: (speed) => `${speed} px/s`,
+  overflow: (count) => `Numbers overflowed ×${count}`,
 };
 
 /** What the canvas reads of a run for the readouts. */
@@ -58,29 +60,18 @@ export function fastestSpeed(balls: readonly Pick<Ball, "vx" | "vy">[]): number 
   return best;
 }
 
-function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  const r = h / 2;
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
-  ctx.lineTo(x + r, y + h);
-  ctx.arc(x + r, y + r, r, Math.PI / 2, (3 * Math.PI) / 2);
-  ctx.closePath();
-}
-
 /** The readouts, bottom left of the square (`x0`, `y0`, `side`); `bottomInset` lifts them above the live page's buttons. */
 export function drawUncapHud(ctx: CanvasRenderingContext2D, info: UncapInfo, labels: UncapLabels, x0: number, y0: number, side: number, bottomInset = 0) {
   if (!info.show) return;
   const badges: { text: string; color: string }[] = [];
-  if (info.rescued > 0) badges.push({ text: labels.overflow(formatCompact(info.rescued)), color: "#f43f5e" });
-  badges.push({ text: labels.speed(formatCompact(Math.round(info.speed))), color: "#22d3ee" });
+  if (info.rescued > 0) badges.push({ text: labels.overflow(formatCompact(info.rescued)), color: CLIP.vermilion });
+  badges.push({ text: labels.speed(formatCompact(Math.round(info.speed))), color: CLIP.bone });
   ctx.save();
   const fs = Math.max(11, 0.032 * side);
   const pad = 0.025 * side;
   const h = 1.6 * fs;
   const gap = 0.4 * fs;
-  ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+  ctx.font = clipFont(fs, 600);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   let y = y0 + side - pad - h - bottomInset;
@@ -88,12 +79,8 @@ export function drawUncapHud(ctx: CanvasRenderingContext2D, info: UncapInfo, lab
     const w = ctx.measureText(badge.text).width + 1.2 * fs;
     const x = x0 + pad;
     ctx.globalAlpha = 0.9;
-    ctx.fillStyle = "rgba(8, 8, 10, 0.72)";
-    pill(ctx, x, y, w, h);
-    ctx.fill();
-    ctx.strokeStyle = badge.color;
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.fillStyle = clipAlpha(CLIP.ground, 0.72); // --- plate-redesign --- (a flat plate, as every tool over the frame)
+    ctx.fillRect(x, y, w, h);
     ctx.fillStyle = badge.color;
     ctx.fillText(badge.text, x + 0.6 * fs, y + h / 2);
     y -= h + gap;

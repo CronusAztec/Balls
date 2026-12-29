@@ -83,7 +83,6 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
       {/* --- seo --- Home > Changelog */}
       <JsonLd data={await breadcrumbJsonLd(locale, [{ name: t("badge"), path: "/changelog" }])} />
       <ProseLayout
-        eyebrow={t("badge")}
         title={t("title", v)}
         lede={t("intro", v)}
         // the newest version of each product, each a link to its section, and the build this page was made from (--- build-identity ---)
@@ -126,7 +125,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
           <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-1">
             {/* (floated: a legend that floats is laid out with the radios, on their line)
                 --- plate-redesign --- (pages review) from 640 px; on a phone it is the group's own line over the three radios,
-                which then fit one row in English and Spanish (the Polish third radio is too long for it and still wraps) */}
+                which then fit one row at 390 px in all three languages (the Polish words are the short ones for that) */}
             <legend className="text-[0.9375rem] font-medium text-ink sm:float-left">{t("filterLabel")}</legend>
             {FILTERS.map((f) => (
               <span key={f} className="inline-flex items-center gap-2">

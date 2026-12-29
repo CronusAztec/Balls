@@ -35,7 +35,6 @@ export default async function TikTokPage({ params }: { params: Promise<{ locale:
   const v = { siteName: SITE_NAME };
   return (
     <ProseLayout
-      eyebrow={t("badge")}
       title={t("title")}
       lede={t("p1", v)}
       after={

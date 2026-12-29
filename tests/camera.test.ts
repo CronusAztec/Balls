@@ -1168,7 +1168,7 @@ describe("the camera with the Slow motion switch off (--- slow-motion ---)", () 
     expect(playFrames * 16.666).toBeGreaterThan(replayDurationMs(span, 1) - 60);
     expect(playFrames * 16.666).toBeLessThan(replayDurationMs(span, 1) + 60);
     expect(holdFrames).toBeGreaterThanOrEqual(playFrames);
-    expect(texts).toEqual(["REPLAY", "1×"]);
+    expect(texts).toEqual(["Replay", "1×"]);
     // on (the default), the same badge says ½×
     const halfCam = new CinematicCamera();
     halfCam.settings = cam.settings;
@@ -1176,7 +1176,7 @@ describe("the camera with the Slow motion switch off (--- slow-motion ---)", () 
     driveWithCamera(makeEngine("classic", 5, { gapSize: 1, wallCount: 2 }), halfCam, 60 * 60, () => {
       if (halfCam.replayView() && half.texts.length === 0) halfCam.drawOverlay(half.ctx, 800, 600, "REPLAY", false);
     });
-    expect(half.texts).toEqual(["REPLAY", "½×"]);
+    expect(half.texts).toEqual(["Replay", "½×"]);
   });
 
   it("replays the last 2 s of real time of a time-dilated run, however many steps the page ran for them", () => {

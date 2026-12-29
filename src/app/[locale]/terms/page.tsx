@@ -50,7 +50,6 @@ export default async function TermsPage({ params }: { params: Promise<{ locale: 
   );
   return (
     <ProseLayout
-      eyebrow={site("footer.legal")}
       title={t("title")}
       meta={`${t("lastUpdated")}: ${legalDate(locale)}`}
       toc={ORDER.map((id) => ({ id, label: heading(id) }))}

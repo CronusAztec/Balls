@@ -109,7 +109,7 @@ import { DEFAULT_UNLIMITED_LABELS, UnlimitedLayer, ateSizeLabel, cappedEffects, 
 import { FrameBudget } from "@/lib/simulation/frameBudget";
 import { OfflineRealTime, RealTimeClock, STEP_MS as REAL_TIME_STEP_MS, realWallMs, type RealTimeInput, type RealTimeStepper } from "@/lib/simulation/realTime"; // --- slow-motion --- (the live loop with the switch off; offline, the frames that pay their own time)
 import { EXTRA_BALL_COLORS } from "@/lib/physics/ballStats";
-// --- uncap-all --- the speed readout (the fastest ball, short numbers) and NUMBERS OVERFLOWED
+// --- uncap-all --- the speed readout (the fastest ball, short numbers) and Numbers overflowed
 import { DEFAULT_UNCAP_LABELS, drawUncapHud, fastestSpeed, writeUncapDataset, type UncapInfo, type UncapLabels } from "./uncapRenderer";
 import { ringDrawStride, ringDrawn } from "./ringLod"; // --- review fix (recording-export) --- rings past the slider drawn at about one per pixel
 // --- odd-maze --- the Maze: the field, the painted trail, the glowing walls, the fog, the halos, the badge, the HUD and the banner
@@ -349,7 +349,7 @@ export interface CanvasLabels {
   /** No limits: the ball count, "x0.4 real time" and ARENA FULL badges. */
   unlimited?: UnlimitedLabels;
   // --- uncap-all ---
-  /** Uncapped everything: the speed readout and NUMBERS OVERFLOWED. */
+  /** Uncapped everything: the speed readout and Numbers overflowed. */
   uncap?: UncapLabels;
   // --- odd-maze ---
   /** Maze: the HUD title, the badge, the distances, the places and the verdict banner with its caption. */
@@ -3489,7 +3489,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const liveInset = !recordingRef.current ? 52 : 0; // live: above the playback-speed buttons (never in a recording, which crops them away)
         unlimitedLayer.drawHud(ctx, unlimitedView, frameBudget, (labelsRef.current ?? DEFAULT_LABELS).unlimited ?? DEFAULT_UNLIMITED_LABELS, cx - sq / 2, cy - sq / 2, sq, time, liveInset, realTimeBadge);
       }
-      // --- uncap-all --- the fastest ball's speed (and NUMBERS OVERFLOWED) while the run is extreme: a value its engine reads
+      // --- uncap-all --- the fastest ball's speed (and Numbers overflowed) while the run is extreme: a value its engine reads
       // past its slider, a Bounciness that grew the rebounds past the old ×3, an obstacle kick past the old cap – the engine's
       // runtime engaged (--- review fix (uncap-all) --- not for a plain Bouncier or a setting the run never reads: a classic
       // 1.03 Bouncier clip, a 180 s clip or a big text stay as they were)
@@ -4293,9 +4293,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         ctx.lineTo(x0 + barW, y0);
         ctx.stroke();
         if (songProgress > 0) {
-          ctx.strokeStyle = ACCENT;
-          ctx.shadowColor = ACCENT;
-          ctx.shadowBlur = 6;
+          ctx.strokeStyle = CLIP.bone; // --- plate-redesign --- (a tool's line: bone, no glow)
           ctx.beginPath();
           ctx.moveTo(x0, y0);
           ctx.lineTo(x0 + barW * songProgress, y0);

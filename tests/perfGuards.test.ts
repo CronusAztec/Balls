@@ -187,7 +187,7 @@ describe("small fixes of the perf pass", () => {
   it("gives the footer's links a touch-sized target on coarse pointers and keeps the logo link's name its visible text", () => {
     expect(read("src/components/site/Footer.tsx")).toMatch(/const linkClass = "[^"]*\[@media\(pointer:coarse\)\]:py-1\.5[^"]*"/);
     const navbar = read("src/components/site/Navbar.tsx");
-    const logo = navbar.match(/<Link href="\/"[^>]*font-display[^>]*>/)?.[0] ?? "";
+    const logo = navbar.match(/<Link href="\/"[^>]*data-testid="site-logo"[^>]*>/)?.[0] ?? "";
     expect(logo).not.toBe("");
     expect(logo).not.toContain("aria-label");
   });

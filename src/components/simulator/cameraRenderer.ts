@@ -24,7 +24,8 @@ import {
 } from "@/lib/simulation/camera";
 import { ReplayBuffer, type ReplayView } from "@/lib/simulation/replay";
 import { StepInterpolator, type StepView } from "@/lib/simulation/stepInterpolation";
-import { ACCENT } from "@/lib/site";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont, sentenceCase } from "@/lib/recording/clipText"; // --- plate-redesign ---
 
 /**
  * Where the escape replay is: waiting for the run to end, holding on for the escape's post-roll, playing, or
@@ -568,18 +569,21 @@ export class CinematicCamera {
    * The "REPLAY" badge – a blinking red dot, the label, the speed and a progress bar – centred at the top
    * of the square the recorder exports, or at its bottom when the top text is in use there. `topMin` (screen
    * px) keeps a badge at the top below something already drawn there – the teams' scoreboard.
+   * --- plate-redesign --- A flat plate of the clip's ground with the words in its narrow face, bone and dim, and the
+   * vermilion dot: no pill, no glow.
    */
-  drawOverlay(ctx: CanvasRenderingContext2D, width: number, height: number, label: string, atBottom: boolean, topMin = 0) {
+  drawOverlay(ctx: CanvasRenderingContext2D, width: number, height: number, name: string, atBottom: boolean, topMin = 0) {
     if (this.phase !== "playing") return;
+    const label = sentenceCase(name);
     const minDim = Math.min(width, height);
-    const fs = Math.max(11, 0.034 * minDim);
+    const fs = Math.max(13, 0.042 * minDim);
     const speed = this.replaySpeed === REPLAY_SPEED ? SPEED_LABEL : REAL_TIME_SPEED_LABEL; // --- slow-motion --- ("1×" with the switch off)
     ctx.save();
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.font = clipFont(fs);
     const labelW = ctx.measureText(label).width;
-    ctx.font = `700 ${0.8 * fs}px sans-serif`;
+    ctx.font = clipFont(fs, 500);
     const speedW = ctx.measureText(speed).width;
     const dot = 0.28 * fs;
     const pad = 0.55 * fs;
@@ -588,46 +592,32 @@ export class CinematicCamera {
     const h = 1.8 * fs;
     const margin = 0.6 * fs;
     const x = width / 2 - w / 2;
-    const y = atBottom ? height / 2 + minDim / 2 - margin - h - 0.35 * fs - 2 : Math.max(height / 2 - minDim / 2 + margin, topMin > 0 ? topMin + 0.5 * margin : 0);
-    // Pill
-    ctx.globalAlpha = 0.62;
-    ctx.fillStyle = "#000000";
-    ctx.beginPath();
-    ctx.moveTo(x + h / 2, y);
-    ctx.lineTo(x + w - h / 2, y);
-    ctx.arc(x + w - h / 2, y + h / 2, h / 2, -Math.PI / 2, Math.PI / 2);
-    ctx.lineTo(x + h / 2, y + h);
-    ctx.arc(x + h / 2, y + h / 2, h / 2, Math.PI / 2, (3 * Math.PI) / 2);
-    ctx.closePath();
-    ctx.fill();
-    // Blinking red dot
+    const y = atBottom ? height / 2 + minDim / 2 - margin - h - 2 : Math.max(height / 2 - minDim / 2 + margin, topMin > 0 ? topMin + 0.5 * margin : 0);
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = CLIP.ground;
+    ctx.fillRect(x, y, w, h);
+    // The blinking dot
     ctx.globalAlpha = 0.55 + 0.45 * Math.cos((TWO_PI * this.replayElapsed) / 900);
-    ctx.fillStyle = "#ef4444";
-    ctx.shadowColor = "#ef4444";
-    ctx.shadowBlur = 8;
+    ctx.fillStyle = CLIP.vermilion;
     ctx.beginPath();
     ctx.arc(x + pad + dot, y + h / 2, dot, 0, TWO_PI);
     ctx.fill();
-    ctx.shadowBlur = 0;
     // Label and speed
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = CLIP.bone;
+    ctx.font = clipFont(fs);
     const tx = x + pad + 2 * dot + gapW;
     ctx.fillText(label, tx, y + h / 2);
-    ctx.fillStyle = ACCENT;
-    ctx.font = `700 ${0.8 * fs}px sans-serif`;
+    ctx.fillStyle = CLIP.dim;
+    ctx.font = clipFont(fs, 500);
     ctx.fillText(speed, tx + labelW + gapW, y + h / 2);
-    // Progress bar under the pill
+    // Progress: a line along the plate's lower edge
     const duration = replayDurationMs(this.replayEnd - this.replayStart, this.replaySpeed);
     const progress = duration > 0 ? Math.min(1, this.replayElapsed / duration) : 1;
-    const by = y + h + 0.35 * fs;
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(x + h / 2, by, w - h, 2);
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = ACCENT;
-    ctx.fillRect(x + h / 2, by, (w - h) * progress, 2);
+    ctx.fillStyle = CLIP.ghost;
+    ctx.fillRect(x, y + h, w, 2);
+    ctx.fillStyle = CLIP.bone;
+    ctx.fillRect(x, y + h, w * progress, 2);
     ctx.restore();
   }
 

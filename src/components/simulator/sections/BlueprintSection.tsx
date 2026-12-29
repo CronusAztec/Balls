@@ -295,7 +295,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
           </p>
           <div role="group" aria-labelledby={gamesLabel} className="grid gap-1" data-testid="blueprint-catalog" data-value={selected}>
             {fromLink && (
-              <div className={`${gameButton} ring-2 ring-accent cursor-default`} aria-current="true" data-testid="blueprint-game-link">
+              <div className={`${gameButton} ring-2 ring-ink cursor-default`} aria-current="true" data-testid="blueprint-game-link">
                 <span className="block text-sm font-semibold text-ink leading-tight">{base.meta.name || t("blFromLink")}</span>
                 <span className="block text-xs text-ink-3 leading-snug">{t("blFromLink")}</span>
               </div>
@@ -308,7 +308,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
                   type="button"
                   aria-pressed={on}
                   onClick={() => !on && update({ blPreset: id, blSpec: "", blParams: "" })}
-                  className={`${gameButton} ${on ? "ring-2 ring-accent" : "ring-1 ring-transparent"}`}
+                  className={`${gameButton} ${on ? "ring-2 ring-ink" : "ring-1 ring-transparent"}`}
                   data-testid={`blueprint-game-${id}`}
                 >
                   <span className={`block text-sm leading-tight ${on ? "font-semibold text-ink" : "text-ink-2"}`}>{catalogKey(id, "name") ?? id}</span>

@@ -21,7 +21,7 @@ import { StageModeContext, stepToMode } from "./StageStrip";
  * it: the fast export's card under the bar scrolled a 1280 × 720 laptop's stage under the header and lay wholly behind a
  * phone's open sheet, and a recording said nothing at all.
  * Where it shows is globals.css's: beside the desk (a laptop, a phone held sideways at 768 px and up) a card of one or two
- * rows over the bottom of the stage frame, under the "Link copied!" chip; on a phone or a portrait tablet with the sheet
+ * rows over the bottom of the stage frame, under the "Link copied" chip; on a phone or a portrait tablet with the sheet
  * closed one row fixed in the run-end dock's place above the tab rail (the dock yields to it); with the sheet open the same
  * row at the foot of the stage, right above the transport bar. Download again, Copy link and Close are icons named by their
  * labels, so a laptop's card keeps to two rows; Publish keeps its word but on a narrow row, and there the done line follows
@@ -104,7 +104,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
   const t = useTranslations("FastExport");
   const sim = useTranslations("Simulator");
   const controls = useTranslations("Controls");
-  // (Copy link to this run turns into a tick for 2 s, as the run-end dock's does: the "Link copied!" chip may be off the screen)
+  // (Copy link to this run turns into a tick for 2 s, as the run-end dock's does: the "Link copied" chip may be off the screen)
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;

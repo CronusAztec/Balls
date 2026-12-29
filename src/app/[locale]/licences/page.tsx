@@ -44,7 +44,7 @@ export default async function LicencesPage({ params }: { params: Promise<{ local
   const packages = packageLicences();
   const fonts = fontLicences();
   return (
-    <ProseLayout eyebrow={site("footer.legal")} title={t("title")} lede={t("lede", { siteName: SITE_NAME })} toc={SECTIONS.map((id) => ({ id, label: t(`${id}Title`) }))} tocLabel={site("prose.onThisPage")}>
+    <ProseLayout title={t("title")} lede={t("lede", { siteName: SITE_NAME })} toc={SECTIONS.map((id) => ({ id, label: t(`${id}Title`) }))} tocLabel={site("prose.onThisPage")}>
       <section id="packages">
         <h2>{t("packagesTitle")}</h2>
         {packages.map((p) => (

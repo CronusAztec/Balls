@@ -76,9 +76,10 @@ export function ballRowsOf(mode: ModeId, s: PanelRowSettings = {}): BallRows {
 }
 
 /**
- * Whether the starter's Make It Yours offers the theme cards. Drawing Machines paints its own wooden table, or its own night
- * sky, over the whole stage, and Fight League's stage is its own unless its Stage is Theme: a card changes nothing there.
- * The Visual group keeps the cards in every mode.
+ * Whether a theme changes this mode's picture, so the mode's page may name the theme among its first settings
+ * (starterSettings() in src/lib/modePages.ts). Drawing Machines paints its own wooden table, or its own night
+ * sky, over the whole stage, and Fight League's stage is its own unless its Stage is Theme: a theme changes nothing there.
+ * --- plate-redesign --- The studio's Make It Yours shows no theme cards any more: the Visual group keeps them in every mode.
  */
 export function starterThemeCards(mode: ModeId, s: PanelRowSettings = {}): boolean {
   if (mode === "drawingMachine") return false;

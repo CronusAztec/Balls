@@ -4,15 +4,17 @@
  * PNGs:
  *   node scripts/generate-icons.mjs
  *
- *  - public/icons/icon-192.png, icon-512.png   "any" icons: the SVG as it is, transparent background;
- *  - public/icons/icon-maskable-512.png        "maskable": full-bleed dark background, the artwork inside the
- *                                              80 % safe circle so any launcher mask (circle, squircle…) keeps it;
- *  - public/icons/apple-touch-icon.png (180)   iOS home screen: opaque (iOS fills transparency with black) and
- *                                              slightly inset, as iOS rounds the corners itself.
+ * --- plate-redesign --- The mark is a black tile (a plate) with an open bone ring and the vermilion ball just outside its
+ * gap, the drawing of src/components/site/BrandMark.tsx. The tile fills its square, so every icon is opaque, and the
+ * launcher icons' margin is the tile's own black: no edge shows.
+ *  - public/icons/icon-192.png, icon-512.png   "any" icons: the SVG as it is;
+ *  - public/icons/icon-maskable-512.png        "maskable": the black to every edge, the ring and the ball inside the
+ *                                              80 % safe circle so any launcher mask (circle, squircle…) keeps them;
+ *  - public/icons/apple-touch-icon.png (180)   iOS home screen: slightly inset, as iOS rounds the corners itself.
  *  - public/icons/icon-48.png                  --- seo --- a 48 px "any" icon (Google lists a site's favicon in multiples of 48 px);
  *  - public/favicon.ico                        --- seo --- 32 and 48 px PNG images in one ICO file: what browsers, Bing and old
  *                                              crawlers ask for at /favicon.ico when a page names no icon (the layout names them all).
- * The background is the site's page colour (PWA_BACKGROUND_COLOR in src/lib/pwa.ts).
+ * The background is the plate's black (PWA_BACKGROUND_COLOR in src/lib/pwa.ts), the tile's own colour.
  */
 import { chromium } from "playwright";
 import fs from "fs";
@@ -29,8 +31,8 @@ fs.mkdirSync(outDir, { recursive: true });
 const ICONS = [
   { file: "icon-192.png", size: 192, scale: 1, opaque: false },
   { file: "icon-512.png", size: 512, scale: 1, opaque: false },
-  // icon.svg's artwork reaches 48 % of the side from the centre (ring r=46 + half its stroke); at 0.8 it stays
-  // within 38.4 % – inside the maskable safe zone (a circle of radius 40 %).
+  // icon.svg's artwork reaches 46.7 % of the side from the centre (the ball's far edge, 10.3 of 22); at 0.8 it stays
+  // within 37.4 %, inside the maskable safe zone (a circle of radius 40 %).
   { file: "icon-maskable-512.png", size: 512, scale: 0.8, opaque: true },
   { file: "apple-touch-icon.png", size: 180, scale: 0.86, opaque: true },
   // --- seo --- the browser-tab sizes: icon-48.png is a file of its own, both sizes also go into public/favicon.ico
@@ -78,7 +80,7 @@ try {
     if (!icon.file) continue; // an image that only goes into favicon.ico
     const file = path.join(outDir, icon.file);
     fs.writeFileSync(file, png);
-    console.log(`generate-icons: wrote ${path.relative(root, file)} (${icon.size}×${icon.size}${icon.opaque ? `, on ${background}` : ", transparent"})`);
+    console.log(`generate-icons: wrote ${path.relative(root, file)} (${icon.size}×${icon.size}${icon.opaque ? `, on ${background}` : ""})`);
   }
 } finally {
   await browser.close();

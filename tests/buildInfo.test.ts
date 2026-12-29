@@ -473,13 +473,14 @@ describe("the page: footer stamp, imprint and the jbl-build meta tag", () => {
   });
 
   it("has the new Footer keys in every language", () => {
-    for (const key of ["changelog", "press", "operatedBy", "buildTip", "buildTipDev"] as const) {
+    for (const key of ["changelog", "press", "operatedBy", "version"] as const) {
       for (const [locale, m] of Object.entries(MESSAGES)) expect(typeof (m.Footer as Record<string, string>)[key], `${locale} Footer.${key}`).toBe("string");
     }
     for (const m of Object.values(MESSAGES)) {
       expect(m.Footer.operatedBy).toContain("{name}");
-      expect(m.Footer.buildTip).toContain("{commit}");
-      expect(m.Footer.buildTip).toContain("{date}");
+      // --- plate-redesign --- the footer says the version, a link to the changelog: no commit hash, so no tip that spells one
+      expect(m.Footer.version).toContain("{version}");
+      expect(JSON.stringify(m.Footer)).not.toMatch(/\{commit\}|\{date\}/);
     }
   });
 

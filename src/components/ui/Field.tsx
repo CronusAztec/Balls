@@ -11,8 +11,6 @@ import { cx } from "./cx";
 
 export const inputClass =
   "w-full h-9 rounded-md border border-line-strong bg-transparent px-3 text-md text-ink placeholder:text-ink-3 transition-colors duration-150 hover:border-ink focus:border-ink disabled:cursor-not-allowed disabled:border-line disabled:text-ink-3 [@media(pointer:coarse)]:min-h-11";
-export const textareaClass =
-  "w-full rounded-md border border-line-strong bg-transparent px-3 py-2 text-md leading-relaxed text-ink placeholder:text-ink-3 transition-colors duration-150 hover:border-ink focus:border-ink resize-y";
 // --- select-chevron --- (Lane E, E5) the arrow's SVG with no space and no quote in it (%20, %27): a space split the class in two and
 // the escaped quotes hid it from Tailwind, so no select drew its arrow
 // --- plate-redesign --- the arrow is drawn in one grey that both grounds show (#74747a, the paper's control border: 4.1 to 1

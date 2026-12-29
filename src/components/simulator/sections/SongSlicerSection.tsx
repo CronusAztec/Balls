@@ -94,7 +94,7 @@ export default function SongSlicerSection({ t, search, matches, showAdvanced, se
           )}
           {loading && (
             <div className="flex items-center gap-2 text-sm text-ink-2" role="status">
-              <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-ink border-t-transparent rounded-full animate-spin" />
               {t("sliceLoadingSong")}
             </div>
           )}

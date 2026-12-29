@@ -83,7 +83,7 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
             <div className="flex items-center gap-3 px-3 py-2 rounded border border-line" data-testid="paint-picture">
               <div
                 className="flex-shrink-0 rounded-full"
-                style={{ width: 40, height: 40, backgroundImage: `url(${picture.url})`, backgroundSize: "cover", backgroundPosition: "center", boxShadow: "0 0 8px rgba(147, 209, 25, 0.35)" }}
+                style={{ width: 40, height: 40, backgroundImage: `url(${picture.url})`, backgroundSize: "cover", backgroundPosition: "center" }}
                 aria-hidden="true"
               />
               <p className="flex-1 min-w-0 text-sm text-ink truncate" title={picture.name}>

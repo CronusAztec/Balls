@@ -16,8 +16,8 @@ import { siteBaseUrl, useBilling } from "./useBilling";
 
 /*
  * --- paywall-gate --- The two Pro plans side by side – $6.99 a month and $49 a year ("save 42%") – each with the pay buttons
- * of the providers the backend has on (all three while payments are not configured, which then only says so): "Card
- * (Stripe)" (Apple Pay and Google Pay come with Stripe Checkout), "PayPal" and "Crypto – BTC, ETH, USDT and 300+ coins";
+ * of the providers the backend has on (all three while payments are not configured, which then only says so): "Pay by
+ * card" (Apple Pay and Google Pay come with Stripe Checkout), "PayPal" and "Crypto – BTC, ETH, USDT and 300+ coins";
  * one email field above them (the card and crypto checkouts use it; PayPal brings its own). A pay button asks the backend
  * for a hosted checkout and sends the buyer there; the checkout returns to the pricing page with ?claim=…&ref=….
  * The pricing page and the Unlock dialog both show it (`variant`). In the Unlock dialog – the studio, with the setup the

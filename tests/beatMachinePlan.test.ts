@@ -600,7 +600,7 @@ describe("Beat Machines: settings, links, presets, the page", () => {
   });
 
   // --- review fix (beat-machine) --- the scale, the root and the loaded melody are every mode's: in another mode a change of
-  // them must not drop a found result (a found Classic seed lost its "Found!" line to a scale change)
+  // them must not drop a found result (a found Classic seed lost its "Found:" line to a scale change)
   it("restarts its run and drops a found result for a change of its key only while Beat Machines is the mode (Simulator.tsx)", () => {
     const src = fs.readFileSync(path.resolve(__dirname, "../src/components/simulator/Simulator.tsx"), "utf8");
     expect(src).toMatch(/const bmRunKey = \[\.\.\.BM_RESTART_FIELDS\.map\([^\n]*s\.scale, s\.rootNote/);

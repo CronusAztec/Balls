@@ -97,7 +97,6 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
   const optOutLabels = { optOut: t("information.events.optOut"), optedOut: t("information.events.optedOut"), optIn: t("information.events.optIn") };
   return (
     <ProseLayout
-      eyebrow={site("footer.legal")}
       title={t("title")}
       meta={`${t("lastUpdated")}: ${legalDate(locale)}`}
       toc={ORDER.map((id) => ({ id, label: heading(id) }))}

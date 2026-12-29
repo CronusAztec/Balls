@@ -929,7 +929,7 @@ describe("Bouncing Orbs: the page", () => {
     const effects = [...src.matchAll(/useEffect\(\(\) => \{([\s\S]*?)\n {2}\}, \[([^\]]*)\]\);/g)].filter((m) => m[2].includes("s.ogColumns"));
     const unpinning = effects.filter((m) => m[1].includes("setSeed(null)"));
     expect(unpinning.length).toBeGreaterThanOrEqual(1);
-    // (the found result's "Found! … / Ready to start simulation for …" and the do-not-change warning go with the seed)
+    // (the found result's "Found: … / Ready to start simulation for …" and the do-not-change warning go with the seed)
     for (const m of unpinning) expect(m[1]).toContain("setSearchResult((r) => (r?.found ? null : r))");
   });
 });

@@ -90,7 +90,7 @@ export default function MusicSection({ t, search, matches, showAdvanced, setting
               <Tooltip text={t("musicBedTip")} />
             </span>
             {track && playing && (
-              <span className="text-sm font-medium text-ink animate-pulse" data-testid="music-playing">
+              <span className="text-sm font-medium text-ink" data-testid="music-playing">
                 {t("musicPlaying")}
               </span>
             )}
@@ -147,7 +147,7 @@ export default function MusicSection({ t, search, matches, showAdvanced, setting
           )}
           {loading && (
             <div className="flex items-center gap-2 text-sm text-ink-2" role="status">
-              <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-ink border-t-transparent rounded-full animate-spin" />
               {t("musicLoading")}
             </div>
           )}

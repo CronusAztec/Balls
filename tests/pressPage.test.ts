@@ -172,9 +172,9 @@ describe("the press page reads the code, not typed numbers", () => {
     const ink = /const INK = "(#[0-9a-f]{6})"/.exec(PAGE)![1];
     expect(css).toContain(`--color-ink: ${ink};`);
     expect(css).toContain(`--color-bg: ${PWA_THEME_COLOR};`);
-    // --- plate-redesign --- the site has no accent colour any more: its accent tokens are the ink, and the two lime constants
+    // --- plate-redesign --- the site has no accent colour any more: the one accent name left is the ink (the solid button's fill), and the two lime constants
     // of the old look are in no stylesheet and no longer on the page
-    expect(css).toContain("--color-accent-dim: var(--color-ink-2);");
+    expect(css).not.toMatch(/--color-accent-/);
     expect(css).toContain("--color-accent: var(--color-ink);");
     for (const lime of [ACCENT, ACCENT_LIGHT]) expect(css.toLowerCase()).not.toContain(lime);
     expect(PAGE).not.toMatch(/\bACCENT(_LIGHT)?\b/);
@@ -203,6 +203,10 @@ describe("the press page reads the code, not typed numbers", () => {
     expect(press("en")["brand.filePng512"]).toContain("512 × 512");
     expect(press("en")["brand.filePng192"]).toContain("192 × 192");
     expect(read("public/icon.svg")).toContain("<svg");
+    // --- plate-redesign --- the file is the header's mark (BrandMark.tsx), drawn once and copied: tile, ring and ball
+    const shapes = (svg: string) => [...svg.matchAll(/(?:\sd|cx|cy|r)="([^"]+)"/g)].map((m) => m[1]);
+    expect(shapes(read("public/icon.svg"))).toHaveLength(4);
+    expect(shapes(read("public/icon.svg"))).toEqual(shapes(read("src/components/site/BrandMark.tsx").slice(read("src/components/site/BrandMark.tsx").indexOf("<rect"))));
     for (const locale of LOCALES) {
       const file = `public/og/${locale}/home.png`;
       expect(fs.existsSync(path.join(ROOT, file)), file).toBe(true);

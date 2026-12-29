@@ -7,7 +7,7 @@
  *    palette colour; beyond that as points written straight into one image the size of the arena (a million balls cost a
  *    few milliseconds), drawn under the canvas' transform like everything else.
  *  - **The HUD**, in the bottom-right corner of the square the recorder crops to (so exports have it): the ball count,
- *    "x0.4 real time" while the frame budget makes the run play slower than asked, and ARENA FULL once spawning stopped.
+ *    "x0.4 real time" while the frame budget makes the run play slower than asked, and Arena full once spawning stopped.
  *  - `data-unlimited-*` attributes mirror the state for tools and the smoke test.
  *  - --- slow-motion --- With the Slow motion switch off, the real-time badge shows whenever the run plays noticeably slower
  *    than real time, No limits or not (`drawHud(…, forceRealTime)`), and `data-slow-motion` / `data-realtime-*` mirror the
@@ -20,6 +20,8 @@ import type { Ball } from "@/lib/physics/types";
 import { FrameBudget, formatRealTime } from "@/lib/simulation/frameBudget";
 import type { RealTimeTick } from "@/lib/simulation/realTime"; // --- slow-motion ---
 import { formatHuge } from "@/lib/unlimited";
+import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont } from "./clipType"; // --- plate-redesign ---
 
 export interface UnlimitedLabels {
   /** "x{ratio} real time" – the run plays slower than asked. */
@@ -33,10 +35,10 @@ export interface UnlimitedLabels {
 }
 
 export const DEFAULT_UNLIMITED_LABELS: UnlimitedLabels = {
-  realTime: (ratio) => `x${ratio} REAL TIME`,
-  arenaFull: "ARENA FULL",
-  balls: (count) => `${count} BALLS`,
-  ateArena: "THE BALL ATE THE ARENA",
+  realTime: (ratio) => `x${ratio} real time`,
+  arenaFull: "Arena full",
+  balls: (count) => `${count} balls`,
+  ateArena: "The ball ate the arena.",
 };
 
 /** A ball bigger than this (px) skips the sprite caches (they would allocate a canvas 4 × its radius wide). */
@@ -65,20 +67,6 @@ export interface RealTimeState {
 }
 
 const TWO_PI = Math.PI * 2;
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const rad = Math.min(r, h / 2, w / 2);
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.arcTo(x + w, y, x + w, y + rad, rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad);
-  ctx.lineTo(x + rad, y + h);
-  ctx.arcTo(x, y + h, x, y + h - rad, rad);
-  ctx.lineTo(x, y + rad);
-  ctx.arcTo(x, y, x + rad, y, rad);
-  ctx.closePath();
-}
 
 /** "#rrggbb" (or "#rgb") → the 32-bit pixel of an RGBA image on a little-endian machine (0xAABBGGRR). */
 export function colorToPixel(color: string): number {
@@ -215,7 +203,7 @@ export class UnlimitedLayer {
 
   /**
    * The badges, bottom right of the square (`x0`, `y0`, `side`) the recorder crops to: the ball count while there is a
-   * crowd, "x0.4 real time" while the run plays slower than asked, and ARENA FULL (pulsing on `nowMs`). `bottomInset`
+   * crowd, "x0.4 real time" while the run plays slower than asked, and Arena full (pulsing on `nowMs`). `bottomInset`
    * lifts them above the page's playback-speed buttons, which sit over a nearly square canvas live (never in exports).
    * --- slow-motion --- `forceRealTime` (the Slow motion switch off): the real-time badge shows while No limits is off too,
    * alone (the other two belong to No limits).
@@ -223,16 +211,16 @@ export class UnlimitedLayer {
   drawHud(ctx: CanvasRenderingContext2D, view: UnlimitedView, time: RealTimeState, labels: UnlimitedLabels, x0: number, y0: number, side: number, nowMs: number, bottomInset = 0, forceRealTime = false) {
     if (!view.on && !forceRealTime) return;
     const badges: { text: string; color: string; pulse: boolean }[] = [];
-    if (view.on && view.full) badges.push({ text: labels.arenaFull, color: "#f43f5e", pulse: true });
-    if (time.slow) badges.push({ text: labels.realTime(formatRealTime(time.ratio)), color: "#fbbf24", pulse: false });
-    if (view.on && view.crowd > 0) badges.push({ text: labels.balls(formatHuge(view.crowd + view.objects)), color: "#93d119", pulse: false });
+    if (view.on && view.full) badges.push({ text: labels.arenaFull, color: CLIP.vermilion, pulse: true });
+    if (time.slow) badges.push({ text: labels.realTime(formatRealTime(time.ratio)), color: CLIP.bone, pulse: false });
+    if (view.on && view.crowd > 0) badges.push({ text: labels.balls(formatHuge(view.crowd + view.objects)), color: CLIP.bone, pulse: false });
     if (badges.length === 0) return;
     ctx.save();
     const fs = Math.max(11, 0.032 * side);
     const pad = 0.025 * side;
     const h = 1.6 * fs;
     const gap = 0.4 * fs;
-    ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = clipFont(fs, 600);
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     let y = y0 + side - pad - h - bottomInset;
@@ -240,13 +228,8 @@ export class UnlimitedLayer {
       const w = ctx.measureText(badge.text).width + 1.2 * fs;
       const x = x0 + side - pad - w;
       ctx.globalAlpha = badge.pulse ? 0.75 + 0.25 * Math.sin(nowMs * 0.012) : 0.9;
-      ctx.fillStyle = "rgba(8, 8, 10, 0.72)";
-      ctx.beginPath();
-      roundRect(ctx, x, y, w, h, h / 2);
-      ctx.fill();
-      ctx.strokeStyle = badge.color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.fillStyle = clipAlpha(CLIP.ground, 0.72); // --- plate-redesign --- (a flat plate, as every tool over the frame)
+      ctx.fillRect(x, y, w, h);
       ctx.fillStyle = badge.color;
       ctx.fillText(badge.text, x + 0.6 * fs, y + h / 2);
       y -= h + gap;

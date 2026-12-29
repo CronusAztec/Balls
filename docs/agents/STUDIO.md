@@ -123,17 +123,17 @@ the reviewer's `changeLength` names short or standard only (`maxClipSec` on the 
 | | Shatter | the first escape (`outcome` escapes-at), cut before it; its rings turn at a fifth of the mode's speed | `get-out-shatter` | |
 | | Color Match | the first escape (`outcome` escapes-at), cut before it | `get-out-color-match` | |
 | | Glass Smash | Gerald home | `get-out-glass` | |
-| | Journey | HOME, its overlay off in both looks (`journeyHud`) | `get-out-journey` | |
+| | Journey | Home, its overlay off in both looks (`journeyHud`) | `get-out-journey` | |
 | smash | Target | the last segment, cut before it; its texts at the edge clear of the segment to hit next | `smash-target` | |
 | | Power Layers | the break-out the settings time | `smash-power-layers` | |
 | | Brick Smash | the picture's last brick (`outcome`, a run of its own); its settle held past the clip's end, so the picture never flies back in under its words; its bricks' count under the box is its countdown | `smash-brick-rebuild` | |
-| | Spiral Glass | GLASS CLEARED, its overlay off in both looks (`sgHud`); its hook asks what the banner answers | `smash-spiral-glass` | |
+| | Spiral Glass | Glass cleared, its overlay off in both looks (`sgHud`); its hook asks what the banner answers | `smash-spiral-glass` | |
 | fill | Paint | | | `fill-paint`: its run ends at its fill, shown 0.5 s (G2) |
 | | Grow | the measured fill, in the short length only (a standard clip often found no fill in time), at its fastest growth; no trails or glow on a ball the ring's size | `fill-grow` | `fill-grow-fills`: the fill that ends the run, shown 0.5 s (G2) |
 | | Perfect Fit | | | `fill-perfect-fit`: its box was full for a 0.15 s flash only, then burst (G2); held 0.85 s now, it waits for a review of its renders |
 | count | Multiply | the measured fill | `count-multiply` | |
 | | Multipliers | the run's finish | `count-multipliers` | |
-| | Conveyor Belt | ALL OUT! and its chord, the last ball out (its mark); its hook states its own count, its post asks whether they all got out, so it claims out, not count (`ModeBinding.claim`) | `count-conveyor` | |
+| | Conveyor Belt | All out and its chord, the last ball out (its mark); its hook states its own count, its post asks whether they all got out, so it claims out, not count (`ModeBinding.claim`) | `count-conveyor` | |
 | | Merge Ring | | | `count-merge-ring`: its own question under the ring for the whole run |
 | who wins (battle family) | String Battle | the winner | `who-wins-string-battle` | |
 | | Square Racing Grand Prix | | | `who-wins-race`: its 3-2-1-GO opens the gate at 1.8 s (G1) |
@@ -145,18 +145,18 @@ the reviewer's `changeLength` names short or standard only (`maxClipSec` on the 
 | | Land Claim | the winner (`outcome`) of two sides, cut before the verdict where one leads by a tenth of the land | `who-wins-land-claim` | |
 | aim | Bouncing Shapes | | | `aim-box`: its payoff, the first shape at zero, is drawn faded while the other bounces on bright |
 | | Paddle Keep-Up | | | `aim-paddle`: its score band sits under the hook |
-| | Bullseye | the first BULLSEYE! (its mark) | `aim-bullseye` | |
+| | Bullseye | the first Bullseye (its mark) | `aim-bullseye` | |
 | line up | Pendulum Wave | the realignment | `line-up-pendulum` | |
 | | Metronomes & Polyrhythms | all meet | `line-up-polyrhythm` | |
 | | Double Pendulum Harp | the split (`outcome` diverges-at); its post asks when they split | `line-up-double-pendulum` | |
-| | Bouncing Orbs | IN PHASE (`outcome` resolves-at) | `line-up-orb-grid` | |
+| | Bouncing Orbs | In phase (`outcome` resolves-at) | `line-up-orb-grid` | |
 | | Colour Sort | sorted (`outcome` sorted-by) | `line-up-colour-sort` | |
 | | Chord Stars | every star closed (`outcome`, a run of its own) | `line-up-star-chords` | |
 | | Spinning Hoops | every bead up (`outcome` all-up-by) | `line-up-hoops` | |
 | | Focus Shot | every ball on the other focus (`outcome`, a run of its own) | `line-up-ellipse-foci` | |
 | on the beat | Ball Drop | | | `on-the-beat-drop`: its looped rain's last 1.5 s play what the whole rain did (G2) |
 | | Collision Playground | its anti-collision drop, at its setting's second (`fixed`); ten orbs, a bump a note, and a hook that says they will pass through | `on-the-beat-collide` | |
-| | Beat Runner | | | `on-the-beat-runner`: its LEVEL COMPLETE 0.5 s before the clip's end, no note of the run at it (G2) |
+| | Beat Runner | | | `on-the-beat-runner`: its Level complete 0.5 s before the clip's end, no note of the run at it (G2) |
 | | Sound Vortex | | | `on-the-beat-vortex`: its own title in the corner for the whole run |
 | | Beat Drop | | | `on-the-beat-beat-drop`: its own HUD under the hook |
 | | Beat Machines | | | `on-the-beat-beat-machine`: its payoff note repeats a bar heard before, as loud (G2) |
@@ -165,7 +165,7 @@ the reviewer's `changeLength` names short or standard only (`maxClipSec` on the 
 | reveal | Lines | | | `reveal-lines`: its strings never make a picture |
 | | Circle Illusion | | | `reveal-illusion`: no picture to guess, or one shown for 0.5 s |
 | | Drawing Machines | the flower's last lines (`atEnd`) | `reveal-drawing-machine` | |
-| | Sand Plate | the full chord on the last, finest figure (a centred mandala), when its colour floods out, the plate rises and THE FINAL SHAPE comes in under it (its run's end less the finale's hold); its own hook says what every note does | `reveal-sand-plate` | |
+| | Sand Plate | the full chord on the last, finest figure (a centred mandala), when its colour floods out, the plate rises and The final shape comes in under it (its run's end less the finale's hold); its own hook says what every note does | `reveal-sand-plate` | |
 | Mode Lab game | Mode Lab | the game's finish rule (its mark) | `lab-game-blueprint` (Glass Hatchery), `lab-game-blueprint-ring-breaker`, `lab-game-blueprint-plinko-race`, `lab-game-blueprint-grow-escape`, `lab-game-blueprint-thin-ice` (a battle: offered with the battle family) | `lab-game-blueprint-conquer` and `lab-game-blueprint-last-in`: the page's run parts from the planner's; `lab-game-blueprint-tier-climb`, `lab-game-blueprint-hot-potato`, `lab-game-blueprint-sleepers` and `lab-game-blueprint-bar-jump`: no edge of the square is clear for its hook (G5) |
 
 A template that wraps a playbook recipe speaks with the recipe's words; the others speak with their format's
@@ -181,7 +181,7 @@ lands at 80-90 % of the clip (up to 97 % for a run that ends a second after it),
 the run ends with it:
 
 - The recipes' own: `escape` (the first escape), `winner` (the run's winner), `finish` (the run's own finish, or the moment a
-  mode marks: Bullseye's first BULLSEYE!, the first shape at zero, the last ball out, a Mode Lab game's finish rule;
+  mode marks: Bullseye's first Bullseye, the first shape at zero, the last ball out, a Mode Lab game's finish rule;
   `MARK_MODES`, its payoff a `hit` or a `gameOver`, and the dossier's `run.finish` the mark: "first BULLSEYE! at 14.8 s,
   the run goes on after it"), `fixed` (Power Layers' break-out, from its settings; since the studio's first review round Collision
   Playground's anti-collision drop too), `cycle` (the realignment Pendulum Wave's and Polyrhythm's settings time) and `fill`
@@ -433,7 +433,7 @@ Rendered again after these changes (plan seed 1 of each template, in the page's 
 accented chord at its payoff, 21.05 s, after 0.2 s of quiet as every bob reaches its turning point – but not as its loudest
 moment, as this guide first said: the same chord, as loud and as bright, plays at the release and at half a cycle (10.5 s),
 and the steady stream of notes peaks above it. The Ball Drop clip's last note sounds at its payoff, 18.7 s: one faint note,
-then 2.4 s of silence over a board at rest, and the mode's SETTLED! banner for the recorder's last 0.5 s. Both watermarks
+then 2.4 s of silence over a board at rest, and the mode's Settled banner for the recorder's last 0.5 s. Both watermarks
 read jumpingballslive.com, and every gate passed after both renders. Review round 2 (below) changed both templates.
 
 **What review round 2 changed** (findings 19-23):
@@ -445,7 +445,7 @@ read jumpingballslive.com, and every gate passed after both renders. Review roun
   pendulums. Do they line up?" (`hookAsk`). Gate G2 fails a hook that promises a chord when an accented event as large plays
   after the hook, before or after the payoff (Outdone: `run.payoffMoment` keeps the run's other accented events).
 - Ball Drop's template is hidden, with its reason: its run fades out. Its last note is a lone faint tick over a board at rest,
-  then silence until a SETTLED! banner the recorder shows for 0.5 s, and no moment at 80–90 % of the clip lands. G2 now judges
+  then silence until a Settled banner the recorder shows for 0.5 s, and no moment at 80–90 % of the clip lands. G2 now judges
   a beat's payoff still when the balls barely move and it plays only lone notes, fewer than the run's usual moment (not only
   silence). A clip that ends without words fails G2 when it ends on more than 1.5 s of silence over still balls (DeadTail).
 - The Simple look draws a counter caption only where the format takes one and it counts what happens: the walls broken. A bar or
@@ -654,10 +654,10 @@ What the run showed:
 - **The eval runs no planner.** In the role eval, a fix that needs the seed search is reverted (`docs/agents/CREW-EVAL.md`).
   The studio's own review runs that search.
 - **A silent hold after the payoff** (the studio2 review's second round, 12). A mode's own end banner holds 1.5-4.7 s before its run
-  ends (Spiral Glass's GLASS CLEARED and Merge Ring's FINAL FORM 2 s, the conveyor's ALL OUT! 1.5 s, an arena's champion
+  ends (Spiral Glass's Glass cleared and Merge Ring's Final form 2 s, the conveyor's All out 1.5 s, an arena's champion
   3 s), and its chord decays in well under a second, so these clips end on 1.5-4.7 s of silence under the banner. G2 accepts
   it where the payoff is heard and the banner gives the end words to read, and fails a payoff that plays nothing with silence
-  after it (`payoffLandsSilentEnd`: the conveyor's ALL OUT! until it got its chord). A bed under the end, or a chord that rings
+  after it (`payoffLandsSilentEnd`: the conveyor's All out until it got its chord). A bed under the end, or a chord that rings
   through the hold, is a change of the tone generator and of the modes' sound: the owner's call.
 - **A bracket longer than render** (step 2's review round 1, 20). Fight League's bracket plays seven bouts and fills the long
   length only: its 12 plans at 800 × 450 on TikTok, Reels and Shorts ran 62–88 s, the champion crowned 57–83 s in, and render
@@ -684,11 +684,11 @@ What the run showed:
   knows are these three: a mode's other texts of its own are not in it (Known gaps, above).
 - **The Journey's and Spiral Glass's own texts** (AI studio step 4b). Both were hidden in step 3 for what they draw of their
   own. A setting now switches each one's overlay off (`sgHud`, link `sghud=0`: its question over the spiral, its title, tiles
-  left and progress ring; `journeyHud`, link `jshud=0`: the stage banners and names, the mini-map, the clock and the HOME!
+  left and progress ring; `journeyHud`, link `jshud=0`: the stage banners and names, the mini-map, the clock and the Home
   card), a switch in its mode's panel, on by default. Both are HUD flags (`HUD_FLAGS` in `src/lib/crew/hudFlags.ts`), so the
   Simple look turns them off as it does the others, and both are drawn only: the canvas reads them, the engine never sees
   them, so the run and every fingerprint are the same either way. Their templates are ready: Spiral Glass's hook asks the
-  question its overlay asked and ends on its GLASS CLEARED, the Journey's asks "Will Gerald make it home?" and its payoff's own
+  question its overlay asked and ends on its Glass cleared, the Journey's asks "Will Gerald make it home?" and its payoff's own
   words say "Home! 🏠" where the card did.
 - **Two endings at once** (AI studio step 4). Some modes draw their own finish banner: Power Layers' "FREEDOM! 10 hits
   · 16.7s". The template's payoff caption ("FREEDOM 🌈") showed beside it. Now the mode's banner stays and the Simple look draws
@@ -698,7 +698,7 @@ What the run showed:
   payoff's words out where one comes in with the payoff, within 1 s (`ownEnding` in `assemblePlan`,
   `BANNER_WITH_PAYOFF_SEC`), the Simple score counts it as a text on screen (a "banner" overlay, never one the crew can
   remove), the screen view names it ("drawn on screen at the end"), and G2 reads it as words to end on where it covers the
-  clip's quiet end (Ball Drop's SETTLED!, after seconds of silence, does not). The bot look keeps its payoff caption as
+  clip's quiet end (Ball Drop's Settled, after seconds of silence, does not). The bot look keeps its payoff caption as
   before. Of the ready templates, Multipliers' Simple
   median moved from 89 to 90 and Fight League's from 89 to 89.5; the others kept theirs (docs/virality-playbook.md §5). The
   role eval's corpus changed with them (`docs/agents/CREW-EVAL.md`, run step4).
@@ -711,7 +711,7 @@ What the run showed:
   question, "Will the ball multiply?", which the badge's first x2 answered 44-51 % into the clip, and its ending, GLASS
   CLEARED, answered another: it asks "Can it clear all the glass?" now. The conveyor's asked "One ball. How many by the end?"
   over a belt that loads a ball every 2-3 s and multiplies nothing: it states its own count, "7 balls. Will they all get
-  out?", and its ALL OUT! answers it. Both own hooks are in English, Polish and Spanish (`ViralBot.ownHooks`), and neither
+  out?", and its All out answers it. Both own hooks are in English, Polish and Spanish (`ViralBot.ownHooks`), and neither
   draws the format's payoff words beside the mode's banner, in either look.
 - **Payoff words before the event** (the studio's first review round, 10). The Simple look floored a payoff's words to the half
   second, so they came up to 0.5 s before the event they name (Perfect Fit's "Full!" over a box with a gap, its last piece
@@ -731,7 +731,7 @@ What the run showed:
   over four sides level to 1-3 points: two sides that snowball now, cut only where one leads by a tenth of the land
   (`LC_LEAD_MIN`). Bouncing Shapes was posted as a trick shot, the conveyor's stated count asked for as a guess and the chaos fan's
   split tagged as a sync: their posts are their own (`ViralBot.ownPosts`), and the templates listing shows no payoff words where
-  none are drawn. The conveyor's ALL OUT! came in silent: it plays its chord, and G2 fails a silent payoff the clip then ends on
+  none are drawn. The conveyor's All out came in silent: it plays its chord, and G2 fails a silent payoff the clip then ends on
   in silence. docs/virality-playbook.md §5 has the numbers.
 - **What the second review round of step 2 watched** (findings 13-18). Grow's ball, the ring's size near its fill, laid its trail
   as wedges past the ring and its glow as a hard-edged box over the square: the Simple look draws a ball that fills its arena

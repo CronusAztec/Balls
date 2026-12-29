@@ -20,9 +20,9 @@ export interface StringCircleSectionProps {
 /** --- string-circle --- Search keys of the controls rendered here (StringBattleSection adds them to its own, so the search box and the palette find them). */
 export const STRING_CIRCLE_KEYS = ["scPreset", "scArena", "scRate", "scCut", "scSteady" /* --- steady-verdict --- */, "scTitle", "scHud", "scCaption"];
 
-const ARENA_OPTIONS: Record<ScArena, { icon: string; labelKey: string }> = {
-  circle: { icon: "●", labelKey: "scArenaCircle" },
-  hexagon: { icon: "⬢", labelKey: "scArenaHexagon" },
+const ARENA_OPTIONS: Record<ScArena, { labelKey: string }> = {
+  circle: { labelKey: "scArenaCircle" },
+  hexagon: { labelKey: "scArenaHexagon" },
 };
 
 const PRESET_LABELS: Record<ScPresetId, string> = {
@@ -92,7 +92,7 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
           <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("scArena")} data-testid="sc-arena">
             {SC_ARENAS.map((arena) => (
               <button type="button" key={arena} onClick={() => update({ sbArena: arena })} aria-pressed={s.sbArena === arena} className={segCell(s.sbArena === arena)} data-arena={arena}>
-                <span aria-hidden="true">{ARENA_OPTIONS[arena].icon}</span> {t(ARENA_OPTIONS[arena].labelKey)}
+                {t(ARENA_OPTIONS[arena].labelKey)}
               </button>
             ))}
           </div>
