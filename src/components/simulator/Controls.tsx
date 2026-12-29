@@ -1600,7 +1600,8 @@ export default function Controls(props: ControlsProps) {
   const resettable = section && railItems.some((item) => item.id === section) ? section : null;
   // --- plate-redesign --- the tab the narrow layouts mark as the current one: the item the sheet was opened for, or the open
   // group (the Mode block may stay open above it)
-  const current: StudioSection = phone ? sheetItem : (section ?? (modeOpen ? "mode" : "presets"));
+  // (beside the stage too: of several open blocks the one opened last, or the one left when that is closed)
+  const current: StudioSection = phone || isOpen(sheetItem) ? sheetItem : (section ?? (modeOpen ? "mode" : "presets"));
   const panelOpen = !phone || sheetOpen;
   // --- plate-redesign --- the notes sheet shows (the page hands the notes in below 1024 px only)
   const notesUp = !!props.stageNotes && notesOpen;
@@ -2187,7 +2188,7 @@ export default function Controls(props: ControlsProps) {
       ) : (
         <ul className="divide-y divide-line rounded border border-line">
           {props.savedPresetNames.map((name) => (
-            <li key={name} className="group flex items-center gap-2 px-3 py-2">
+            <li key={name} className="flex items-center gap-2 px-3 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-ink">{name}</span>
                 {props.presetsWithRun?.includes(name) && (
@@ -2210,7 +2211,7 @@ export default function Controls(props: ControlsProps) {
                 type="button"
                 onClick={() => props.onDeletePreset(name)}
                 aria-label={t("deletePreset")}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-3 opacity-0 transition-opacity hover:bg-surface-3 hover:text-danger focus:opacity-100 group-hover:opacity-100 cursor-pointer [@media(pointer:coarse)]:opacity-100"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-danger cursor-pointer"
               >
                 <IconClose size={16} />
               </button>
@@ -2429,7 +2430,7 @@ export default function Controls(props: ControlsProps) {
         <Kbd className="ml-auto max-[1439.98px]:hidden">{mod} K</Kbd>
       </button>
       <TabStrip
-        items={phone || side ? railItems.map((item) => (item.id === current ? item : { ...item, className: cx(item.className, "studio-rail-under") })) : railItems /* --- plate-redesign --- (below 1024 px one tab is marked: the group the panel shows) */}
+        items={railItems.map((item) => (item.id === current ? item : { ...item, className: cx(item.className, "studio-rail-under") })) /* --- plate-redesign --- (one tab is marked: the group the panel shows) */}
         active={panelOpen && !search ? openIds : null}
         onSelect={select}
         label={site("studio.rail")}

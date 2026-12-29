@@ -35,12 +35,12 @@ export interface ThemeSectionProps {
 export const THEME_KEYS = ["theme", "themeBackground", "themeBgDim", "themeParticles", "themeTrail"];
 
 const BACKGROUND_LABELS: Record<BackgroundType, string> = { solid: "themeBgSolid", gradient: "themeBgGradient", image: "themeBgImage" };
-const PARTICLE_LABELS: Record<ParticleStyle, [string, string]> = {
-  confetti: ["🎊", "themeParticleConfetti"],
-  sparks: ["✨", "themeParticleSparks"],
-  petals: ["🌸", "themeParticlePetals"],
-  pixels: ["👾", "themeParticlePixels"],
-  bubbles: ["🫧", "themeParticleBubbles"],
+const PARTICLE_LABELS: Record<ParticleStyle, string> = {
+  confetti: "themeParticleConfetti",
+  sparks: "themeParticleSparks",
+  petals: "themeParticlePetals",
+  pixels: "themeParticlePixels",
+  bubbles: "themeParticleBubbles",
 };
 
 export function backgroundCss(type: "solid" | "gradient", colors: readonly string[]): string {
@@ -230,14 +230,11 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                 key={style}
                 onClick={() => update({ particleStyle: style })}
                 aria-pressed={s.particleStyle === style}
-                aria-label={t(PARTICLE_LABELS[style][1])}
-                title={t(PARTICLE_LABELS[style][1])}
-                className={`flex flex-col items-center gap-0.5 ${segCell(s.particleStyle === style)}`}
+                aria-label={t(PARTICLE_LABELS[style])}
+                title={t(PARTICLE_LABELS[style])}
+                className={`${segCell(s.particleStyle === style)} px-0.5!` /* --- plate-redesign --- (words alone, and the longest, "Burbujas", whole in the 320 px panel) */}
               >
-                <span className="text-base leading-none" aria-hidden="true">
-                  {PARTICLE_LABELS[style][0]}
-                </span>
-                <span className="truncate max-w-full">{t(PARTICLE_LABELS[style][1])}</span>
+                <span className="block truncate">{t(PARTICLE_LABELS[style])}</span>
               </button>
             ))}
           </div>

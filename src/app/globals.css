@@ -1197,6 +1197,16 @@ dialog.ui-dialog[open] {
       border-radius: 0;
       background: var(--color-ink);
     }
+    /* (one current tab: another block that is open too is plain ink, without the bar, the weight and the ground) */
+    .studio-rail-item.studio-rail-under[aria-pressed="true"]:not(:hover) {
+      background: none;
+    }
+    .studio-rail-item.studio-rail-under[aria-pressed="true"] {
+      font-weight: 400;
+    }
+    .studio-rail-item.studio-rail-under[aria-pressed="true"]::after {
+      content: none;
+    }
     .studio-panel {
       grid-area: panel;
       position: sticky;
