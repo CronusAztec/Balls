@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import ProseLayout from "@/components/site/ProseLayout";
 import { Link } from "@/i18n/navigation";
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing --- (the description is the lede here)
 import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival ---
 import { SITE_NAME } from "@/lib/site";
 import JsonLd from "@/components/site/JsonLd"; // --- seo ---
@@ -39,7 +40,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
       return <Link href={href}>{chunks}</Link>;
     };
   return (
-    <ProseLayout title={t("title", v)} lede={t("metaDescription", v)}>
+    <ProseLayout title={t("title", v)} lede={pageLine(locale, t("metaDescription", v))}>
       <p>{t("p1", v)}</p>
       <p>{t("p2", v)}</p>
       <section>
