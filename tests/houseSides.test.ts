@@ -8,13 +8,13 @@ import { DEFAULT_HOUSE_WORDS } from "@/components/simulator/houseEvents";
 import { LAND_CLAIM_HOUSE_ROWS, landClaimHouseBlocks } from "@/components/simulator/landClaimHouseRenderer";
 import { DEFAULT_LAND_CLAIM_LABELS, LandClaimLayer, type LandClaimRenderOptions } from "@/components/simulator/landClaimRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
-import { HOUSE_HATCH_STEP, drawHouseHatch, drawHouseLives, houseLead, houseSideColor, houseSideName, houseSideNames, houseSides, sideWords } from "@/components/simulator/sideHouse";
+import { HOUSE_HATCH_STEP, HOUSE_WON, drawHouseHatch, drawHouseLives, houseLead, houseSideColor, houseSideName, houseSideNames, houseSides, houseWonGround, sideWords } from "@/components/simulator/sideHouse";
 import { SB_HOUSE_LIVES_MAX, SB_HOUSE_THREAD } from "@/components/simulator/stringBattleHouseRenderer";
 import { DEFAULT_STRING_BATTLE_LABELS, StringBattleLayer, type StringBattleRenderOptions } from "@/components/simulator/stringBattleRenderer";
 import { DEFAULT_STRING_CIRCLE_LABELS, StringCircleLayer } from "@/components/simulator/stringCircleRenderer";
 import { DEFAULT_TERRITORY_LABELS, TerritoryLayer, type TerritoryRenderOptions } from "@/components/simulator/territoryRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, houseLookDraws } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipMix, houseLookDraws } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { HEAD, HEAD_LABEL_SWATCH, beginHead, drawHead, emptyHead, endHead, headPlace, headRightWidth, type HeadFrame } from "@/lib/recording/headBlock";
 import { defaultSettings, settingsFromSearchParams } from "@/lib/settings";
@@ -662,6 +662,13 @@ describe("Land Claim's wall in the house look", () => {
     expect(head.counter).toEqual({ value: String(Math.round((100 * view.land[winner]) / Math.max(1, view.total))), unit: "%", label: "of the land" });
     expect(layer.bannerDrawn).toBe(true);
     expect(words(rec.drawn).filter((w) => /wins/i.test(w))).toEqual([]);
+    // (the winner takes the ground, and of the balls only its own keep their colour)
+    const body = recorder();
+    beginHouse(SIDE);
+    layer.drawBodies(body.g, view, engine.getBalls(), o);
+    endHouse();
+    expect(new Set(fills(body.drawn))).toEqual(new Set([CLIP.ground, CLIP_SET[winner], CLIP.ghost]));
+    expect([houseWonGround({ ground: CLIP.ground }, CLIP_SET[winner]), HOUSE_WON]).toEqual([clipMix(CLIP.ground, CLIP_SET[winner], BATTLE_HOUSE_WON), BATTLE_HOUSE_WON]);
   });
 
   it("keeps today's picture in every other look, the palette's names and the words in sentence case", () => {

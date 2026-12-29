@@ -62,6 +62,7 @@ import { handCounter, handHook, handVerdict } from "@/lib/recording/headBlock";
 import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_ARENA, FL_HOUSE_BAND, FL_HOUSE_STAGE, FlHouseHudPainter, flHouseColor, flHouseCounter, flHouseMatchup } from "./fightLeague/house";
 import { houseSeconds } from "./houseEvents";
 import { houseFrame } from "./ringHouseRenderer";
+import { houseWonGround } from "./sideHouse";
 import { clipLine } from "@/lib/clipLook";
 import { flRoundShort } from "@/lib/physics/modes/fightLeagueShow";
 
@@ -581,6 +582,15 @@ export class FightLeagueLayer {
       const k = Math.max(1e-6, this.fr.noirK * (field.dk || 1));
       const lw = h.line / k;
       const half = (field.fullHalf > 0 ? field.fullHalf : field.half) + clipLine(h.side) / k - lw / 2;
+      // (the winner takes the arena, as in the other contests)
+      const winner = view.finished && view.winnerTeam >= 0 ? (view.fighters.find((f) => f.team === view.winnerTeam && f.alive) ?? view.fighters.find((f) => f.team === view.winnerTeam)) : undefined;
+      if (winner) {
+        ctx.fillStyle = houseWonGround(h, flHouseColor(winner));
+        ctx.beginPath();
+        if (field.kind === "circle") ctx.arc(field.cx, field.cy, half, 0, TWO_PI);
+        else ctx.rect(field.cx - half, field.cy - half, 2 * half, 2 * half);
+        ctx.fill();
+      }
       ctx.strokeStyle = h.color;
       ctx.lineWidth = lw;
       ctx.lineJoin = "miter";

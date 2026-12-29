@@ -10,6 +10,7 @@ import { DEFAULT_JDM_RHYTHM_LABELS, RunnerLayer, type JdmRhythmRenderOptions } f
 import { journeyHouseBand, journeyHouseColor, journeyHousePlace } from "@/components/simulator/journeyHouseRenderer";
 import { DEFAULT_JOURNEY_LABELS, JourneyLayer, STAGE_GLYPHS, type JourneyRenderOptions } from "@/components/simulator/journeyRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
+import { houseWonGround } from "@/components/simulator/sideHouse";
 import { RUNNER_HOUSE_HURDLE, runnerHouseBeats, runnerHouseBody, runnerHouseMarkColor } from "@/components/simulator/runnerHouseRenderer";
 import { BLUEPRINT_CATALOG_IDS, catalogBlueprint } from "@/lib/blueprint";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
@@ -261,13 +262,14 @@ describe("Fight League", () => {
     run(engine, 90, () => engine.getFightLeagueView().finished);
     run(engine, 3);
     const layer = new FightLeagueLayer();
-    const { view, over, head } = fightFrame(engine, true, layer);
+    const { view, rec, over, head } = fightFrame(engine, true, layer);
     const winner = view.fighters.find((f) => f.team === view.winnerTeam)!;
     expect(head!.verdict).toMatchObject({ text: `${winner.row.name} wins.`, swatch: flHouseColor(winner) });
     expect(head!.counter).toEqual({ value: expect.any(String), unit: "s" });
     expect(head!.counter!.value).toMatch(/^\d+\.\d$/);
     expect(layer.verdictTitle).toBe(`${winner.row.name} wins.`); // (the page's status region hears it)
     expect(said(over.drawn)).not.toContain("wins");
+    expect(fills(rec.drawn)).toContain(houseWonGround({ ground: CLIP.ground }, flHouseColor(winner))); // (the winner takes the arena)
   });
 
   it("stays today's picture outside the look: the noir stage with its own title, icons and block", () => {

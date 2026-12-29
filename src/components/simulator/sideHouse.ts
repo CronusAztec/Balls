@@ -10,7 +10,7 @@
  *
  * Draw only, flat: no glow, no gradient, nothing on any clock of its own.
  */
-import { CLIP, CLIP_UNIT, clipSetColor, houseLookDraws, isHouseLook } from "@/lib/clipLook";
+import { CLIP, CLIP_UNIT, clipMix, clipSetColor, houseLookDraws, isHouseLook } from "@/lib/clipLook";
 import { clipFont, fillTabular, tabularWidth, textFont } from "./clipType";
 import { DEFAULT_HOUSE_WORDS, type HouseWords } from "./houseEvents";
 import { HOUSE_STRIKE, drawHouseStrike, houseSwell } from "./houseFeed";
@@ -131,6 +131,14 @@ export function houseLead(held: ArrayLike<number>, sides: number, leader = -1): 
 
 /** A hatch line's distance from the next, at 1080. */
 export const HOUSE_HATCH_STEP = 22;
+
+/** How much of the winner's colour lies over the ground at the end of a contest (battleHouseRenderer.ts `BATTLE_HOUSE_WON` is the same step). */
+export const HOUSE_WON = 0.16;
+
+/** The ground a contest's winner takes: one flat colour, the look's ground a step toward the side's. */
+export function houseWonGround(h: Pick<HouseFrame, "ground">, color: string): string {
+  return clipMix(h.ground, color, HOUSE_WON);
+}
 
 /**
  * The struck walls of a rectangular field (`x0`, `y0`) to (`x1`, `y1`): each swells and settles (houseFeed.ts
