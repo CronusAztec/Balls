@@ -76,6 +76,9 @@ describe("an arena's head block in its tile", () => {
     expect(stage).toMatch(/const head = publishedHead\(r\.canvas\);/);
     expect(stage).toMatch(/drawHead\(ctx, own, tile\.geometry\)/);
     expect(stage).toMatch(/publishHead\(canvas, stageHead\)/);
+    // the times of its names and its banner carry the head blocks' decimal mark
+    expect(stage).toMatch(/const secondsOf = \(ms: number\) => localDecimals\(formatRaceSeconds\(ms\), locale\);/);
+    expect(stage.match(/text\.seconds\(secondsOf\(/g)).toHaveLength(2);
   });
 });
 

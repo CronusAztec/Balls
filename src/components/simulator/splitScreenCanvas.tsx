@@ -13,7 +13,7 @@ import { BackgroundPainter, type BackgroundLook } from "./themeRenderer";
 import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
 import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
-import { drawHead, headPreview, headStage, publishHead, publishedHead, type HeadFrame } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { drawHead, headPreview, headStage, localDecimals, publishHead, publishedHead, type HeadFrame } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead } from "@/lib/recording/splitHeads"; // --- plate-redesign ---
 import { paintAround, shrinkStage, shrunkCrop, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
 import { FrameGate } from "./renderBudget"; // --- review fix (performance) ---
@@ -260,6 +260,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
     let lastData = 0;
     let bannerVersion = -1;
     let bannerNames: readonly string[] | null = null;
+    let bannerLocale: string | undefined;
     let bannerText = "";
     let bannerSub = "";
     let bannerSince = 0; // when the banner (re)appeared: it pops in
@@ -360,6 +361,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       let stageHead: HeadFrame | null = null;
       let house = false;
       let words = "";
+      let locale: string | undefined; // (the head blocks' own: the race's times take the same decimal mark)
       for (let i = 0; i < n; i++) {
         const r = slots[i]?.renderer;
         const vp = viewports[i];
@@ -372,6 +374,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const tile = splitTile(vp.width, vp.height);
         const pic = tile.picture;
         house = true;
+        locale = head.locale;
         if (i === 0) stageHead = splitStageHead(head);
         ctx.save();
         ctx.beginPath();
@@ -409,7 +412,9 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       // The race: arena labels with each arena's time and place, the banner of the first escape / finish.
       const standings = runner.standings();
       const version = runner.version();
-      if (version !== bannerVersion || sp.labels !== bannerNames) {
+      if (version !== bannerVersion || sp.labels !== bannerNames || locale !== bannerLocale) {
+        bannerLocale = locale;
+        const secondsOf = (ms: number) => localDecimals(formatRaceSeconds(ms), locale);
         bannerVersion = version;
         bannerNames = sp.labels;
         const text = sp.text ?? DEFAULT_TEXT;
@@ -420,13 +425,13 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
           const m = marks[i];
           const ms = m ? (m.escapeMs >= 0 ? m.escapeMs : m.finishMs) : -1;
           const place = labelPlaces[i];
-          return place >= 0 && ms >= 0 ? `${place + 1}. ${label} · ${text.seconds(formatRaceSeconds(ms))}` : label;
+          return place >= 0 && ms >= 0 ? `${place + 1}. ${label} · ${text.seconds(secondsOf(ms))}` : label;
         });
         let next = "";
         if (standings.winners.length > 0) {
           const names = standings.winners.map((i) => sp.labels[i] ?? String(i + 1));
           next = names.length > 1 ? text.tie(names.join(" & ")) : standings.kind === "escaped" ? text.escaped(names[0]) : text.finished(names[0]);
-          bannerSub = text.seconds(formatRaceSeconds(standings.timeMs));
+          bannerSub = text.seconds(secondsOf(standings.timeMs));
         }
         if (next !== bannerText) bannerSince = now;
         bannerText = next;
