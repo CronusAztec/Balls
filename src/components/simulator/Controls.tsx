@@ -135,7 +135,7 @@ import { StageModeContext, StageNotesContext } from "./studio/StageStrip"; // --
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
 import { modePaletteWords } from "@/lib/modeSearch"; // --- mode-search --- the palette finds a mode by the words the picker does, its shelf's among them
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
-import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
+import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingMatches, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
 // --- panel-basics --- the starter block, the named rows of the Recording group, the undo history, the last address
 import FoldRow from "./studio/FoldRow";
 import LooksRow from "./studio/LooksRow"; // --- studio-looks ---
@@ -550,15 +550,9 @@ export default function Controls(props: ControlsProps) {
   const waveTankT = useTranslations("WaveTank"); // --- wave-tank --- (its block's labels live in their own namespace too)
   const matches = (key: string) => {
     if (!search) return true;
-    const q = search.toLowerCase();
     const label = t.has(key) ? t(key) : colourSortT.has(key) ? colourSortT(key) : beatMachineT.has(key) ? beatMachineT(key) /* --- beat-machine --- */ : vortexT.has(key) ? vortexT(key) /* --- funnel-spin --- */ : brickRebuildT.has(key) ? brickRebuildT(key) /* --- brick-rebuild --- */ : perfectFitT.has(key) ? perfectFitT(key) /* --- perfect-fit --- */ : waveTankT.has(key) ? waveTankT(key) /* --- wave-tank --- */ : drawingMachineT.has(key) ? drawingMachineT(key) /* --- drawing-machine --- */ : "";
     // --- panel-basics --- and the words a visitor types for it ("colour", "length", "hook", "logo": panelKeys.ts)
-    // --- panel-search-words --- (round five sweep) every word typed is found on its own, in any order: "loop clip" found
-    // nothing in a loop mode (the query was one substring). A query of one word, or a phrase in a label, finds what it found
-    const words = settingSearchWords(key, locale).split(" ").filter(Boolean);
-    const lowLabel = label.toLowerCase();
-    const lowKey = key.toLowerCase();
-    return q.split(/\s+/).filter(Boolean).every((term) => lowKey.includes(term) || lowLabel.includes(term) || words.some((word) => word.includes(term)));
+    return settingMatches(search, key, label, locale);
   };
   const showAdvanced = advanced || !!search;
   /** --- panel-basics --- Whether the control with this key shows: a basic one always, one behind the switch with it on (ADVANCED_KEYS). */

@@ -40,7 +40,7 @@ import pkg from "../package.json";
 import { paletteKeyGroups, type ControlSection } from "@/components/simulator/Controls";
 import { MODE_BLOCK_KEYS, MODE_BLOCK_KEY_SET, sectionKeyShown, wallControlsOf, type PanelShown } from "@/components/simulator/panelKeys";
 import { supportsObstacles } from "@/lib/physics/obstacleEditor";
-import { SETTING_SEARCH_WORDS, settingSearchWords } from "@/components/simulator/panelKeys"; // --- panel-basics ---
+import { SETTING_SEARCH_WORDS, settingMatches, settingSearchWords } from "@/components/simulator/panelKeys"; // --- panel-basics ---
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -932,6 +932,28 @@ describe("command palette and panel search: the words people type", () => {
     expect(settingSearchWords("topText", "es")).toBe(`${SETTING_SEARCH_WORDS.topText.es} ${SETTING_SEARCH_WORDS.topText.en}`);
     expect(settingSearchWords("topText", "en")).toBe(SETTING_SEARCH_WORDS.topText.en);
     expect(settingSearchWords("noSuchKey", "pl")).toBe("");
+  });
+
+  // --- plate-redesign --- "No settings match your search" for Ball Glow, a switch of the same page: a block of several rows was
+  // found by the name of its first row alone
+  it("finds every row of a block by the row's own name, in the page's language, whole and word by word", () => {
+    const rows: Record<string, string[]> = { trails: ["trails", "ballGlow", "wallGlow"], colorTrail: ["colorTrail", "reactiveBg"], themeBackground: ["themeBackground", "themeBgColor"], videoResolution: ["resolutionTitle"], paintBeatSource: ["paintManualBpm"] };
+    for (const [locale, catalog] of Object.entries({ en, pl, es })) {
+      const controls = catalog.Controls as unknown as Record<string, string>;
+      for (const [block, names] of Object.entries(rows)) {
+        for (const name of names) {
+          for (const query of [controls[name], controls[name].toUpperCase(), ...controls[name].split(" ")]) expect(settingMatches(query, block, controls[block] ?? "", locale), `${locale} ${block}: ${query}`).toBe(true);
+        }
+      }
+    }
+    expect(settingMatches("glow", "trails", "Trails", "en")).toBe(true);
+    expect(settingMatches("glow gravity", "trails", "Trails", "en")).toBe(false);
+    const panel = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "Controls.tsx"), "utf8");
+    expect(panel).toContain("return settingMatches(search, key, label, locale);");
+    // (the rows the names above belong to stand in these two blocks)
+    const block = (key: string) => panel.slice(panel.indexOf(`matches={matches} labelKey="${key}">`), panel.indexOf("</Searchable>", panel.indexOf(`matches={matches} labelKey="${key}">`)));
+    for (const name of ["ballGlow", "wallGlow"]) expect(block("trails")).toContain(`"${name}"`);
+    expect(block("colorTrail")).toContain('t("reactiveBg")');
   });
 
   it("keeps the words lower case, each once, and away from the queries the palette answers in one way", () => {
