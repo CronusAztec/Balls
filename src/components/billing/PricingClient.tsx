@@ -39,7 +39,7 @@ import { siteBaseUrl, useBilling, useLicenseRenewal, useStoredReceipt } from "./
 /** "until <date>": the paid period's end of a licence that expires at `expMs`, in the page's language. */
 const until = (expMs: number, locale: string) => formatLicenseDate(paidUntilMs(expMs), locale);
 
-/** Why a licence the backend sent could not be installed, in words. */
+/** Why a licence could not be installed, a sentence of its own. (Only what the billing server says stands behind "could not be …:".) */
 function licenseErrorText(t: ReturnType<typeof useTranslations>, error: LicenseError): string {
   return t(`licenseError.${error}`);
 }
@@ -103,7 +103,7 @@ export function ClaimPanel() {
       if (!alive) return;
       // a failure keeps the reference on screen too: Restore asks for it
       if (!r.ok) {
-        setState({ kind: "failed", message: r.message, ref });
+        setState({ kind: "failed", message: t("claim.failed", { message: r.message }), ref });
         return;
       }
       const answer = r.value;
@@ -121,7 +121,7 @@ export function ClaimPanel() {
       }
       if (answer.kind !== "token") {
         // a refusal: any error but the rate limit (a pending answer never gets here: it asks again or times out above)
-        setState({ kind: "failed", message: answer.kind === "error" ? answer.message || answer.error : answer.kind, ref });
+        setState({ kind: "failed", message: t("claim.failed", { message: answer.kind === "error" ? answer.message || answer.error : answer.kind }), ref });
         return;
       }
       const installed = await getEntitlementStore().install(answer.token, { provider, ref });
@@ -167,7 +167,7 @@ export function ClaimPanel() {
         : state.kind === "success"
           ? t("claim.success", { date: until(state.until, locale) })
           : state.kind === "failed"
-            ? t("claim.failed", { message: state.message })
+            ? state.message
             : state.kind === "timeout"
               ? t("claim.timeout")
               : t("claim.notConfigured");
@@ -362,11 +362,11 @@ export function RestoreForm() {
     setState({ kind: "working" });
     const r = await client.restore(email, ref);
     if (!r.ok) {
-      setState({ kind: "failed", message: r.message });
+      setState({ kind: "failed", message: t("restore.failed", { message: r.message }) });
       return;
     }
     if (r.value.kind !== "token") {
-      setState({ kind: "failed", message: r.value.kind === "error" ? r.value.message || r.value.error : r.value.kind });
+      setState({ kind: "failed", message: t("restore.failed", { message: r.value.kind === "error" ? r.value.message || r.value.error : r.value.kind }) });
       return;
     }
     const provider = decodeLicense(r.value.token)?.payload?.provider ?? null;
@@ -438,7 +438,7 @@ export function RestoreForm() {
         )}
         {state.kind === "failed" && !state.field && (
           <p className="text-sm text-danger" role="status">
-            {t("restore.failed", { message: state.message })}
+            {state.message}
           </p>
         )}
       </div>
@@ -472,7 +472,7 @@ export function PasteKeyForm() {
     if (!installed.ok) {
       // (a site that cannot check licences says nothing about the key itself)
       const field = installed.error !== "key";
-      setState({ kind: "failed", message: t("paste.failed", { message: licenseErrorText(t, installed.error) }), field });
+      setState({ kind: "failed", message: installed.error === "malformed" || installed.error === "payload" ? t("paste.damaged") : licenseErrorText(t, installed.error), field });
       if (field) focusField(`${id}-key`);
       return;
     }

@@ -864,7 +864,7 @@ describe("design rules", () => {
     expect(step("d2")).toEqual({ "font-size": "clamp(2.875rem, 5.6vw, 5rem)", "line-height": "0.95", "font-weight": "600", "font-stretch": "62%", "letter-spacing": "0", "text-wrap": "balance" });
     expect(step("h2")).toEqual({ "font-size": "1.75rem", "line-height": "1.2", "font-weight": "500", "letter-spacing": "-0.012em" });
     expect(step("h3")).toEqual({ "font-size": "1.1875rem", "line-height": "1.3", "font-weight": "600", "letter-spacing": "-0.005em" });
-    expect(step("lede")).toEqual({ "font-size": "clamp(1.125rem, 1.5vw, 1.3125rem)", "line-height": "1.45", "font-weight": "400" });
+    expect(step("lede")).toEqual({ "font-size": "clamp(1.125rem, 1.5vw, 1.3125rem)", "line-height": "1.45", "font-weight": "400", "text-wrap": "pretty" });
     expect(step("body")).toEqual({ "font-size": "1.0625rem", "line-height": "1.53", "font-weight": "400" });
     expect(step("caption")).toEqual({ "font-size": "0.875rem", "line-height": "1.46", "font-weight": "400" });
     expect(step("ui")).toEqual({ "font-size": "0.875rem", "line-height": "1.25" });

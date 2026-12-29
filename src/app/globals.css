@@ -292,6 +292,7 @@
   letter-spacing: -0.005em;
 }
 @utility type-lede {
+  text-wrap: pretty;
   font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
   line-height: 1.45;
   font-weight: 400;

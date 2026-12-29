@@ -4,6 +4,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import { Link } from "@/i18n/navigation";
+import { pageLine } from "@/i18n/polishSpacing"; // --- polish-spacing ---
 import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival ---
 import { SITE_NAME, assetPath, pageUrl } from "@/lib/site";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo";
@@ -96,7 +97,7 @@ export default async function ModesIndexPage({ params }: { params: Promise<{ loc
                           <img src={assetPath(`/modes/${mode}.webp`)} alt="" width={96} height={96} loading="lazy" decoding="async" className="modes-thumb" />
                           <div className="min-w-0 flex-1">
                             <h3 className="modes-name">{modes(`${mode}.name`)}</h3>
-                            <p className="modes-text">{modes(`${mode}.description`)}</p>
+                            <p className="modes-text">{pageLine(locale, modes(`${mode}.description`))}</p>
                           </div>
                         </Link>
                       </li>

@@ -5,7 +5,7 @@
  *
  * Only the prose of the pages is touched, by the list below. Left alone: the studio's panel and its canvas words (the canvas
  * breaks and measures its own lines), the clips' captions and hashtags, the modes' lines (Modes.*: the studio puts them in a
- * post's caption, the search reads them; a page may bind one with bindOneLetterWords as it draws it), names and descriptions no one sees as lines (aria, alt, meta, placeholders) and the
+ * post's caption, the search reads them; a page binds one as it draws it, with pageLine), names and descriptions no one sees as lines (aria, alt, meta, placeholders) and the
  * Privacy and Terms texts, which stay letter for letter as written.
  */
 
@@ -48,6 +48,11 @@ export function bindOneLetterWords(text: string): string {
   }
   flush();
   return out;
+}
+
+/** A line a page draws from elsewhere (a mode's own line, a gallery preset's), in the page's language: bound when that is Polish. */
+export function pageLine(locale: string, text: string): string {
+  return locale === "pl" ? bindOneLetterWords(text) : text;
 }
 
 function bindTree(value: unknown, path: string): unknown {

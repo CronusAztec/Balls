@@ -3264,7 +3264,7 @@
     "p5": "Your work stays with you. Presets live in your browser and videos render on your own machine. We do not want your data. The details are in our <privacy>privacy policy</privacy>.",
     "accessibility": {
       "title": "Accessibility",
-      "text": "We aim to meet WCAG 2.1 AA. The simulator respects reduced motion and the pages work with a keyboard. Tell us through the feedback page if something is in your way."
+      "text": "We aim to meet WCAG 2.1 AA. The simulator respects reduced motion and the pages work with a keyboard. Tell us through the <feedback>feedback page</feedback> if something is in your way."
     },
     "h2_3": "Who makes this",
     "p6": "{siteName} is a small independent project. New modes and settings appear because creators ask for them. Write in through the <feedback>feedback page</feedback>.",
@@ -6268,6 +6268,7 @@
       "makeClipLoopNote": "Plays this mode's own loop from the start, ready to record, in one press.",
       "makeClipReady": "Clip ready: {mode}, {seconds, plural, one {# second} other {# seconds}}",
       "aboutMode": "About this mode",
+      "aboutSetting": "About this setting",
       "length": "Length",
       "stateReady": "Ready. Press Start, or Space.",
       "statePlaying": "Playing.",
@@ -6466,12 +6467,12 @@
       "download": "Downloading rendered videos"
     },
     "licenseError": {
-      "malformed": "the licence is damaged.",
-      "header": "the licence is of an unknown kind.",
-      "payload": "the licence is incomplete.",
-      "signature": "the licence was not issued for this site.",
-      "expired": "the licence has already expired.",
-      "key": "this site cannot check licences right now."
+      "malformed": "The licence is damaged.",
+      "header": "This site does not know this kind of licence.",
+      "payload": "The licence is incomplete.",
+      "signature": "The licence was not issued for this site.",
+      "expired": "The licence has already expired.",
+      "key": "This site cannot check licences right now."
     },
     "notes": {
       "title": "Good to know",
@@ -6529,7 +6530,7 @@
       "submit": "Use this key",
       "working": "Checking the key…",
       "success": "Installed. You are Pro until {date}.",
-      "failed": "The key could not be used: {message}",
+      "damaged": "This licence key is damaged. Copy the whole key again.",
       "empty": "Paste the licence key first."
     },
     "liveMark": "Free simulations and free videos carry a small {siteName} watermark, in a corner of the canvas while you play and in every clip you make. Pro removes it from both.",
