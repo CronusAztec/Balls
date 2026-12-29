@@ -7,6 +7,7 @@ import { LINES_HOUSE, drawLinesArt, linesHouseTone } from "@/components/simulato
 import {
   PAINT_HOUSE_PIGMENTS,
   PAINT_HOUSE_RUN,
+  PAINT_HOUSE_WIDE,
   PaintHouseLayer,
   drawPaintFull,
   drawPaintHouseMoment,
@@ -410,6 +411,11 @@ describe("Paint in the house look", () => {
     const rest = recorder();
     strokePaintHouse(rest.g as never, points, points.length - 5);
     expect(rest.drawn.length).toBe(5);
+    // the full canvas' strokes under the strokes: the same way in the same pigments, PAINT_HOUSE_WIDE times as wide
+    const wide = recorder();
+    strokePaintHouse(wide.g as never, points, 0, PAINT_HOUSE_WIDE);
+    expect(strokes(wide.drawn).map((d) => d.width)).toEqual(strokes(drawn).map((d) => d.width * PAINT_HOUSE_WIDE));
+    expect(wide.drawn.map((d) => (d.name === "fill" ? d.fill : d.stroke))).toEqual(colours);
   });
 
   it("keeps the painting in one layer, lays only the new points into it and clips it inside the ring's line", () => {
@@ -551,6 +557,9 @@ describe("Portal in the house look", () => {
     const [beam, ring] = strokes(drawn).slice(-2);
     expect([beam.stroke, beam.width]).toEqual([pigment, PORTAL_HOUSE.beam * h.line]);
     expect([ring.stroke, ring.width]).toEqual([CLIP.bone, h.hair]);
+    // the line is clipped to the ring's outer edge: its round ends do not bulge out of the pads
+    const clipAt = ctx.calls.findIndex((c) => c.name === "clip");
+    expect(ctx.calls[clipAt - 1].args.slice(0, 3)).toEqual([o.cx, o.cy, o.radius + h.line / 2]);
     // the line stays whole at its one weight, then leaves the entry pad and follows the ball out: never thinner, never faded
     const r = o.radius - h.line / 2;
     const entry = [o.cx + r * Math.cos(jump.fromAngle), o.cy + r * Math.sin(jump.fromAngle)];
@@ -653,6 +662,10 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
 
   it("paints the house look's Paint from its own layer, the ball as the brush, and no arc round the ring", () => {
     expect(canvasSource).toContain("paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale * (ringView?.k ?? 1), houseLook);");
+    // (the full canvas: the wider strokes under the strokes, over the last specks)
+    const order = ["points, houseLook);", "paintHouseWide.draw(ctx", "paintHouse.draw(ctx"].map((s) => canvasSource.indexOf(s));
+    expect(order[0]).toBeGreaterThan(0);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(canvasSource).toContain("if (houseLook) drawPaintHouseMoment(ctx, pv, ro, houseLook);\n          else drawPaintProgressRing(ctx, paintShownShare(paint.coverage, pv), pv, ro);");
     // (the brush is a disc in the wall colour: it reads on every pigment it lays, its own stroke included)
     expect(canvasSource).toContain("const houseBrush = house && houseLook && engine.isPaintMode() && !engine.getPaintState().picture && !teamLayer.isActive() ? houseLook.color : null;");

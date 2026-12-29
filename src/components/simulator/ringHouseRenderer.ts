@@ -149,6 +149,7 @@ export function houseHitShape(ageMs: number, h: Pick<HouseFrame, "side" | "line"
  * contact: the wobble's own record), the newest HOUSE_HIT_CAP of them; a ring that has broken since draws none. With more
  * than HOUSE_HIT_CALM of them at once (a swarm) each swells less. `gone(wall, angle)` says a contact struck something that is
  * no longer there (Color Match's segment that the hit matched: `houseMatchGone()`): it draws none.
+ * `span(angle)` gives the ends of the piece a contact struck, where a ring is made of pieces: the stretch keeps inside them.
  */
 export function drawHouseHits(
   ctx: CanvasRenderingContext2D,
@@ -160,6 +161,7 @@ export function drawHouseHits(
   cy: number,
   h: HouseFrame,
   gone?: (wall: number, angle: number) => boolean,
+  span?: (angle: number) => readonly [number, number] | null,
 ): number {
   let drawn = 0;
   const oldest = log.oldestSerial();
@@ -187,9 +189,13 @@ export function drawHouseHits(
     const shape = houseHitShape(age, h, calm);
     if (!wall || !(wall.radius > 0) || broken.has(w) || !shape || gone?.(w, log.angle[i])) continue;
     const half = Math.min(0.5, shape.half / wall.radius);
+    const ends = span?.(log.angle[i]);
+    const from = Math.max(log.angle[i] - half, ends ? ends[0] : -Infinity);
+    const to = Math.min(log.angle[i] + half, ends ? ends[1] : Infinity);
+    if (!(to > from)) continue;
     ctx.lineWidth = shape.width;
     ctx.beginPath();
-    ctx.arc(cx, cy, wall.radius, log.angle[i] - half, log.angle[i] + half);
+    ctx.arc(cx, cy, wall.radius, from, to);
     ctx.stroke();
     drawn++;
   }
@@ -576,6 +582,23 @@ export function houseMatchGone(segments: readonly Pick<ColorMatchSegment, "start
   return false;
 }
 
+/** Where Color Match's segments end short of their share of the ring (radians), at each end. */
+const MATCH_GAP = 0.012;
+
+/**
+ * The ends of the segment struck at `angle` of the picture, as the ring stands at `rotation`: a struck stretch that ran on
+ * past them left a bone chip in the gap and framed the next segment, which the ball had not touched (`drawHouseHits()`'s `span`).
+ */
+export function houseMatchSpan(segments: readonly Pick<ColorMatchSegment, "startAngle" | "endAngle">[], angle: number, rotation: number): [number, number] | null {
+  if (!Number.isFinite(angle)) return null;
+  const a = (((angle - rotation) % TWO_PI) + TWO_PI) % TWO_PI;
+  for (const seg of segments) {
+    const at = a >= seg.startAngle ? a : a + TWO_PI;
+    if (at >= seg.startAngle && at < seg.endAngle) return [angle - (at - seg.startAngle) + MATCH_GAP, angle + (seg.endAngle - at) - MATCH_GAP];
+  }
+  return null;
+}
+
 /** A matched segment's piece flies for this long (simulation ms): ringModesRenderer.ts `SEGMENT_BURST_MS`. */
 const MATCH_BURST_MS = 450;
 
@@ -608,11 +631,11 @@ export function drawHouseColorMatch(
   ctx.lineCap = "butt";
   for (const seg of segments) {
     const pigment = houseMatchPigment(seg.colorIndex);
-    const a0 = seg.startAngle + rotation + 0.012;
-    const a1 = seg.endAngle + rotation - 0.012;
+    const a0 = seg.startAngle + rotation + MATCH_GAP;
+    const a1 = seg.endAngle + rotation - MATCH_GAP;
     if (seg.broken) {
       if (detail) {
-        const inset = Math.min(HOUSE_MATCH_GHOST_GAP, 0.2 * (seg.endAngle - seg.startAngle)) - 0.012;
+        const inset = Math.min(HOUSE_MATCH_GHOST_GAP, 0.2 * (seg.endAngle - seg.startAngle)) - MATCH_GAP;
         ctx.globalAlpha = 1;
         ctx.strokeStyle = CLIP.ghost;
         ctx.lineWidth = h.hair;

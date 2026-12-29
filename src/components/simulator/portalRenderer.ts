@@ -443,6 +443,10 @@ function drawPortalsHouse(ctx: CanvasRenderingContext2D, portals: readonly Porta
     const by = o.cy + PORTAL_HOUSE.bow * ((fy + ty) / 2 - o.cy);
     // (what is left of the curve from `gone` on: its start, and its bend moved the same share of the way to its end)
     const u = 1 - gone;
+    // (inside the ring's outer edge: the line's round ends lie in the pads and do not bulge out of the ring)
+    ctx.beginPath();
+    ctx.arc(o.cx, o.cy, o.radius + h.line / 2, 0, TWO_PI);
+    ctx.clip();
     ctx.beginPath();
     ctx.moveTo(u * u * fx + 2 * u * gone * bx + gone * gone * tx, u * u * fy + 2 * u * gone * by + gone * gone * ty);
     ctx.quadraticCurveTo(u * bx + gone * tx, u * by + gone * ty, tx, ty);

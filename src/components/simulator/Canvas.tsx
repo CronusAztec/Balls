@@ -54,7 +54,7 @@ import { drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumSt
 import { WobbleLayer } from "./wobbleRenderer";
 import { IllusionLayer, illusionHouseHook, illusionHouseSecondsToLine, stageReveal /* --- plate-redesign --- */, type IllusionLabels, type IllusionRenderOptions } from "./illusionRenderer";
 import { drawLinesArt } from "./linesRenderer"; // --- string-art ---
-import { PaintHouseLayer, drawPaintFull, drawPaintHouseMoment, drawPaintProgressRing, drawTopPill, paintShownShare } from "./paintRenderer"; // --- paint-full --- (--- plate-redesign --- and the house look's painting)
+import { PAINT_HOUSE_WIDE, PaintHouseLayer, drawPaintFull, drawPaintHouseMoment, drawPaintProgressRing, drawTopPill, paintShownShare } from "./paintRenderer"; // --- paint-full --- (--- plate-redesign --- and the house look's painting)
 import { drawPortalGhost, drawPortals } from "./portalRenderer"; // --- portal-charges ---
 import { ringArc } from "./ringArc"; // --- ring-arc --- (D3 review)
 // --- odd-string-battle --- the String Battle's ring, threads, bodies, badge, HUD, banner and glitch bars
@@ -132,7 +132,7 @@ import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPat
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
-import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
+import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseMatchSpan, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { closeHouseView, houseFieldView, houseRingsView, openHouseView } from "./houseView"; // --- plate-redesign --- (where String Battle's ring and the Maze stand in the square)
 import { houseSides } from "./sideHouse"; // --- plate-redesign --- (Square Battle Royale, String Battle, Territory and Land Claim in the house look)
 import { paddleHouseRoom } from "./paddleHouseRenderer"; // --- plate-redesign --- (Paddle Keep-Up's frame: the launch ring stays inside it)
@@ -1178,6 +1178,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const frameGate = new FrameGate();
     const paintTrail = new PaintTrailLayer();
     const paintHouse = new PaintHouseLayer(); // --- plate-redesign --- (the house look's painting: paintRenderer.ts)
+    const paintHouseWide = new PaintHouseLayer(undefined, PAINT_HOUSE_WIDE); // (the full canvas: the strokes under the strokes)
     let accumulator = 0;
     // Scratch space for the obstacle pass (Ball Drop): the age of the latest hit per obstacle and a bar's endpoints.
     let obstacleHitAges = new Float64Array(0);
@@ -2234,7 +2235,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (Countdown's tiles flash on their own; Color Match's segments swell like a ring, but not one the hit has matched)
         if (engine.isColorMatchMode()) {
           const segments = engine.getColorMatchSegments();
-          drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook, (w, angle) => w !== 0 || houseMatchGone(segments, angle - (rotations[0] || 0)));
+          drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook, (w, angle) => w !== 0 || houseMatchGone(segments, angle - (rotations[0] || 0)), (angle) => houseMatchSpan(segments, angle, rotations[0] || 0));
         } else if (!engine.isCountdownMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
       } else houseBreaks.clear();
 
@@ -2773,12 +2774,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // --- plate-redesign --- the house look: one pigment at a time, flat, the stroke as wide as the ball, inside the
           // ring's line; the ball is the brush (paintRenderer.ts `PaintHouseLayer`)
           paintTrail.release();
-          // (the full canvas: the last specks lie under the strokes, so they fill the gaps and nibble no stroke's edge)
+          // (the full canvas: the last specks, then the strokes wider, lie under the strokes: a gap closes with a smooth side)
           const pv = engine.getPaintProgressView();
           if (pv.done) {
             const g = engine.getPaintGrid();
             drawPaintFull(ctx, g.grid, g.size, pv, { cx, cy, radius: R, nowMs: engine.getElapsedMs() }, points, houseLook);
-          }
+            paintHouseWide.draw(ctx, points, paint.generation, cx, cy, R, scale * (ringView?.k ?? 1), houseLook);
+          } else paintHouseWide.release();
           paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale * (ringView?.k ?? 1), houseLook);
         } else if (points.length > 0) {
           // --- review fix (performance) --- only the points since the last frame are stroked (into the trail layer), not the whole history
@@ -2792,7 +2794,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           ctx.globalAlpha = 1;
         }
         if (layers) paintTrail.release(); // --- review fix (performance) ---
-        if (layers || !houseLook) paintHouse.release(); // --- plate-redesign ---
+        if (layers || !houseLook) {
+          // --- plate-redesign ---
+          paintHouse.release();
+          paintHouseWide.release();
+        }
         // --- paint-full --- classic Paint: the canvas painted round the ring, and once it is full its last specks filling in under a flash
         if (!layers) {
           const pv = engine.getPaintProgressView();
@@ -2808,6 +2814,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       } else {
         paintTrail.release(); // --- review fix (performance) ---
         paintHouse.release(); // --- plate-redesign ---
+        paintHouseWide.release();
       }
 
       // Target segments (--- ring-looks --- a bright tile per number, the next one pulsing, its number huge behind the ball: ringModesRenderer.ts)

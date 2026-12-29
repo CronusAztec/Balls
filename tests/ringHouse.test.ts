@@ -37,6 +37,7 @@ import {
   houseHitShape,
   houseMatchColor,
   houseMatchGone,
+  houseMatchSpan,
   houseMatchPigment,
   housePathAlpha,
   houseShatterColor,
@@ -529,6 +530,33 @@ describe("Color Match in the house look", () => {
     expect(drawn[0].width).toBeGreaterThan(3 * 8 - 1);
   });
 
+  it("keeps a struck stretch inside the segment the ball struck: no chip in the gap, no frame round its neighbour", () => {
+    const segs = segments();
+    const width = (2 * Math.PI) / 6;
+    const rotation = 0.3;
+    const ends = (angle: number) => houseMatchSpan(segs, angle, rotation)!;
+    expect(ends(rotation + 0.9 * width)[0]).toBeCloseTo(rotation + 0.012, 9);
+    expect(ends(rotation + 0.9 * width)[1]).toBeCloseTo(rotation + width - 0.012, 9);
+    expect(ends(rotation - 0.1)[0]).toBeCloseTo(rotation - width + 0.012, 9); // (an angle from atan2, before the first segment)
+    expect(ends(rotation - 0.1)[1]).toBeCloseTo(rotation - 0.012, 9);
+    expect([houseMatchSpan(segs, Number.NaN, 0), houseMatchSpan([], 1, 0)]).toEqual([null, null]);
+    // a hit just before a segment's end: whole on its one side, cut at the end on the other
+    const angle = rotation + 0.98 * width;
+    const log = new WallContactLog();
+    log.record(0, angle, 1, 1000);
+    const h = beginHouse(1080);
+    const arcOf = (span?: (a: number) => [number, number] | null) => {
+      const { ctx, g } = recorder();
+      expect(drawHouseHits(g, log, 1010, [{ radius: 400 }], new Set(), 540, 540, h, undefined, span)).toBe(1);
+      return ctx.calls.filter((c) => c.name === "arc").pop()!.args as number[];
+    };
+    const free = arcOf();
+    const kept = arcOf((a) => houseMatchSpan(segs, a, rotation));
+    expect(free[4]).toBeGreaterThan(rotation + width);
+    expect(kept[4]).toBeCloseTo(rotation + width - 0.012, 9);
+    expect(kept[3]).toBe(free[3]);
+  });
+
   it("gives every colour of the run its pigment of the ordered set, in the set's order", () => {
     expect([0, 1, 2, 3].map(houseMatchPigment)).toEqual(CLIP_SET.slice(0, 4));
     const segs = segments();
@@ -909,7 +937,7 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     expect(canvasSource).toContain("houseBreaks.draw(ctx, walls, cx, cy, simMs, houseLook);");
     expect(canvasSource).toContain("} else if (!engine.isCountdownMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);");
     // (Color Match's segments swell like a ring, but not one the hit has matched)
-    expect(canvasSource).toContain("drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook, (w, angle) => w !== 0 || houseMatchGone(segments, angle - (rotations[0] || 0)));");
+    expect(canvasSource).toContain("drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook, (w, angle) => w !== 0 || houseMatchGone(segments, angle - (rotations[0] || 0)), (angle) => houseMatchSpan(segments, angle, rotations[0] || 0));");
     expect(canvasSource).toContain("if (houseRing) continue; // --- plate-redesign --- (the ring family's break is ringHouseRenderer.ts' event, on the simulation clock)");
     expect(canvasSource).toContain("if (houseRing) break; // --- plate-redesign --- (the ring family: a break's own pieces fly, not a cloud of specks over the frame)");
   });
