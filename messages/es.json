@@ -5013,6 +5013,8 @@
     "badge": "Galería",
     "title": "Galería de estilos",
     "intro": "Cada uno de estos {count} estilos abre en el estudio la partida que ves en su imagen.",
+    "startTitle": "Un primer estilo para cada modo",
+    "savedTitle": "Más estilos",
     "imageAlt": "Vista previa del estilo {name}",
     "tryIt": "Pruébalo",
     "tryAria": "Pruébalo: {name}",

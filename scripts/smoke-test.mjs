@@ -1294,6 +1294,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
 }
 // --- site-nav --- The gallery on a phone: two cards a row from 360 px with every name in full and no sideways scroll, the first
 // row's pictures load with the page, and the shelf chips (radio buttons, no script needed) show one shelf's presets.
+// --- plate-redesign --- (the gallery leads with a start look for every mode: every card here is a look of either list, a
+// [data-gallery-item], the counts on the chips count both, and a name is an h3 under its list's heading)
 {
   const phone = await browser.newContext({ viewport: { width: 360, height: 780 }, javaScriptEnabled: false });
   try {
@@ -1302,19 +1304,19 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     for (const locale of ["en", "pl", "es"]) {
       await gp.goto(`${BASE}/${locale}/gallery/`, { waitUntil: "load" });
       layout[locale] = await gp.evaluate(() => {
-        const cards = [...document.querySelectorAll("[data-gallery-card]")];
+        const cards = [...document.querySelectorAll("[data-gallery-item]")];
         return {
           cards: cards.length,
           columns: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size,
-          cut: cards.filter((c) => { const h = c.querySelector("h2"); return h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 || getComputedStyle(h).textOverflow === "ellipsis"; }).length,
+          cut: cards.filter((c) => { const h = c.querySelector("h3"); return h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 || getComputedStyle(h).textOverflow === "ellipsis"; }).length,
           sideways: document.documentElement.scrollWidth - window.innerWidth,
-          eager: [...document.querySelectorAll("[data-gallery-card] img")].map((img) => img.getAttribute("loading")).indexOf("lazy"),
+          eager: [...document.querySelectorAll("[data-gallery-item] img")].map((img) => img.getAttribute("loading")).indexOf("lazy"),
         };
       });
     }
     // (--- gallery-every-mode --- the shelf chips: the mode chips of the second row share the filter, and are checked below)
     const chips = await gp.$$eval('[data-testid="gallery-filter"] label[for^="gallery-shelf-"]', (labels) => labels.map((l) => l.getAttribute("for")));
-    const shown = () => gp.$$eval("[data-gallery-card]", (cards) => cards.filter((c) => c.getBoundingClientRect().height > 0).map((c) => c.closest("li").getAttribute("data-shelf")));
+    const shown = () => gp.$$eval("[data-gallery-item]", (cards) => cards.filter((c) => c.getBoundingClientRect().height > 0).map((c) => c.getAttribute("data-shelf")));
     const total = (await shown()).length;
     const perShelf = {};
     for (const id of chips.slice(1)) {
@@ -1326,7 +1328,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const backToAll = (await shown()).length;
     check(
       "gallery: two cards a row at 360 px in English, Polish and Spanish, every name in full, no sideways scroll, and the first row's pictures are not lazy",
-      Object.values(layout).every((l) => l.cards >= 19 && l.columns === 2 && l.cut === 0 && l.sideways <= 0 && l.eager === 4),
+      Object.values(layout).every((l) => l.cards >= 69 && l.columns === 2 && l.cut === 0 && l.sideways <= 0 && l.eager === 4),
       `(${JSON.stringify(layout)})`,
     );
     check(
@@ -1340,7 +1342,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     // the row's All chip shows the whole shelf again
     const modeChips = await gp.$$eval('[data-testid="gallery-mode-chips"] [data-mode-chip]', (els) => els.map((el) => ({ mode: el.getAttribute("data-mode-chip"), shelf: el.getAttribute("data-shelf") })));
     const visibleChips = () => gp.$$eval('[data-testid="gallery-mode-chips"] [data-mode-chip] label', (labels) => labels.filter((l) => l.getBoundingClientRect().width > 0).map((l) => l.closest("[data-mode-chip]").getAttribute("data-mode-chip")));
-    const shownModes = () => gp.$$eval("[data-gallery-card]", (cards) => cards.filter((c) => c.getBoundingClientRect().height > 0).map((c) => c.getAttribute("data-gallery-mode")));
+    const shownModes = () => gp.$$eval("[data-gallery-item]", (cards) => cards.filter((c) => c.getBoundingClientRect().height > 0).map((c) => c.getAttribute("data-mode")));
     const allChips = (await visibleChips()).length;
     await gp.locator('label[for="gallery-shelf-lab"]').click();
     await gp.locator('label[for="gallery-mode-blueprint"]').click();
@@ -1355,8 +1357,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const wholeShelf = (await shownModes()).length;
     await gp.locator('label[for="gallery-shelf-all"]').click();
     check(
-      "gallery: a mode chip for every mode, scripts off: none under All, a shelf shows its own modes, a mode chip shows only that mode's presets (Mode Lab's eight games) with its shelf's chip on, a mode left on hides nothing under another shelf, and All shows the shelf again",
-      modeChips.length >= 50 && allChips === 0 && lab.shown.length === 8 /* --- lab-looks --- (round three M3.3: and Ring Breaker, Colour Conquest, Peg Race, Last One In; --- blueprint-catalog-m23 --- round four M2.3: and Wake the Sleepers, Bar Jump) */ && lab.shown.every((m) => m === "blueprint") && lab.chips.join() === "blueprint" && lab.shelfChecked === "lab" && lab.outline === "rgb(18, 18, 20)" /* --- plate-redesign --- (the chosen chip's border is the ink of the paper page; it was the lime accent) */ && music.modeChecked === "blueprint" && music.chips.join() === musicModes.join() && music.shown.length === perShelf.music?.n && music.shown.every((m) => musicModes.includes(m)) && song.shown.join() === "songRing" && song.chips.join() === musicModes.join() && wholeShelf === perShelf.music?.n && (await shown()).length === total,
+      "gallery: a mode chip for every mode, scripts off: none under All, a shelf shows its own modes, a mode chip shows only that mode's presets (Mode Lab's start look and its eight games) with its shelf's chip on, a mode left on hides nothing under another shelf, and All shows the shelf again",
+      modeChips.length >= 50 && allChips === 0 && lab.shown.length === 9 /* --- lab-looks --- (round three M3.3: and Ring Breaker, Colour Conquest, Peg Race, Last One In; --- blueprint-catalog-m23 --- round four M2.3: and Wake the Sleepers, Bar Jump) */ && lab.shown.every((m) => m === "blueprint") && lab.chips.join() === "blueprint" && lab.shelfChecked === "lab" && lab.outline === "rgb(18, 18, 20)" /* --- plate-redesign --- (the chosen chip's border is the ink of the paper page; it was the lime accent) */ && music.modeChecked === "blueprint" && music.chips.join() === musicModes.join() && music.shown.length === perShelf.music?.n && music.shown.every((m) => musicModes.includes(m)) && song.shown.join() === "songRing,songRing" /* --- plate-redesign --- (its start look and its saved look) */ && song.chips.join() === musicModes.join() && wholeShelf === perShelf.music?.n && (await shown()).length === total,
       `(${modeChips.length} chips, ${allChips} shown, lab ${JSON.stringify(lab)}, music ${JSON.stringify(music)}, song ${JSON.stringify(song)}, all ${wholeShelf})`,
     );
   } finally {
@@ -11186,6 +11188,18 @@ await smokeBlock("daily-gallery", async () => {
   const firstImg = page.locator("[data-gallery-card] img").first();
   await firstImg.scrollIntoViewIfNeeded().catch(() => {});
   const firstLoaded = await firstImg.evaluate((img) => (img.complete && img.naturalWidth > 0) || new Promise((r) => { img.onload = () => r(img.naturalWidth > 0); img.onerror = () => r(false); setTimeout(() => r(img.naturalWidth > 0), 5000); })).catch(() => false);
+  // --- plate-redesign --- it leads with one start look a mode, before the saved looks: the mode's card picture and its card's link
+  const starts = await page.$$eval("[data-gallery-start]", (els) => els.map((el) => ({ id: el.getAttribute("data-gallery-start"), mode: el.getAttribute("data-gallery-start"), href: el.getAttribute("href") ?? "", query: (el.getAttribute("href") ?? "").split("?")[1] ?? "", img: el.querySelector("img")?.getAttribute("src") ?? "", before: !!(el.compareDocumentPosition(document.querySelector("[data-gallery-card]")) & Node.DOCUMENT_POSITION_FOLLOWING) })));
+  const startsServed = [];
+  for (const look of starts) {
+    const res = await page.request.get(new URL(look.img, page.url()).href);
+    startsServed.push(res.ok() && /image\/webp/.test(res.headers()["content-type"] ?? "") && look.img === `${basePath}/modes/${look.id}.webp`);
+  }
+  check(
+    "gallery: it leads with a start look for every mode in the house look, each the mode's card picture and its card's link, before the saved looks",
+    starts.length >= 50 && new Set(starts.map((x) => x.id)).size === starts.length && startsServed.every(Boolean) && starts.every((x) => x.before && x.href.startsWith(`${basePath}/en/simulator/?mode=${x.mode}&`) && new URLSearchParams(x.query).get("theme") === "plate"),
+    `(${starts.length} start looks, wrong: ${starts.filter((x, i) => !startsServed[i] || !x.before || !/theme=plate/.test(x.query)).map((x) => x.id).join(", ") || "none"})`,
+  );
   check("gallery: at least 12 preset cards, every preview image served (WebP, under the base path) and shown", cards.length >= 12 && served.every((x) => x.ok) && firstLoaded, `(${cards.length} cards, missing: ${served.filter((x) => !x.ok).map((x) => x.id).join(", ") || "none"})`);
   const navLink = await page.locator("header").getByRole("link", { name: "Gallery", exact: true }).first().isVisible().catch(() => false);
   const footerLink = await page.locator("footer").getByRole("link", { name: "Gallery", exact: true }).count();
@@ -11207,13 +11221,13 @@ await smokeBlock("daily-gallery", async () => {
   check("gallery: Try it opens the simulator with the preset applied and its seed pinned, and the run plays", presetPinned && presetKept && !presetStart && /\d/.test(presetTime) && presetTime !== "0.0s", `(${firstCard?.id}: pinned ${presetPinned}, settings kept ${presetKept}, Start shown ${presetStart}, elapsed ${presetTime})`);
   await page.goto(`${BASE}/pl/gallery/`, { waitUntil: "networkidle" });
   const plTry = await page.getByRole("link", { name: /Wypróbuj/ }).count();
-  check("gallery: the Polish gallery speaks Polish", plTry === cards.length, `(${plTry} "Wypróbuj" links)`);
+  check("gallery: the Polish gallery speaks Polish", plTry === cards.length + starts.length, `(${plTry} "Wypróbuj" links)`);
 
   // --- home-looks --- 2b. The landing page's row under the hero: four to six gallery cards between the hero and today's challenge,
-  //    each linking to its preset's simulator link (its settings and its seed), the pictures lazy and sized; a card opens the
+  //    each linking to its look's simulator link (its settings and its seed), the pictures lazy and sized; a card opens the
   //    studio on its seed. On a phone the row scrolls sideways and the page does not.
   //    --- plate-redesign --- "Six to start from": six square plates in a grid after the hero (today's run stands in the hero
-  //    now, before them), each plate and its caption one link to its preset. On a phone the six stand two a row: nothing
+  //    now, before them), each plate and its caption one link to a start look of the gallery. On a phone the six stand two a row: nothing
   //    scrolls sideways, not the row and not the page, and Back from the last one shows it again.
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const homeRow = await page.evaluate(() => {
@@ -11226,7 +11240,7 @@ await smokeBlock("daily-gallery", async () => {
       order: !!row && !!hero && !!dailyCard && !!(hero.compareDocumentPosition(dailyCard) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(dailyCard.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) && !!dailyCard.closest("section")?.contains(hero),
     };
   });
-  const byId = new Map(cards.map((c) => [c.id, c]));
+  const byId = new Map(starts.map((c) => [c.id, c]));
   const homeLinks = homeRow.cards.every((c) => byId.has(c.id) && c.href === `${basePath}/en/simulator/?${byId.get(c.id).query}` && c.img === "lazy" && c.sized);
   const homeFirst = byId.get(homeRow.cards[0]?.id);
   await page.locator(`[data-home-look="${homeFirst?.id}"]`).scrollIntoViewIfNeeded();
@@ -11235,7 +11249,7 @@ await smokeBlock("daily-gallery", async () => {
   await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
   const homePinned = await pinnedRun(homeFirst?.mode, new URLSearchParams(homeFirst?.query ?? "").get("seed"), null);
   check(
-    "home looks: six gallery looks after the hero (which holds today's run), each linking to its preset with its seed, the pictures lazy, sized and shown, and a look opens the studio on its seed",
+    "home looks: six gallery looks after the hero (which holds today's run), each a mode's start look with its seed, the pictures lazy, sized and shown, and a look opens the studio on its seed",
     homeRow.cards.length === 6 && homeRow.title === "Six to start from" && homeRow.order && homeLinks && homeImgs.every(Boolean) && homePinned,
     `(${JSON.stringify(homeRow)}, pictures ${homeImgs.join()}, pinned ${homePinned})`,
   );

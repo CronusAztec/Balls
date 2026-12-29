@@ -296,8 +296,9 @@ describe("(i) a card opens on the same run from the wall and from the studio's p
       const link = cardQuery(mode);
       const { patch, seed } = cardLinkPatch(mode, link);
       const wall = settingsFromSearchParams(new URLSearchParams(link));
-      // --- plate-redesign --- a card without colours of its own opens in the look the page is in, the start look's Plate
-      expect({ ...startSettings(mode), ...patch }, mode).toEqual(wall.themeId === "" ? applyTheme(wall, "plate") : wall);
+      // --- plate-redesign --- every card names the house look itself, so the wall and the picker open the same Plate
+      expect({ ...startSettings(mode), ...patch }, mode).toEqual(wall);
+      expect(wall, mode).toEqual(applyTheme(wall, "plate"));
       expect([mode, seed]).toEqual([mode, parseSeed(new URLSearchParams(link).get("seed"))]);
     }
   });

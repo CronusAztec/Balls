@@ -26,10 +26,10 @@ import es from "../messages/es.json";
 
 const pairs = (query: string) => [...new URLSearchParams(query).entries()];
 const startLook = (mode: ModeId): SimulatorSettings => applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"); // --- plate-redesign --- drawn in the house look
-/** A card's link read as the wall opens it, in the look of a page on `look` when the card has no colours of its own. */
+/** A card's link read as the wall opens it, in the look of a page on `look`: --- plate-redesign --- every card names the house look, which the picker takes for the page's own. */
 const cardOn = (id: ModeId, look: SimulatorSettings): SimulatorSettings => {
   const wall = settingsFromSearchParams(new URLSearchParams(cardQuery(id)));
-  return wall.themeId === "" ? { ...wall, ...lookOf(look) } : wall;
+  return wall.themeId === "plate" ? { ...wall, ...lookOf(look) } : wall;
 };
 
 describe("the mode cards' links (card-looks)", () => {
@@ -88,7 +88,7 @@ describe("the mode cards' links (card-looks)", () => {
     for (const id of staged) {
       const s = settingsFromSearchParams(new URLSearchParams(cardQuery(id)));
       const own = (CARD_OWN[id] ?? {}) as Record<string, unknown>;
-      for (const [key, value] of Object.entries(clipStartSettings(id))) expect(s[key as keyof SimulatorSettings], `${id} ${key}`).toEqual(key in own ? own[key] : value);
+      for (const key of Object.keys(clipStartSettings(id)) as (keyof SimulatorSettings)[]) expect(s[key], `${id} ${key}`).toEqual(key in own ? own[key] : startLook(id)[key]); // (--- plate-redesign --- the start look, its colours the house look's: Lines' rainbow strings are bone)
       expect(cardLinkPatch(id, cardQuery(id)).patch, id).toMatchObject(own);
       if (clipStartSettings(id).loopHud === undefined) expect([id, s.loopHud]).toEqual([id, startLook(id).loopHud]);
     }

@@ -35,12 +35,12 @@ export interface ThemeSectionProps {
 export const THEME_KEYS = ["theme", "themeBackground", "themeBgDim", "themeParticles", "themeTrail"];
 
 const BACKGROUND_LABELS: Record<BackgroundType, string> = { solid: "themeBgSolid", gradient: "themeBgGradient", image: "themeBgImage" };
-const PARTICLE_LABELS: Record<ParticleStyle, [string, string]> = {
-  confetti: ["🎊", "themeParticleConfetti"],
-  sparks: ["✨", "themeParticleSparks"],
-  petals: ["🌸", "themeParticlePetals"],
-  pixels: ["👾", "themeParticlePixels"],
-  bubbles: ["🫧", "themeParticleBubbles"],
+const PARTICLE_LABELS: Record<ParticleStyle, string> = {
+  confetti: "themeParticleConfetti",
+  sparks: "themeParticleSparks",
+  petals: "themeParticlePetals",
+  pixels: "themeParticlePixels",
+  bubbles: "themeParticleBubbles",
 };
 
 export function backgroundCss(type: "solid" | "gradient", colors: readonly string[]): string {
@@ -53,12 +53,12 @@ export const RAINBOW_RING: CSSProperties = { background: "conic-gradient(#f43f5e
 /** The house look's theme (--- plate-redesign --- the start look: the picker's first card). */
 const HOUSE_THEME = themeById(HOUSE_THEME_ID)!;
 
-/** A small preview of a look: the background, a ring in the wall colour and the two balls (`glow`: a look that is not drawn flat). */
-export function Swatch({ background, ring, ball, ball2, className = "h-10", glow = false }: { background: string; ring: CSSProperties; ball: string; ball2: string; className?: string; glow?: boolean }) {
+/** A small preview of a look: the background, a ring in the wall colour and the two balls, flat as every chip of the panel is. */
+export function Swatch({ background, ring, ball, ball2, className = "h-10" }: { background: string; ring: CSSProperties; ball: string; ball2: string; className?: string }) {
   return (
     <span className={`relative block w-full overflow-hidden border border-line ${className}`} style={{ background }} aria-hidden="true">
       <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full" style={ring} />
-      <span className="absolute left-1/2 top-1/2 -translate-x-[3px] -translate-y-[5px] w-2 h-2 rounded-full" style={{ background: ball, ...(glow ? { boxShadow: `0 0 4px ${ball}` } : {}) }} />
+      <span className="absolute left-1/2 top-1/2 -translate-x-[3px] -translate-y-[5px] w-2 h-2 rounded-full" style={{ background: ball }} />
       <span className="absolute left-1/2 top-1/2 translate-x-[2px] translate-y-[1px] w-1.5 h-1.5 rounded-full" style={{ background: ball2 }} />
     </span>
   );
@@ -91,12 +91,10 @@ export function ThemeCards({ t, search, matches, settings: s, update }: Omit<The
   const edited = !!themeById(s.themeId) && !intact;
   const pickTheme = (theme: Theme) => update(themePatch(theme, s));
   const pickSpectrum = () => update(spectrumPatch(s)); // --- plate-redesign --- the mode's own colours; the start look is Plate
-  // (--- plate-redesign --- the house look is drawn flat, so its card is too)
   const themeCard = (theme: Theme) => {
-    const glow = theme !== HOUSE_THEME;
     return (
       <ThemeCard key={theme.id} label={t(theme.nameKey)} selected={s.themeId === theme.id} edited={s.themeId === theme.id && edited} onClick={() => pickTheme(theme)}>
-        <Swatch background={backgroundCss(theme.background.type, theme.background.colors)} ring={{ border: `2px solid ${theme.circleColor}`, ...(glow ? { boxShadow: `0 0 6px ${theme.circleColor}66` } : {}) }} ball={theme.ballColor} ball2={theme.ballColor2} glow={glow} />
+        <Swatch background={backgroundCss(theme.background.type, theme.background.colors)} ring={{ border: `2px solid ${theme.circleColor}` }} ball={theme.ballColor} ball2={theme.ballColor2} />
       </ThemeCard>
     );
   };
@@ -114,7 +112,7 @@ export function ThemeCards({ t, search, matches, settings: s, update }: Omit<The
           {/* --- plate-redesign --- the house look first (the start look), then the mode's own colours, then the other themes */}
           {themeCard(HOUSE_THEME)}
           <ThemeCard label={t("themeDefault")} selected={!s.themeId} edited={false} onClick={pickSpectrum}>
-            <Swatch background="#0a0a0a" ring={RAINBOW_RING} ball="#ffffff" ball2="#ff3366" glow />
+            <Swatch background="#0a0a0a" ring={RAINBOW_RING} ball="#ffffff" ball2="#ff3366" />
           </ThemeCard>
           {THEMES.filter((theme) => theme !== HOUSE_THEME).map(themeCard)}
         </div>
@@ -230,14 +228,11 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                 key={style}
                 onClick={() => update({ particleStyle: style })}
                 aria-pressed={s.particleStyle === style}
-                aria-label={t(PARTICLE_LABELS[style][1])}
-                title={t(PARTICLE_LABELS[style][1])}
+                aria-label={t(PARTICLE_LABELS[style])}
+                title={t(PARTICLE_LABELS[style])}
                 className={`flex flex-col items-center gap-0.5 ${segCell(s.particleStyle === style)}`}
               >
-                <span className="text-base leading-none" aria-hidden="true">
-                  {PARTICLE_LABELS[style][0]}
-                </span>
-                <span className="truncate max-w-full">{t(PARTICLE_LABELS[style][1])}</span>
+                <span className="truncate max-w-full">{t(PARTICLE_LABELS[style])}</span>
               </button>
             ))}
           </div>

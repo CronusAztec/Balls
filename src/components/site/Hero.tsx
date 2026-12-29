@@ -4,6 +4,8 @@ import { buttonClass } from "@/components/ui/Button";
 import { modeShelves, modesForFilter } from "@/lib/siteDesign";
 import DownloadAppButton from "./DownloadAppButton"; // --- desktop-exe ---
 import LivePreview from "./LivePreview";
+import type { PreviewWords } from "./livePreviewEngine"; // --- plate-redesign ---
+import type { ModeId } from "@/lib/physics/types"; // --- plate-redesign ---
 import DailyChallengeCard from "./DailyChallengeCard"; // --- daily-gallery ---
 import ShelfLink from "./ShelfLink"; // --- hero-shelves ---
 import ContinueLastVisit from "./ContinueLastVisit"; // --- last-studio ---
@@ -34,6 +36,15 @@ export default function Hero({ games = {} }: { games?: Readonly<Record<string, s
   const t = useTranslations("SiteRedesign");
   const desktop = useTranslations("DesktopLink"); // --- desktop-exe --- (server-side: the link's labels as props)
   const count = modesForFilter("all").length;
+  // --- plate-redesign --- the live plate's words, the clip's own: the hook of each of its four modes and what its count counts
+  const hooks = useTranslations("ClipHooks");
+  const canvas = useTranslations("Simulator");
+  const words: Readonly<Partial<Record<ModeId, PreviewWords>>> = {
+    classic: { hook: hooks("classic"), count: canvas("canvasRingsLeft") },
+    multiply: { hook: hooks("multiply"), count: canvas("canvasBalls") },
+    drop: { hook: hooks("drop"), count: canvas("canvasHouseDropSettled") },
+    grow: { hook: hooks("grow"), count: canvas("canvasGrowShare") },
+  };
   // --- plate-redesign --- the title's two sentences, a line each (one message: tests/siteRedesign.test.ts counts its words)
   const title = t("hero.title");
   const cut = title.indexOf(". ");
@@ -70,7 +81,7 @@ export default function Hero({ games = {} }: { games?: Readonly<Record<string, s
           {/* --- daily-gallery --- today's run: one mode and one seed a day, and the link that plays it */}
           <DailyChallengeCard />
         </div>
-        <LivePreview />
+        <LivePreview words={words} />
       </div>
     </section>
   );

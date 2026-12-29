@@ -6,7 +6,7 @@ import JsonLd from "@/components/site/JsonLd";
 import GalleryShelfMemory from "@/components/site/GalleryShelfMemory"; // --- site-nav ---
 import { hasLocale } from "next-intl";
 import { routing, type Locale } from "@/i18n/routing";
-import { GALLERY, galleryHref } from "@/content/gallery";
+import { GALLERY, GALLERY_COUNT, START_LOOK_MODES, galleryHref, startLookHref } from "@/content/gallery";
 import { SITE_NAME, assetPath, pageUrl } from "@/lib/site";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo"; // --- seo ---
 import { MODE_SHELF_IDS, modesOnShelf, shelfOf, type ShelfId } from "@/lib/siteDesign"; // --- site-nav ---
@@ -45,6 +45,11 @@ import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival --
  * (named "Try it: {name}" as before, described by the sentence), and the name is underlined under the pointer. No card, no
  * tag and no Try it button: the mode's name is on its chip. The page has no solid button: it closes with a text link.
  * The classes are gallery-tab, chip-mode, gallery-look, gallery-plate, gallery-name and gallery-text (globals.css).
+ * --- plate-redesign --- (the start looks) The gallery leads with one look a mode in the house look (START_LOOK_MODES): the mode's
+ * card picture, its name and its one sentence, and the link of its card, so the run in the picture is the run that opens. The
+ * saved looks follow under a heading of their own, their links and their pictures as they were. The families and the modes
+ * filter both lists and their counts count both. Only a saved look is a `data-gallery-card`, which is what the picture script
+ * renders into public/gallery; a start look's picture is the card's, public/modes.
  */
 
 /** Hides every card that is not on the chosen shelf (each class is written out: the CSS is built from the source text). */
@@ -81,7 +86,7 @@ function localeOf(locale: string): Locale {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Gallery" });
-  const v = { siteName: SITE_NAME, count: GALLERY.length };
+  const v = { siteName: SITE_NAME, count: GALLERY_COUNT };
   return pageMetadata({ locale, path: "/gallery", title: t("metaTitle", v), description: t("metaDescription", v) }); // --- seo ---
 }
 
@@ -92,15 +97,17 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
   const t = await getTranslations({ locale, namespace: "Gallery" });
   const modes = await getTranslations({ locale, namespace: "Modes" });
   const site = await getTranslations({ locale, namespace: "SiteRedesign" });
-  const v = { siteName: SITE_NAME, count: GALLERY.length };
+  const v = { siteName: SITE_NAME, count: GALLERY_COUNT };
+  // --- plate-redesign --- the mode of every look on the page, the start looks' and the saved looks': what the counts count
+  const lookModes: readonly ModeId[] = [...START_LOOK_MODES, ...GALLERY.map((preset) => preset.mode)];
   // --- site-nav --- the shelves that hold a preset, in the wall's order, each with its number of presets
-  const shelves = MODE_SHELF_IDS.map((id) => ({ id, count: GALLERY.filter((preset) => shelfOf(preset.mode) === id).length })).filter((shelf) => shelf.count > 0);
+  const shelves = MODE_SHELF_IDS.map((id) => ({ id, count: lookModes.filter((mode) => shelfOf(mode) === id).length })).filter((shelf) => shelf.count > 0);
   // --- gallery-every-mode --- the modes that hold a preset, in the wall's order, each with its number of presets
   const modeChips = modesOnShelf("all")
-    .map((id) => ({ id, count: GALLERY.filter((preset) => preset.mode === id).length }))
+    .map((id) => ({ id, count: lookModes.filter((mode) => mode === id).length }))
     .filter((chip) => chip.count > 0);
   // --- seo --- the list (builders in lib/seo.ts) and the trail Home > Gallery
-  const listJsonLd = itemListJsonLd({ name: t("title", v), items: GALLERY.map((preset) => ({ name: preset.name[lang], url: `${pageUrl(locale, "/simulator")}?${preset.query}` })) });
+  const listJsonLd = itemListJsonLd({ name: t("title", v), items: [...START_LOOK_MODES.map((mode) => ({ name: modes(`${mode}.name`), url: `${pageUrl(locale, "/simulator")}${startLookHref(mode).slice("/simulator".length)}` })), ...GALLERY.map((preset) => ({ name: preset.name[lang], url: `${pageUrl(locale, "/simulator")}?${preset.query}` }))] });
   const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("badge"), path: "/gallery" }]);
   return (
     <div className="min-h-screen bg-bg text-ink">
@@ -123,7 +130,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
             <fieldset className="mt-8 min-w-0 lg:mt-10">
               <legend className="sr-only">{t("filterLabel")}</legend>
               <div className="gallery-tabs">
-                {[{ id: "all" as const, count: GALLERY.length }, ...shelves].map((shelf) => (
+                {[{ id: "all" as const, count: GALLERY_COUNT }, ...shelves].map((shelf) => (
                   <span key={shelf.id} className="contents">
                     <input type="radio" name="gallery-shelf" id={`gallery-shelf-${shelf.id}`} value={shelf.id} defaultChecked={shelf.id === "all"} className="peer sr-only" />
                     <label htmlFor={`gallery-shelf-${shelf.id}`} className="gallery-tab">
@@ -157,9 +164,31 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 ))}
               </div>
             </fieldset>
+            {/* --- plate-redesign --- the start looks: one a mode in the house look, its card's picture and its card's link */}
+            <h2 className="type-h3 mt-8 text-ink lg:mt-10">{t("startTitle")}</h2>
+            <ul className="gallery-grid" data-testid="gallery-start-grid">
+              {START_LOOK_MODES.map((mode, index) => {
+                const name = modes(`${mode}.name`);
+                return (
+                  <li key={mode} className="min-w-0" data-shelf={shelfOf(mode)} data-mode={mode} data-gallery-item="">
+                    <PlayLink href={startLookHref(mode)} aria-label={t("tryAria", { name })} aria-describedby={`start-${mode}`} className="group gallery-look" data-testid="gallery-start-try" data-gallery-start={mode} data-track="cta_click" data-track-id="gallery_start">
+                      <span className="gallery-plate">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={assetPath(`/modes/${mode}.webp`)} alt={t("imageAlt", { name })} loading={index < FIRST_ROW ? "eager" : "lazy"} fetchPriority={index < FIRST_ROW ? "high" : undefined} decoding="async" width={480} height={480} />
+                      </span>
+                      <h3 className="gallery-name">{name}</h3>
+                      <span id={`start-${mode}`} className="gallery-text">
+                        {modes(`${mode}.description`)}
+                      </span>
+                    </PlayLink>
+                  </li>
+                );
+              })}
+            </ul>
             {/* --- plate-redesign --- (pages review) two across on every phone, down to 320 px (it fell to one column under 360 px) */}
-            <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:mt-10 lg:grid-cols-4 lg:gap-y-12" data-testid="gallery-grid">
-              {GALLERY.map((preset, index) => {
+            <h2 className="type-h3 mt-14 border-t border-line pt-8 text-ink lg:mt-20">{t("savedTitle")}</h2>
+            <ul className="gallery-grid" data-testid="gallery-grid">
+              {GALLERY.map((preset) => {
                 const name = preset.name[lang];
                 return (
                   <li key={preset.id} className="min-w-0" data-shelf={shelfOf(preset.mode)} data-mode={preset.mode} data-gallery-item="">
@@ -176,9 +205,9 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                       <PlayLink href={galleryHref(preset)} aria-label={t("tryAria", { name })} aria-describedby={`${preset.id}-text`} className="group gallery-look" data-testid="gallery-try" data-track="cta_click" data-track-id="gallery_try">
                         <span className="gallery-plate">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={assetPath(`/gallery/${preset.id}.webp`)} alt={t("imageAlt", { name })} loading={index < FIRST_ROW ? "eager" : "lazy"} fetchPriority={index < FIRST_ROW ? "high" : undefined} decoding="async" width={360} height={360} />
+                          <img src={assetPath(`/gallery/${preset.id}.webp`)} alt={t("imageAlt", { name })} loading="lazy" decoding="async" width={360} height={360} />
                         </span>
-                        <h2 className="gallery-name">{name}</h2>
+                        <h3 className="gallery-name">{name}</h3>
                         <span id={`${preset.id}-text`} className="gallery-text">
                           {preset.description[lang]}
                         </span>

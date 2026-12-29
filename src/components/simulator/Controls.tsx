@@ -869,7 +869,6 @@ export default function Controls(props: ControlsProps) {
                     backgroundImage: `url(${props.ballImage})`,
                     backgroundSize: "cover",
                     backgroundPosition: "center",
-                    boxShadow: "0 0 8px rgba(6, 182, 212, 0.3), inset 0 -2px 4px rgba(0,0,0,0.4), inset 0 2px 4px rgba(255,255,255,0.15)",
                   }}
                 />
                 <button type="button" onClick={props.onBallImageClear} className="text-ink-3 hover:text-danger transition-colors text-sm cursor-pointer" title={t("removeCustomImage")}>
@@ -1183,7 +1182,7 @@ export default function Controls(props: ControlsProps) {
             )}
             {props.customSoundLoading && (
               <div className="flex items-center gap-2 text-sm text-ink-2">
-                <div className={`w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin`} />
+                <div className={`w-4 h-4 border-2 border-ink border-t-transparent rounded-full animate-spin`} />
                 {t("loadingMidi")}
               </div>
             )}
@@ -2524,7 +2523,7 @@ export default function Controls(props: ControlsProps) {
         disabled={!undoable || props.simulationFound /* --- review fix (panel-basics) --- */}
         aria-label={customContent("undo")}
         title={`${customContent("undo")} (${mod} Z)`}
-        className={cx("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11", resetFlash && undoable && "text-accent ring-1 ring-accent/60")}
+        className={cx("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11", resetFlash && undoable && "text-ink ring-1 ring-line-strong")}
         data-testid="studio-undo"
       >
         <IconUndo size={18} />
