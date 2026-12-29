@@ -6,7 +6,7 @@ import { houseNoteColor } from "@/components/simulator/houseEvents";
 import { HOUSE_MARGIN, houseFieldView } from "@/components/simulator/houseView";
 import { IllusionLayer, illusionHouseHook, illusionHouseSecondsToLine, stageReveal, type IllusionRenderOptions } from "@/components/simulator/illusionRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
-import { DEFAULT_SAND_PLATE_LABELS, SAND_HOUSE_BANDS, SAND_HOUSE_STRUCK, SandPlateLayer, sandHouseBand, sandHouseGrains, sandHouseNote } from "@/components/simulator/sandPlateRenderer";
+import { DEFAULT_SAND_PLATE_LABELS, SAND_HOUSE_BANDS, SAND_HOUSE_STRUCK, SAND_HOUSE_TINT, SandPlateLayer, sandHouseBand, sandHouseGrains, sandHouseNote } from "@/components/simulator/sandPlateRenderer";
 import { WT_HOUSE_BELL_LIT, WT_HOUSE_SOURCE_RADIUS, WT_WATER, WaveTankLayer, waveTankHouseColors } from "@/components/simulator/waveTankRenderer";
 import type { WobbleLayer } from "@/components/simulator/wobbleRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
@@ -462,6 +462,39 @@ describe("Sand Plate in the house look", () => {
     expect([...heights][0] as number).toBeGreaterThan(f.view.frame.top + f.view.frame.side + 2 * clipLine(SIDE));
     const own = frame(engine, false);
     expect([...fills(own.drawn), ...strokes(own.drawn)].some((c) => /^hsl/.test(c))).toBe(true);
+  });
+
+  it("lays the shaking lobes in one flat grey, whatever the note, with a smooth edge", () => {
+    const images: Uint8ClampedArray[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const canvas = fakeCanvas();
+        canvas.ctx.createImageData = (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        canvas.ctx.putImageData = (image: { data: Uint8ClampedArray }) => void images.push(image.data.slice());
+        return canvas;
+      },
+    });
+    const engine = engineOf(START.sandPlate);
+    for (const seconds of [1, 2.4]) {
+      run(engine, seconds);
+      frame(engine, true);
+    }
+    expect(images.length).toBe(2); // (one a note)
+    const grey = clipMix(CLIP.ground, CLIP.bone, SAND_HOUSE_TINT);
+    for (const data of images) {
+      let inside = 0;
+      let edge = 0;
+      const seen = new Set<string>();
+      for (let p = 0; p < data.length; p += 4) {
+        if (data[p + 3] === 0) continue;
+        seen.add(`#${[0, 1, 2].map((k) => data[p + k].toString(16).padStart(2, "0")).join("")}`);
+        if (data[p + 3] === 255) inside++;
+        else edge++;
+      }
+      expect([...seen]).toEqual([grey]);
+      expect(edge).toBeGreaterThan(100);
+      expect(edge).toBeLessThan(0.25 * inside); // (one dot of edge round a flat field, no soft light)
+    }
   });
 
   it("weighs the outline by the start's strike or the note's, the heavier, never both", () => {

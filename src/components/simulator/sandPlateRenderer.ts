@@ -226,15 +226,22 @@ export class SandPlateLayer {
     const img = g.createImageData(W, SAND_HOUSE_RES);
     const tint = clipMix(ground, color, SAND_HOUSE_TINT);
     const rgb = [parseInt(tint.slice(1, 3), 16), parseInt(tint.slice(3, 5), 16), parseInt(tint.slice(5, 7), 16)];
-    for (let j = 0; j < SAND_HOUSE_RES; j++)
-      for (let i = 0; i < SAND_HOUSE_RES; i++) {
-        const w = 0.5 * plateWave(fig, (i + 0.5) / SAND_HOUSE_RES, (j + 0.5) / SAND_HOUSE_RES);
-        if (!(Math.abs(w) >= SAND_HOUSE_EDGE)) continue;
-        const p = 4 * (j * W + (w >= 0 ? i : SAND_HOUSE_RES + i));
+    const N = SAND_HOUSE_RES;
+    const wave = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) wave[j * N + i] = 0.5 * plateWave(fig, (i + 0.5) / N, (j + 0.5) / N);
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const w = wave[j * N + i];
+        // (a dot the edge runs through is covered in part, by the slope of the wave there: enlarged, the lobe's edge is a line and not steps)
+        const dx = wave[j * N + Math.min(N - 1, i + 1)] - wave[j * N + Math.max(0, i - 1)];
+        const dy = wave[Math.min(N - 1, j + 1) * N + i] - wave[Math.max(0, j - 1) * N + i];
+        const cover = 0.5 + (Math.abs(w) - SAND_HOUSE_EDGE) / Math.max(1e-6, Math.hypot(dx, dy) / 2);
+        if (!(cover > 0)) continue;
+        const p = 4 * (j * W + (w >= 0 ? i : N + i));
         img.data[p] = rgb[0];
         img.data[p + 1] = rgb[1];
         img.data[p + 2] = rgb[2];
-        img.data[p + 3] = 255;
+        img.data[p + 3] = Math.round(255 * Math.min(1, cover));
       }
     g.putImageData(img, 0, 0);
     this.lobesKey = key;
