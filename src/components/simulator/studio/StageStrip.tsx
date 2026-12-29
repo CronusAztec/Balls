@@ -91,6 +91,12 @@ export function writeRunClock(el: HTMLElement, sec: number, clipSec: number): vo
   el.closest('[data-testid="stage-time"]')?.toggleAttribute("data-clip-past", Number(sec.toFixed(1)) >= clipSec);
 }
 
+/** --- plate-redesign --- The second the clock `from` shows, on the clock `to` that takes its place where the layout changes (at 1024 px). */
+export function moveRunClock(from: HTMLElement, to: HTMLElement, clipSec: number): void {
+  const sec = clockSeconds.get(from);
+  if (sec !== undefined) writeRunClock(to, sec, clipSec);
+}
+
 /**
  * --- plate-redesign --- The run's notes below 1024 px, a sheet the panel draws (Controls.tsx): whether it is open, and the
  * press that opens and closes it (the row's clock). Null where there is no such sheet (from 1024 px, and in a test).

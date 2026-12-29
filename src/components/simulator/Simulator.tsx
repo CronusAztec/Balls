@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
 import { useViralBot, type MadeClip } from "./useViralBot"; // --- viral-bot ---
@@ -23,7 +23,7 @@ import type { PaintBeatInfo, PaintPictureInfo } from "./sections/PicturePaintSec
 import type { ThemeImageInfo, ThemeImageProps } from "./sections/ThemeSection"; // --- themes
 import Tooltip from "./Tooltip";
 // --- site-redesign --- the studio's stage: strip, transport bar, mode picker
-import StageStrip, { runClockSec, writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer) --- run-clock-end --- (the second it shows)
+import StageStrip, { moveRunClock, runClockSec, writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer) --- run-clock-end --- (the second it shows)
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- plate-redesign --- (the stage from 1024 px)
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
@@ -2979,6 +2979,16 @@ export default function Simulator() {
   // (the sideways layout below 1024 px, the query of Controls.tsx and globals.css: its bar is two columns of icons with no
   // room for the foot line, which is the notes sheet's last line there)
   const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
+  // --- plate-redesign --- the clock is another element from 1024 px than below it: the new one starts at the second the last
+  // one showed (a paused or finished run writes no more, so a tablet turned on its side read 0.0s)
+  const clockElRef = useRef<HTMLSpanElement | null>(null);
+  const clockClipSec = s.recordingDuration;
+  useLayoutEffect(() => {
+    const from = clockElRef.current;
+    const to = timeLabelRef.current;
+    clockElRef.current = to;
+    if (from && to && from !== to) moveRunClock(from, to, clockClipSec);
+  }, [wide, clockClipSec]);
   const worldBoxRef = useRef<HTMLDivElement>(null);
   // (the canvas measures its box on a window resize alone: a format, a timeline bar or a layout that resizes the frame says so)
   useEffect(() => {

@@ -4,7 +4,7 @@ import path from "path";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { modeNeighbours, modesOnShelf } from "@/lib/siteDesign";
 import { RECENT_MODES_KEY } from "@/lib/modeRecent";
-import { runClockSec, stepToMode } from "@/components/simulator/studio/StageStrip";
+import { moveRunClock, runClockSec, stepToMode, writeRunClock } from "@/components/simulator/studio/StageStrip";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -241,6 +241,22 @@ describe("the stage clock at a run's end (run-clock-end)", () => {
     // the card's own reading of the same engine, to the tenth both show
     const card = (elapsedMs: number, at: number) => (at >= 0 ? at : elapsedMs) / 1000;
     for (const [elapsed, at] of [[27800, 16133.28], [16133.28, 16133.28], [9000, -1], [64000.0001, 63999.9]]) expect(runClockSec(elapsed, at).toFixed(1)).toBe(card(elapsed, at).toFixed(1));
+  });
+
+  // --- plate-redesign --- from 1024 px the clock is the notes column's, below it the stage row's: a paused or finished run writes
+  // no more, so the clock that takes over must get the second the other one showed
+  it("goes over to the clock of the other layout, with the mark of a clip that has ended", () => {
+    const clock = () => {
+      const button = { past: false, toggleAttribute: (_: string, on: boolean) => (button.past = on) };
+      return { textContent: "0.0s", closest: () => button, button } as unknown as HTMLElement & { button: { past: boolean } };
+    };
+    const [wide, narrow, untouched] = [clock(), clock(), clock()];
+    writeRunClock(wide, 31.25, 30);
+    moveRunClock(wide, narrow, 30);
+    expect([narrow.textContent, narrow.button.past]).toEqual([wide.textContent, true]);
+    moveRunClock(untouched, narrow, 30); // (a clock nothing was written into yet has no second to hand on)
+    expect(narrow.textContent).toBe(wide.textContent);
+    expect(sim).toContain("if (from && to && from !== to) moveRunClock(from, to, clockClipSec);");
   });
 
   it("is what the page writes: the timer and the write at the end go through it, and the card reads the same engine", () => {

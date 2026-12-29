@@ -25,7 +25,7 @@ import { DEFAULT_MULTIPLIER_LABELS, MULTIPLIER_DATA_KEYS, drawMultiplierHud, dra
 import { formatMultiplier } from "@/lib/physics/multipliers";
 import { COVERAGE_DONE } from "@/lib/physics/picturePaint";
 import { FrameGate, GLOW_SPRITE_SIZE, PaintTrailLayer, bodySpriteRadius, cacheSprite, drawStringArt } from "./renderBudget"; // --- review fix (performance) ---
-import { liveWorldOf } from "@/lib/simulation/world"; // --- world --- (the fixed world the canvas scales)
+import { remeasuredWorld } from "@/lib/simulation/world"; // --- world --- (the fixed world the canvas scales)
 // --- gerald-faces ---
 import { FaceLayer } from "./faceRenderer";
 import type { CharacterRenderOptions } from "@/lib/character/character";
@@ -1141,6 +1141,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
     const resize = () => {
       let world: { width: number; height: number };
+      let reshaped = false;
       if (offline) {
         // --- fast-render --- (offline: the engine's world at the export's scale)
         world = { width: offline.worldWidth, height: offline.worldHeight };
@@ -1149,7 +1150,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         canvas.height = world.height * scale;
       } else {
         const rect = canvas.getBoundingClientRect();
-        const live = liveWorldOf(rect);
+        // --- kept-world --- a frame without a size (the layout is changing across 1024 px): the canvas, the world and the seed
+        // stay, and the frame's own observer (Simulator.tsx) measures again once it has one. The scale is the kept canvas' own
+        const live = remeasuredWorld(rect, measuredSizeRef.current);
+        if (!live) {
+          scale = canvas.height / sizeRef.current.height;
+          return;
+        }
+        reshaped = live.changed;
         world = { width: live.width, height: live.height };
         scale = dpr * live.scale;
         canvas.width = Math.round(rect.width * dpr);
@@ -1162,9 +1170,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (canvas.dataset.world !== `${world.width}x${world.height}`) canvas.dataset.world = `${world.width}x${world.height}`; // for tools and the smoke test
         // --- review fix (modes-rhythm) --- a new world after the first measurement (the frame's shape changed – a window resize
         // only rescales the drawing) invalidates a found seed
-        const last = measuredSizeRef.current;
-        measuredSizeRef.current = world;
-        if (last && (Math.abs(last.width - world.width) > 0.5 || Math.abs(last.height - world.height) > 0.5)) onSizeChangeRef.current?.(world.width, world.height);
+        measuredSizeRef.current = scale > 0 ? world : null; // (--- kept-world --- a frame not laid out yet is no measurement)
+        if (reshaped) onSizeChangeRef.current?.(world.width, world.height);
       }
     };
     resize();
@@ -4888,7 +4895,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const headOff = !offline && performance.now() < headOffUntilRef.current;
           const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;
           headOnStageRef.current = false;
-          if (stage) {
+          if (stage && canvas.width > 0 && canvas.height > 0 /* (a canvas without a size cannot be copied) */) {
             const w = canvas.width * stage.shrink;
             const h = canvas.height * stage.shrink;
             const x = (canvas.width - w) / 2;

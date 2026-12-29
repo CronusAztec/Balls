@@ -50,6 +50,20 @@ export function liveWorldOf(rect: { width: number; height: number }): LiveWorld 
   return { width, height, scale: Math.min(w, h) / WORLD_SIDE };
 }
 
+// --- kept-world --- (the plate redesign)
+/**
+ * What a new measurement of the stage's frame means for the run on it: the world it runs, and whether the frame's shape changed
+ * (`changed`: a found seed plays another run there). Null for a box without a width or a height once a world was measured:
+ * nothing changes then. The browser says "resize" before the page has the new layout's parts, so while a window crosses 1024 px
+ * the frame has no size for a moment, and read as a square world that moment dropped the seed and left a canvas of 0 × 0.
+ */
+export function remeasuredWorld(rect: { width: number; height: number }, last: { width: number; height: number } | null): (LiveWorld & { changed: boolean }) | null {
+  const world = liveWorldOf(rect);
+  if (last && world.scale === 0) return null;
+  return { ...world, changed: !!last && (last.width !== world.width || last.height !== world.height) };
+}
+// --- end kept-world ---
+
 // --- settled-world --- (1.21.1)
 /** What `make` finds (a found run, a planned clip) for the world the page has: when the frame's shape changed while it worked
  *  (a phone turned on its side during a search), its seed plays another run in the new world, so it is made again for that one. */

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { WORLD_SIDE, forSettledWorld, liveWorldOf, snapRatio } from "@/lib/simulation/world";
+import { WORLD_SIDE, forSettledWorld, liveWorldOf, remeasuredWorld, snapRatio } from "@/lib/simulation/world";
 
 describe("the simulation world (lib/simulation/world)", () => {
   it("runs 800 × 450 in a 16:9 frame of any size – the stage's frames included, a px or two off the exact ratio – drawn at the frame's scale", () => {
@@ -55,6 +55,32 @@ describe("the simulation world (lib/simulation/world)", () => {
     ]) {
       expect(liveWorldOf(rect)).toEqual({ width: WORLD_SIDE, height: WORLD_SIDE, scale: 0 });
     }
+  });
+});
+
+// --- kept-world --- a window narrowed across 1024 px in the middle of a run (a zoom, a half-screen snap): the frame has no size
+// for a moment
+describe("a frame measured again while a run plays (remeasuredWorld)", () => {
+  const wide = { width: 800, height: 450 };
+
+  it("changes nothing while the frame has no width or no height, so the world, the seed and the canvas stay", () => {
+    for (const rect of [{ width: 0, height: 0 }, { width: 569, height: 0 }, { width: 0, height: 320 }]) expect(remeasuredWorld(rect, wide)).toBeNull();
+  });
+
+  it("keeps the world in a frame of the same shape and says so when the shape is another", () => {
+    expect(remeasuredWorld({ width: 452, height: 254.25 }, wide)).toEqual({ width: 800, height: 450, scale: 254.25 / WORLD_SIDE, changed: false });
+    expect(remeasuredWorld({ width: 353, height: 353 }, wide)).toMatchObject({ width: 450, height: 450, changed: true });
+  });
+
+  it("gives the first measurement a world, without calling it a change", () => {
+    expect(remeasuredWorld({ width: 906, height: 509 }, null)).toMatchObject({ width: 800, height: 450, changed: false });
+    expect(remeasuredWorld({ width: 0, height: 0 }, null)).toEqual({ width: WORLD_SIDE, height: WORLD_SIDE, scale: 0, changed: false });
+  });
+
+  it("is what the stage's canvas measures with: an empty frame returns before the canvas or the engine is given a size", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Canvas.tsx"), "utf8");
+    expect(src).toMatch(/remeasuredWorld\(rect, measuredSizeRef\.current\);\s*if \(!live\) \{[^}]*return;\s*\}/);
+    expect(src).not.toMatch(/liveWorldOf\(/);
   });
 });
 

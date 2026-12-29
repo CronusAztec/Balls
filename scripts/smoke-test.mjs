@@ -15631,6 +15631,49 @@ await smokeBlock("studio-fit", async () => {
       across.every((a) => a.sharp && a.world === "800x450" && a.seen >= 250) && across[0].sheet && !across[1].sheet && across[1].column && across[2].sheet && across[3].sheet,
       `(${JSON.stringify(across.map((a) => ({ seen: a.seen, frame: a.frame, world: a.world, sharp: a.sharp, sheet: a.sheet, column: a.column })))})`,
     );
+    // --- kept-world --- a window narrowed across 1024 px while a run plays (a page zoomed to 150 %, a half-screen snap): the frame has
+    // no size for a moment there, which stopped the canvas for good and let the shared seed go. The clock is another element on
+    // each side of 1024 px: a paused run's second goes over to it
+    {
+      const q = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+      try {
+        const died = [];
+        q.on("pageerror", (e) => died.push(e.message));
+        await q.goto(`${BASE}/en/simulator/?mode=classic&seed=5&theme=plate`, { waitUntil: "networkidle" });
+        await hydrated(q);
+        await q.evaluate(() => {
+          window.__worlds = [];
+          new MutationObserver((list) => list.forEach((m) => window.__worlds.push(m.target.dataset.world))).observe(document.querySelector("canvas[data-world]"), { attributes: true, attributeFilter: ["data-world"] });
+        });
+        const picture = () => q.evaluate(() => document.querySelector("canvas[data-world]").toDataURL());
+        await q.getByRole("button", { name: "Start Simulator" }).click();
+        const seen = [];
+        for (const [width, height] of [[911, 512], [1366, 768], [683, 768], [1366, 768]]) {
+          await q.setViewportSize({ width, height });
+          await q.waitForTimeout(500);
+          const before = await picture();
+          const moving = await q.waitForFunction((was) => document.querySelector("canvas[data-world]").toDataURL() !== was, before, { timeout: 5000 }).then(() => true, () => false);
+          seen.push({ width, moving, seed: new URL(q.url()).searchParams.get("seed") });
+        }
+        await q.getByRole("button", { name: "Pause", exact: true }).first().click();
+        await q.waitForTimeout(300);
+        const clock = () => q.evaluate(() => document.querySelector('[data-testid="stage-time"] .tabular-nums').textContent);
+        const paused = [await clock()];
+        for (const width of [900, 1366]) {
+          await q.setViewportSize({ width, height: 768 });
+          await q.waitForTimeout(400);
+          paused.push(await clock());
+        }
+        const worlds = await q.evaluate(() => window.__worlds);
+        check(
+          "a window narrowed across 1024 px while a run plays (911×512, 683×768) and widened again: the picture moves on, the shared seed stays in the address, the world is never another, and a paused run's clock keeps its second",
+          died.length === 0 && seen.every((r) => r.moving && r.seed === "5") && worlds.length === 0 && paused[0] !== "0.0s" && paused.every((c) => c === paused[0]),
+          `(${JSON.stringify({ seen, worlds, paused, died })})`,
+        );
+      } finally {
+        await q.context().close().catch(() => {});
+      }
+    }
     // held sideways: no sheet, the whole canvas on the first screen (--- tablet-sheet --- C-g4 review: the desk a column beside
     // the stage, and the whole canvas still in view after a tap on the tab strip and a slider moved, its frame and world kept)
     const sideways = [];
