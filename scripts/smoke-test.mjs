@@ -1131,8 +1131,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
 }
 // --- site-nav --- The hero's "See the modes" was there for every visitor and went to the wall (--- plate-redesign --- the
 // hero has one solid button, Open the studio, and the download as a text link: the way to the wall is the header's Modes
-// and, below 1024 px, the hero's shelves); the footer lists only shortcuts
-// that work on its page ("/" on the landing page, the studio's three in the studio, none elsewhere); the studio's back arrow
+// and, below 1024 px, the hero's shelves); the footer lists the
+// studio's three shortcuts in the studio and none on another page (the landing page's "/" is in its search field); the studio's back arrow
 // returns to the card the visitor left from the landing page, and is a link to the wall for a visitor who came another way.
 {
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
@@ -1140,7 +1140,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
   // no hero action: this suite's page has one from the earlier blocks, and the landing-continue block checks it)
   const heroLinks = await page.$$eval('section[aria-labelledby=hero-title] a:not([data-testid="landing-continue"])', (links) => links.map((a) => `${(a.textContent ?? "").trim()}>${a.getAttribute("href")}`));
   const shortcutsOf = () => page.$$eval("footer p[aria-label]", (rows) => rows.map((p) => [...p.querySelectorAll("kbd")].map((k) => (k.textContent ?? "").trim()).join("+")));
-  const shortcuts = { landing: await shortcutsOf() };
+  // (--- plate-redesign --- the landing page's foot line lists none: its one key, "/", is shown in the search field it leads to)
+  const shortcuts = { landing: await shortcutsOf(), field: await page.$$eval('#modes [data-testid="modes-bar"] kbd', (keys) => keys.map((k) => (k.textContent ?? "").trim())) };
   await page.goto(`${BASE}/en/pricing/`, { waitUntil: "networkidle" });
   shortcuts.pricing = await shortcutsOf();
   await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
@@ -1151,8 +1152,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     `(${heroLinks.join(" | ")})`,
   );
   check(
-    "footer: the shortcut line lists only keys that work on the page: / on the landing page, Space, R and the palette's in the studio, none elsewhere",
-    shortcuts.landing.join() === "/" && shortcuts.pricing.length === 0 && shortcuts.studio.length === 1 && /^Space\+R\+.+K$/.test(shortcuts.studio[0]),
+    "footer: the shortcut line is the studio's alone, with the keys that work there (Space, R and the palette's); the landing page's / stands in its search field",
+    shortcuts.landing.length === 0 && shortcuts.field.join() === "/" && shortcuts.pricing.length === 0 && shortcuts.studio.length === 1 && /^Space\+R\+.+K$/.test(shortcuts.studio[0]),
     `(${JSON.stringify(shortcuts)})`,
   );
   // the back arrow
