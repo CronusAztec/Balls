@@ -19,7 +19,7 @@ import { clipFont, textFont } from "./clipType";
 import { HOUSE_STRIKE, houseSwell } from "./houseFeed";
 import { HOUSE_PIECES_MS, HOUSE_WIDEN_MS, drawHousePieces, drawHouseWiden } from "./houseEvents";
 import type { HouseFrame } from "./ringHouseRenderer";
-import { drawHouseHatch, drawHouseWallStrikes } from "./sideHouse";
+import { HOUSE_WON, drawHouseHatch, drawHouseWallStrikes, houseWonGround } from "./sideHouse";
 
 const TWO_PI = Math.PI * 2;
 
@@ -29,7 +29,7 @@ export const BATTLE_HOUSE_HIT_SWELL = 0.3;
 /** The zone's dotted edge at 1080: its dash, its gap and its weight. */
 export const BATTLE_HOUSE_ZONE = { dash: 4, gap: 14, weight: 4 } as const;
 /** How much of the winner's colour lies over the ground it kept. */
-export const BATTLE_HOUSE_WON = 0.16;
+export const BATTLE_HOUSE_WON = HOUSE_WON;
 /** The pieces a knocked-out square throws. */
 export const BATTLE_HOUSE_PIECES = 10;
 
@@ -65,7 +65,7 @@ export function drawBattleHouseStage(ctx: CanvasRenderingContext2D, view: ArenaV
   ctx.lineJoin = "miter";
   // the winner takes the ground it kept
   if (view.finished && view.winner >= 0) {
-    ctx.fillStyle = clipMix(h.ground, colorOf(view.winner), BATTLE_HOUSE_WON); // (one flat colour: the ground a step toward the winner's)
+    ctx.fillStyle = houseWonGround(h, colorOf(view.winner)); // (one flat colour: the ground a step toward the winner's)
     ctx.beginPath();
     fieldPath(ctx, view, z);
     ctx.fill();
