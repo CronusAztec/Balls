@@ -129,7 +129,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
 import { HOUSE_COLORS, houseBallColor, houseRunColors, linkBaseColors, type RunBase, type RunColors } from "@/lib/houseColors"; // --- plate-redesign ---
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
-import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
+import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont, verdictWords } from "./clipType";
 import { shrinkHud, shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
@@ -3963,7 +3963,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- odd-power-layers --- Power Layers: the ball fell out of the bottom – freedom, with the hits and the time.
         if (plView && plView.freed) {
           const PL = L.powerLayers ?? DEFAULT_POWER_LAYERS_LABELS;
-          bigBanner(PL.freedom, PL.freedomSub(plView.hits, plView.freedSec.toFixed(1)), "#a3e635");
+          bigBanner(verdictWords(PL.freedom, L.locale) /* --- plate-redesign --- (a word, not a shout) */, PL.freedomSub(plView.hits, plView.freedSec.toFixed(1)), "#a3e635");
         }
         // --- plate-redesign --- (the house look: the layers left are the head block's one count; powerLayersRenderer.ts)
         else if (plView && house && !replay) handCounter({ value: String(Math.max(0, plView.layers - plView.gone)), unit: `/ ${plView.layers}`, label: (L.powerLayers ?? DEFAULT_POWER_LAYERS_LABELS).layersLabel ?? DEFAULT_POWER_LAYERS_LABELS.layersLabel! });

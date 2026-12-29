@@ -7,7 +7,7 @@ import { inCaptionColumn } from "@/lib/captions";
 import { sbShieldMs } from "@/lib/physics/modes/stringDuel"; // --- string-battle-alive ---
 // --- plate-redesign --- (the web style in the house look: stringBattleHouseRenderer.ts draws it; every word in the clip's type)
 import { handCounter, handVerdict } from "@/lib/recording/headBlock";
-import { clipFont, sentenceCase } from "./clipType";
+import { clipFont, sentenceCase, textFont } from "./clipType";
 import { endBannerEntrance } from "./endBanner";
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 import { houseSideColor, houseSideName, sideWords } from "./sideHouse";
@@ -828,13 +828,13 @@ export class StringBattleLayer {
     return topBottom;
   }
 
-  /** The warning badge with its top-left corner at (x, y) – or, `right`, its top-right corner. */
+  /** The warning badge with its top-left corner at (x, y) – or, `right`, its top-right corner; in the text face at its normal width, so it reads on a phone. */
   private drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, L: StringBattleLabels, right = false) {
-    const fs = Math.max(7, 0.016 * side);
-    const small = 0.78 * fs;
-    ctx.font = this.font(fs, 900);
+    const fs = Math.max(7, 0.018 * side);
+    const small = 0.85 * fs;
+    ctx.font = textFont(fs, 600);
     const w1 = ctx.measureText(L.badgeTop).width;
-    ctx.font = this.font(small, 700);
+    ctx.font = textFont(small, 600);
     const w2 = ctx.measureText(L.badgeBottom).width;
     const icon = 1.9 * fs;
     const pad = 0.55 * fs;
@@ -868,10 +868,10 @@ export class StringBattleLayer {
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillStyle = "#facc15";
-    ctx.font = this.font(fs, 900);
+    ctx.font = textFont(fs, 600);
     ctx.fillText(L.badgeTop, tx + icon + pad, y + pad);
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.font = this.font(small, 700);
+    ctx.font = textFont(small, 600);
     ctx.fillText(L.badgeBottom, tx + icon + pad, y + pad + 1.1 * fs);
   }
 
