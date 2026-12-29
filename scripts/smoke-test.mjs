@@ -6478,7 +6478,7 @@ await smokeBlock("rigged", async () => {
     const labelled = await button.isVisible();
     await button.click();
     const text = await finderResult();
-    const at = Number((/First escape at ([\d.]+)s/.exec(text) || [])[1]);
+    const at = Number((/first escape at ([\d.]+)s/.exec(text) || [])[1]);
     check("Find Simulation finds a first escape at a chosen second in Multiply", options.join(",") === "never-escapes,escapes-at" && labelled && Math.abs(at - 2) <= 0.52, `(options=${options.join(",")}, "${text}")`);
   }
   // A won race, searched for: Blue wins.
@@ -10335,7 +10335,7 @@ const JY_WEDGE_SEEDS = [12, 14, 32, 37];
     const noWallCount = (await page.locator('input[aria-label="Wall Count"]').count()) === 0;
     check(
       "journey loads its route from the URL",
-      rows.join(",") === "rings-s,pegs-l,glass-m,home-m" && code === "rings-s,pegs-l,glass,home" && /3 stages, then HOME/.test(run) && finderShown && noWallCount,
+      rows.join(",") === "rings-s,pegs-l,glass-m,home-m" && code === "rings-s,pegs-l,glass,home" && /3 stages, then home/.test(run) && finderShown && noWallCount,
       `(${rows.join(",")}, code "${code}", "${run}", finder shown=${finderShown}, no Wall Count=${noWallCount})`,
     );
   }
@@ -24310,7 +24310,7 @@ const RE_PRESET = "mode=classic&wc=11&gap=0.8&s=500&regl=spiral&ress=30&resp=tog
   await button.click().catch(() => {});
   const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
   const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
-  const at = /Through the first ring at ([\d.]+)s/.exec(text);
+  const at = /through the first ring at ([\d.]+)s/.exec(text);
   let played = {};
   if (at) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -25250,7 +25250,7 @@ await smokeBlock("perfect-fit", async () => {
   const beatRun = await canvasData();
   check(
     "Find Simulation offers Most pieces on the floor and Every landing on the beat: the floor search keeps its solution seed, the beat puts every landing on the grid",
-    pfOutcomes.join(",") === "most-on-floor,landings-on-beat" && floorLabelled && /Found: \d+ of 36 pieces land on the floor/.test(floorText) && Number(floorQuery.get("pfSd")) > 0 && beatLabelled && /Every landing on the beat of 120 BPM/.test(beatText) && beatQuery.get("pfB") === "1" && Number(beatRun.pfBeat) === 0.5 && Number(beatRun.pfLanded) >= 6 && Number(beatRun.pfBeatError) < 1e-3 && Number(beatQuery.get("dur")) >= 24,
+    pfOutcomes.join(",") === "most-on-floor,landings-on-beat" && floorLabelled && /Found: \d+ of 36 pieces land on the floor/.test(floorText) && Number(floorQuery.get("pfSd")) > 0 && beatLabelled && /Done: every landing on the beat of 120 BPM/.test(beatText) && beatQuery.get("pfB") === "1" && Number(beatRun.pfBeat) === 0.5 && Number(beatRun.pfLanded) >= 6 && Number(beatRun.pfBeatError) < 1e-3 && Number(beatQuery.get("dur")) >= 24,
     `(${JSON.stringify({ outcomes: pfOutcomes, floorLabelled, floorText, floorQuery: floorQuery.toString(), beatLabelled, beatText, beatQuery: beatQuery.toString(), run: { beat: beatRun.pfBeat, landed: beatRun.pfLanded, error: beatRun.pfBeatError, loop: beatRun.pfLoop } })})`,
   );
 
