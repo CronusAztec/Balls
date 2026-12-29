@@ -45,6 +45,8 @@ export interface RaceLabels {
   /** --- plate-redesign --- The house look: the labels over the head block's count ("lap" over 2 / 6, "leads" over a one-lap race's share of the way). */
   lapWord?: string;
   leads?: string;
+  /** --- plate-redesign --- The house look: the page's language, for the decimal mark of the gaps and the times ("+0.2", "+0,2"). */
+  locale?: string;
 }
 
 /** What the page tells the canvas about the race (names and looks from the Teams roster, overlays, the cup). */

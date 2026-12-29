@@ -655,6 +655,13 @@ describe("Race in the house look", () => {
     // a square for each row in the racer's colour and a hairline under it
     for (let k = 0; k < view.racers; k++) expect(rec.drawn.filter((d) => d.name === "fillRect" && d.fill === RACE_HOUSE_COLORS[view.order[k]]).length).toBeGreaterThanOrEqual(1);
     expect(rec.drawn.filter((d) => d.name === "fillRect" && d.fill === CLIP.ghost && Number(d.args[3]) <= 1.01).length).toBeGreaterThanOrEqual(view.racers);
+    // the gaps in the page's decimal mark, as the head block's count
+    const digits = (locale?: string) => texts(raceFrame(engine, true, racePage({ showStandings: true, labels: { ...DEFAULT_RACE_LABELS, locale } })).rec.drawn).map((d) => String(d.args[0])).join("");
+    expect(digits()).toMatch(/\+\d+\.\d/);
+    for (const locale of ["pl", "es"]) {
+      expect(digits(locale), locale).toMatch(/\+\d+,\d/);
+      expect(digits(locale), locale).not.toMatch(/\d\.\d/);
+    }
   });
 
   it("ends on the verdict and a drawn podium: three bone steps, the squares on them, the rest a ruled list, no confetti", () => {
