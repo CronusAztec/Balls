@@ -387,6 +387,7 @@
     "colorTrailTip": "Tęczowy ślad o zmiennym odcieniu za piłką.",
     "reactiveBg": "Reaktywne tło",
     "reactiveBgTip": "Tło pulsuje i zmienia kolor przy każdym odbiciu.",
+    "houseNoGlow": "Plansza nie rysuje poświaty, pulsowania ani tęczowego śladu. Wybierz inny motyw, żeby ich użyć.",
     "cameraFollow": "Kamera podąża",
     "cameraFollowTip": "Płynnie przesuwa widok, aby piłka pozostała na środku.",
     "cinematic": "Reżyser dramaturgii",

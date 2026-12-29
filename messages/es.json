@@ -387,6 +387,7 @@
     "colorTrailTip": "Rastro arcoíris de tono cambiante detrás de la pelota.",
     "reactiveBg": "Fondo reactivo",
     "reactiveBgTip": "El fondo pulsa y cambia de color con cada rebote.",
+    "houseNoGlow": "Lámina no dibuja brillo, pulsos ni rastro arcoíris. Elige otro tema para usarlos.",
     "cameraFollow": "Cámara que sigue",
     "cameraFollowTip": "Desplaza suavemente la vista para mantener la pelota centrada.",
     "cinematic": "Director dramático",

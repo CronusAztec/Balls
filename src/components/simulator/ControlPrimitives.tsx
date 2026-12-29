@@ -436,10 +436,10 @@ export function ColorRow({ label, tip, value, onChange, name, aside, open = true
   );
 }
 
-/** --- plate-redesign --- An on/off setting whose whole row is its button (aria-pressed, named by its words), drawn as the panel's switch rows. */
-export function SwitchRow({ label, tip, on, onToggle }: { label: string; tip?: string; on: boolean; onToggle: () => void }) {
+/** --- plate-redesign --- An on/off setting whose whole row is its button (aria-pressed, named by its words), drawn as the panel's switch rows. `disabled`: the run draws nothing for it now, so it is shown off (its setting stays as it is). */
+export function SwitchRow({ label, tip, on, onToggle, disabled = false }: { label: string; tip?: string; on: boolean; onToggle: () => void; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onToggle} aria-pressed={on} className="group/sw flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 text-left text-md text-ink-2">
+    <button type="button" onClick={onToggle} disabled={disabled} aria-pressed={on} className="group/sw flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 text-left text-md text-ink-2 disabled:cursor-not-allowed disabled:text-ink-3">
       <span className="flex min-w-0 items-center">
         {label}
         {tip && <Tooltip text={tip} />}

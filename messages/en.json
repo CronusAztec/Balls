@@ -387,6 +387,7 @@
     "colorTrailTip": "Rainbow hue-shifting trail behind the ball.",
     "reactiveBg": "Reactive BG",
     "reactiveBgTip": "Background pulses and shifts colour on each bounce.",
+    "houseNoGlow": "Plate draws no glow, no pulse and no rainbow trail. Pick another theme to use these.",
     "cameraFollow": "Camera Follow",
     "cameraFollowTip": "Smoothly shifts the viewport to keep the ball centred.",
     "cinematic": "Drama Director",

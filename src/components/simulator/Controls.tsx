@@ -114,7 +114,7 @@ import type { ModeId, WallBreakStyle } from "@/lib/physics/types";
 import UnlimitedSection, { FullBallLimitControl, UNLIMITED_KEYS } from "./sections/UnlimitedSection"; // --- unlimited-sizes --- (FullBallLimitControl)
 import { UnlimitedProvider } from "./unlimitedSlider";
 import { bouncinessPatch } from "@/lib/settings"; // --- uncap-all --- the numeric Bounciness
-import { HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
+import { HOUSE_THEME_ID, houseLookDraws, isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
 import { lookOf } from "@/lib/themes"; // --- plate-redesign ---
 import { startRunFields, startSettings, startSettingsIn } from "@/lib/studioLooks"; // --- pace-as-look --- (Reset goes back to the page's start look; A-g1 review: startRunFields)
 import BounceMathSection, { BOUNCE_MATH_KEYS, type BounceMathPanelProps } from "./sections/BounceMathSection"; // --- bounce-math ---
@@ -959,6 +959,14 @@ export default function Controls(props: ControlsProps) {
     );
   };
 
+  // --- plate-redesign --- the house look draws no glow and one colour of trail, whatever these switches say (Canvas.tsx): their rows
+  // stand off and idle over one line that says so, and what they are set to stays for the next theme
+  const noGlow = isHouseLook(s) && houseLookDraws(s.mode);
+  const noGlowLine = noGlow && (
+    <p className="pb-2 text-xs leading-relaxed text-ink-3" data-testid="house-no-glow">
+      {t("houseNoGlow")}
+    </p>
+  );
   const visualSection = () => (
     <div className="space-y-4">
       {/* --- themes: theme cards, background, particle style and trail colours at the top of the Visual section */}
@@ -968,19 +976,21 @@ export default function Controls(props: ControlsProps) {
         <div>
           {(
             [
-              ["trails", "trailsTip", s.showTrails, () => update({ showTrails: !s.showTrails })],
-              ["ballGlow", "ballGlowTip", s.showGlow, () => update({ showGlow: !s.showGlow })],
-              ["wallGlow", "wallGlowTip", s.showWallGlow, () => update({ showWallGlow: !s.showWallGlow })],
+              ["trails", "trailsTip", s.showTrails, () => update({ showTrails: !s.showTrails }), false],
+              ["ballGlow", "ballGlowTip", s.showGlow, () => update({ showGlow: !s.showGlow }), noGlow],
+              ["wallGlow", "wallGlowTip", s.showWallGlow, () => update({ showWallGlow: !s.showWallGlow }), noGlow],
             ] as const
-          ).map(([key, tip, value, toggle]) => (
-            <SwitchRow key={key} label={t(key)} tip={t(tip)} on={value} onToggle={toggle} />
+          ).map(([key, tip, value, toggle, idle]) => (
+            <SwitchRow key={key} label={t(key)} tip={idle ? undefined : t(tip)} on={value && !idle} onToggle={toggle} disabled={idle} />
           ))}
+          {search ? noGlowLine : null /* (a search may show this group alone) */}
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="colorTrail">
         <div>
-          <SwitchRow label={t("colorTrail")} tip={t("colorTrailTip")} on={s.colorTrail} onToggle={() => update({ colorTrail: !s.colorTrail })} />
-          <SwitchRow label={t("reactiveBg")} tip={t("reactiveBgTip")} on={s.reactiveBackground} onToggle={() => update({ reactiveBackground: !s.reactiveBackground })} />
+          <SwitchRow label={t("colorTrail")} tip={noGlow ? undefined : t("colorTrailTip")} on={s.colorTrail && !noGlow} onToggle={() => update({ colorTrail: !s.colorTrail })} disabled={noGlow} />
+          <SwitchRow label={t("reactiveBg")} tip={noGlow ? undefined : t("reactiveBgTip")} on={s.reactiveBackground && !noGlow} onToggle={() => update({ reactiveBackground: !s.reactiveBackground })} disabled={noGlow} />
+          {noGlowLine}
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="cameraFollow">
