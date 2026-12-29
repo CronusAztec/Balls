@@ -52,7 +52,7 @@ describe("the studio's access rules", () => {
   it("no mode's name breaks inside a word on the smallest phone held sideways", () => {
     // ("Rompecristale|s" in the row and "Rompecri|stales" beside Change mode, at 568 x 320 by touch)
     const sideways = css.slice(css.indexOf("@media (560px <= width < 640px) and (orientation: landscape) and (height <= 500px) and (pointer: coarse)"));
-    expect(sideways).toMatch(/^@media[^{]*\{\s*\.stage-row \{\s*padding-inline: 0;\s*\}\s*\.stage-row-mode \{\s*gap: 2px;\s*\}\s*\.stage-row \.stage-row-time \{\s*padding-inline: 4px;/);
+    expect(sideways).toMatch(/^@media[^{]*\{\s*\.stage-row \{\s*padding-inline: 0;\s*\}\s*\.stage-row \.stage-row-mode \{\s*gap: 2px;\s*padding-inline-start: 4px;\s*\}\s*\.stage-row \.stage-row-time \{\s*padding-inline: 4px;/);
     // the panel's title keeps its longest word beside the button, or the button goes under it
     const title = /<span className="([^"]*)" data-testid="studio-mode-name">/.exec(read("src/components/simulator/Controls.tsx"))![1];
     expect(title).toContain("flex-[1_1_min-content]");
