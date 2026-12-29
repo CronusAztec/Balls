@@ -99,7 +99,7 @@ export const GALLERY: readonly GalleryPreset[] = [
     name: { en: "Neon Web", pl: "Neonowa sieć", es: "Red de neón" },
     description: {
       en: "Four balls drag fans of glowing threads across a neon moiré, cutting each other's strings until one rules the web.",
-      pl: "Cztery piłki ciągną wachlarze świecących nici przez neonową mory i przecinają sobie nawzajem sznurki, aż jedna zapanuje nad siecią.",
+      pl: "Cztery piłki ciągną wachlarze świecących nici przez neonową morę i przecinają sobie nawzajem sznurki, aż jedna zapanuje nad siecią.",
       es: "Cuatro bolas arrastran abanicos de hilos luminosos sobre un muaré de neón y se cortan los hilos entre sí hasta que una domina la red.",
     },
   },

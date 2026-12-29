@@ -676,7 +676,7 @@ describe("the words these modes draw", () => {
     }
     expect(en.SongRing.song_elise).toBe("Für Elise");
     expect(pl.SongRing.caption).toBe("Zgadnij melodię");
-    expect(es.BeatDrop.canvasDone).toBe("Al pulso.");
+    expect(es.BeatDrop.canvasDone).toBe("A ritmo.");
   });
 
   it("set each hook whole beside its mode's widest counter: one line, or two at 96 px, with more than half the block", () => {
@@ -741,7 +741,7 @@ describe("the words these modes draw", () => {
     }
     // Polish after a number takes the genitive ("3 z 8 koralików"): a label standing alone is in the nominative
     expect([pl.Simulator.canvasHouseHoopsUp, pl.Simulator.canvasHouseNotes, pl.Simulator.canvasHouseDropBalls]).toEqual(["koraliki w górze", "nuty", "piłki"]);
-    expect([es.Simulator.canvasHouseOnBeat, en.Simulator.canvasHouseDropSettled]).toEqual(["al pulso", "settled"]);
+    expect([es.Simulator.canvasHouseOnBeat, en.Simulator.canvasHouseDropSettled]).toEqual(["a ritmo", "settled"]);
     // no label is cut out of a counted line any more
     expect(canvasSource).not.toMatch(/label: [A-Za-z.]+\([^)]*\)\.(replace|split)\(/);
     expect(canvasSource).not.toContain("counterOfText(hudFrame.counter)");

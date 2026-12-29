@@ -1147,7 +1147,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
   shortcuts.studio = await shortcutsOf();
   check(
     "hero: its actions are Open the studio, the download, today's run and the live plate, in that order, and no other link",
-    heroLinks.length === 4 && heroLinks.slice(0, 3).map((link) => link.split(">")[1]).join() === [`${BASE_PATH}/en/simulator/`, `${BASE_PATH}/en/download/`, `${BASE_PATH}/en/simulator/?daily=1`].join() && heroLinks[0].startsWith("Open the studio>") && heroLinks[1].startsWith("Download for Windows>") && heroLinks[2].startsWith("Play today's seed>") && /\/en\/simulator\/\?mode=classic&/.test(heroLinks[3]),
+    heroLinks.length === 4 && heroLinks.slice(0, 3).map((link) => link.split(">")[1]).join() === [`${BASE_PATH}/en/simulator/`, `${BASE_PATH}/en/download/`, `${BASE_PATH}/en/simulator/?daily=1`].join() && heroLinks[0].startsWith("Open the studio>") && heroLinks[1].startsWith("Download for Windows>") && heroLinks[2].startsWith("Play today's run>") && /\/en\/simulator\/\?mode=classic&/.test(heroLinks[3]),
     `(${heroLinks.join(" | ")})`,
   );
   check(

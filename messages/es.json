@@ -176,7 +176,7 @@
     "canvasDpChaos": "[seconds] s de caos",
     "canvasHouseDropSettled": "en reposo",
     "canvasHouseDropBalls": "pelotas",
-    "canvasHouseOnBeat": "al pulso",
+    "canvasHouseOnBeat": "a ritmo",
     "canvasHouseNotes": "notas",
     "canvasHouseSwallowed": "tragadas",
     "canvasHouseDpPlucks": "cuerdas pulsadas",
@@ -211,7 +211,7 @@
     "canvasIllusionCircleSub": "Cada pelota solo se movía en línea recta",
     "canvasIllusionLinesLabel": "líneas rectas",
     "canvasIllusionCyclesLabel": "ciclos",
-    "canvasIllusionHookRings": "¿Cuándo vuelven a la línea?",
+    "canvasIllusionHookRings": "¿Cuándo vuelven a alinearse?",
     "canvasIllusionHookNested": "Círculos atrapados en círculos",
     "finderFixedIllusion": "La ilusión del círculo dura siempre exactamente {duration}s con estos ajustes (los ciclos × la duración del ciclo), sea cual sea la semilla. Cambia la velocidad o el número de ciclos en la fila Modo para alcanzar el objetivo, o prueba los espacios en blanco, cuya duración depende de la semilla.",
     "finderFixedSandPlate": "Una partida de Placa de arena dura siempre exactamente {duration}s con estos ajustes, sea cual sea la semilla. Cambia Notas o Duración de nota en la fila Modo para alcanzar el objetivo.",
@@ -272,7 +272,7 @@
   "HowItWorks": {
     "step1": {
       "title": "Elige un modo",
-      "description": "Elige uno de los {count} modos. Anillos de escape, máquinas de ritmo, duelos y viajes."
+      "description": "Hay {count} para elegir. Anillos de escape, máquinas de ritmo, duelos y viajes."
     },
     "step2": {
       "title": "Hazlo tuyo",
@@ -909,7 +909,7 @@
     "mpTitle": "Multiplicadores",
     "mpDesc": "Los multiplicadores de velocidad, tamaño, daño, rebote y gravedad se acumulan en la pelota sin tope, salvo que pongas uno. En los modos de anillos flotan potenciadores.",
     "multiplierPickups": "Potenciadores multiplicadores",
-    "multiplierPickupsTip": "Orbes flotantes – x2 velocidad, x1,5 tamaño, x2 daño, x2 pelotas… – aparecen en momentos y lugares fijados por la semilla dentro del anillo de la pelota. Al tocar uno se acumula en la pelota con un estallido, un arpegio ascendente y un destello del indicador del HUD. Las semillas y Buscar simulación los tienen en cuenta.",
+    "multiplierPickupsTip": "Orbes flotantes (x2 velocidad, x1,5 tamaño, x2 daño, x2 pelotas…) aparecen en momentos y lugares fijados por la semilla dentro del anillo de la pelota. Al tocar uno se acumula en la pelota con un estallido, un arpegio ascendente y un destello del indicador del HUD. Las semillas y Buscar simulación los tienen en cuenta.",
     "pickupRate": "Frecuencia de potenciadores",
     "pickupRateTip": "Cuántos orbes aparecen de media cada 10 segundos. El rango habitual del deslizador es de 0 a 3, y un número escrito puede superarlo.",
     "pickupRateValue": "{rate} / 10 s",
@@ -1172,7 +1172,7 @@
     "wallWobbleTip": "Las paredes circulares se abomban donde las golpea una pelota; el bulto recorre la pared y se apaga como gelatina. Solo visual: la física, las semillas y Buscar simulación no cambian.",
     "wallWobbleOff": "No",
     "modeStringBattle": "Batalla de hilos",
-    "sbDesc": "Cada rebote en la pared ancla un hilo del anillo a la bola. La regla de combate decide quién paga por cruzar un hilo. Gana la última bola en pie.",
+    "sbDesc": "Cada rebote en la pared ancla un hilo del anillo a la pelota. La regla de combate decide quién paga por cruzar un hilo. Gana la última pelota en pie.",
     "sbRule": "Regla de combate",
     "sbRuleTip": "Corte: una bola que cruza un hilo rival lo corta y el dueño del hilo pierde una vida. Toque: los hilos son láseres y la bola que toca un hilo rival pierde ella misma una vida. Choque: en cada choque pierde una vida la bola más lenta. Tras perder una vida, la bola queda protegida un momento.",
     "sbRuleCut": "Corte",
@@ -1472,7 +1472,7 @@
     "splitSingleNote": "Elige 2 o 4 arenas para empezar una carrera en pantalla dividida.",
     "modeVortex": "Vórtice sonoro",
     "vxTitle": "Vórtice",
-    "vxDesc": "Las bolas entran por el borde una tras otra y caen en espiral hacia el agujero. Cada anillo sonoro que cruza una bola toca la siguiente nota de tu escala. El agujero se la traga con un breve tono descendente.",
+    "vxDesc": "Las pelotas entran por el borde una tras otra y caen en espiral hacia el agujero. Cada anillo sonoro que cruza una pelota toca la siguiente nota de tu escala. El agujero se la traga con un breve tono descendente.",
     "vxBalls": "Bolas del vórtice",
     "vxBallsTip": "Cuántas bolas bajan por el vórtice. El rango habitual del deslizador es de 1 a 30, y un número escrito puede superarlo. Una partida crea como mucho 5000. Cada una toca todos los anillos en su camino, así que más bolas dan arpegios más densos.",
     "vxStagger": "Intervalo de entrada",
@@ -1572,7 +1572,7 @@
     "modeBullseye": "Diana",
     "modeMergeRing": "Anillo de fusión",
     "byTitle": "Diana",
-    "byDesc": "Las bolas salen desde arriba una tras otra, rebotan entre clavijas y caen en la diana. El anillo donde caen puntúa. Cada bola se queda donde cae. Un tiro al centro es diana, a cámara lenta.",
+    "byDesc": "Las pelotas salen desde arriba una tras otra, rebotan entre clavijas y caen en la diana. El anillo donde caen puntúa. Cada pelota se queda donde cae. Un tiro al centro es diana, a cámara lenta.",
     "byShots": "Tiros",
     "byShotsTip": "Cuántas bolas se lanzan a la diana. El rango habitual del deslizador es de 1 a 30, y un número escrito puede superarlo. Una partida crea como mucho 5000. El cartel final muestra el total y el mejor tiro.",
     "byInterval": "Intervalo de lanzamiento",
@@ -1694,7 +1694,7 @@
     "unlimited": "Deslizadores amplios",
     "slowMotion": "Cámara lenta",
     "modeTerritory": "Territorio",
-    "tyDesc": "Dos o cuatro equipos de bolas que rebotan pintan un mapa de casillas. Una bola atraviesa su propio color y rebota en cualquier otro, convirtiendo la casilla que golpea. Cuando acaba la cuenta atrás, gana el equipo con más casillas.",
+    "tyDesc": "Dos o cuatro equipos de pelotas que rebotan pintan un mapa de casillas. Una pelota atraviesa su propio color y rebota en cualquier otro, convirtiendo la casilla que golpea. Cuando acaba la cuenta atrás, gana el equipo con más casillas.",
     "tyTeams": "Equipos",
     "tyTeamsTip": "2 equipos dividen el tablero en mitad superior e inferior, y 4 equipos lo dividen en cuadrantes. Todos los equipos empiezan con el mismo número de casillas.",
     "tyTeams2": "2 equipos",
@@ -1733,7 +1733,7 @@
     "tyHud": "Marcador de porcentajes",
     "tyHudTip": "La franja sobre el tablero: Elige un bando, la cuenta atrás, la línea con la parte de cada equipo y la barra de porcentajes en directo. Con una plantilla de equipos también sustituye al marcador.",
     "modeMaze": "Escape del laberinto",
-    "mzDesc": "Un laberinto con una entrada arriba y una salida abajo. Las bolas caen una tras otra, se abren paso rebotando y pintan cada celda por la que pasan. Gana la primera que sale.",
+    "mzDesc": "Un laberinto con una entrada arriba y una salida abajo. Las pelotas caen una tras otra, se abren paso rebotando y pintan cada celda por la que pasan. Gana la primera que sale.",
     "mzBrain": "Cerebro",
     "mzBrainTip": "Cómo encuentran el camino las bolas. Rebote: física pura, rebotan por los pasillos. Mano en la pared: en cada cruce mantiene una mano en la pared y siempre encuentra la salida. Exploradora: prefiere los pasillos que aún no ha recorrido y retrocede desde los callejones sin salida.",
     "mzBrainBounce": "Rebote",
@@ -1975,7 +1975,7 @@
     "flStatAttack": "Vel. de ataque",
     "flStatCast": "Vel. de habilidad",
     "modeLandClaim": "Conquista de terreno",
-    "lcDesc": "Columnas de bloques recubren la pared de la arena. Un golpe a una columna se lleva su bloque superior para el color que golpea, y cada octavo bloque suma una bola. Gana quien tenga más bloques.",
+    "lcDesc": "Columnas de bloques recubren la pared de la arena. Un golpe a una columna se lleva su bloque superior para el color que golpea, y cada octavo bloque suma una pelota. Gana quien tenga más bloques.",
     "lcPreset": "Batalla predefinida",
     "lcPresetTip": "Carga una batalla lista: su regla, su pared, sus competidores (una plantilla de países) y la duración del clip.",
     "lcPresetChoose": "Elige un preajuste…",
@@ -2053,7 +2053,7 @@
     "scLineupNote": "Las bolas que no están en la plantilla juegan con los países de la lista, nombrados por su código: {codes}. Una bola guarda como mucho {max} cuerdas.",
     "scRosterNote": "Todas las bolas llevan la plantilla de Equipos y marcador (su selector de país llena una fila con una bandera). Una bola guarda como mucho {max} cuerdas.",
     "scTitle": "Línea de título",
-    "scTitleTip": "La línea de arriba del clip: vacía muestra Círculo de cuerdas; escribe Pelea de países o lo que quieras (hasta 40 caracteres).",
+    "scTitleTip": "La línea de arriba del clip. Vacía muestra Círculo de cuerdas. Escribe Pelea de países o lo que quieras (hasta 40 caracteres).",
     "scTitlePlaceholder": "Círculo de cuerdas",
     "scHud": "Barra de posiciones",
     "scHudTip": "Una barra abajo del clip: cada bandera que sigue en juego con su parte del borde, la líder primero (ocupa el lugar del marcador de equipos).",
@@ -2272,7 +2272,7 @@
     "loopClipGain": "Nivel del clip: {slot}",
     "loopClipFailed": "No se pudo decodificar el archivo: prueba con MP3, WAV, OGG o M4A.",
     "modeStarChords": "Estrellas de cuerdas",
-    "scStarDesc": "Estrellas de cuerdas. Cada bola rebota dentro de un círculo con un ángulo fijo y dibuja un polígono estrellado cuyas líneas tocan todas un mismo círculo interior. Todas las estrellas se cierran en el mismo fotograma con un acorde y luego el dibujo se desvanece y vuelve a empezar.",
+    "scStarDesc": "Estrellas de cuerdas. Cada pelota rebota dentro de un círculo con un ángulo fijo y dibuja un polígono estrellado cuyas líneas tocan todas un mismo círculo interior. Todas las estrellas se cierran en el mismo fotograma con un acorde y luego el dibujo se desvanece y se repite.",
     "scStarPresets": "Ajustes de estrellas de cuerdas",
     "scStarPresetsTip": "Cinco estrellas: cinco bolas dibujan 5/2, 7/3, 8/3, 9/4 y 12/5 desde puntos repartidos por el borde. Flor de siete puntas: siete heptagramas 7/3, cada uno empezando una séptima de punto más allá. Duelo de heptagramas: 7/2 contra 7/3 desde lados opuestos. Cada uno pone también el aspecto azul marino y el HUD del bucle.",
     "scPresetFiveStars": "Cinco estrellas",
@@ -2403,7 +2403,7 @@
     "prPaletteSpiral": "Espiral",
     "modeColourSort": "Clasificar colores",
     "modeEllipseFoci": "Tiro al foco",
-    "efDesc": "Una mesa elíptica. Una ráfaga de bolas sale de un foco, rebota en la pared y pasa por el otro foco a la vez. Cada pasada cae en el ritmo.",
+    "efDesc": "Una mesa elíptica. Una ráfaga de pelotas sale de un foco, rebota en la pared y pasa por el otro foco a la vez. Cada pasada cae en el ritmo.",
     "efPreset": "Ajustes de Tiro al foco",
     "efPresetTip": "Puntos de partida: la galería de los susurros del clip, un tiro de billar con su trayectoria, una ráfaga de mil bolas, el círculo de control y un abanico de 90°. Un ajuste fija los ajustes del modo y su aspecto.",
     "efPresetGallery": "Galería de los susurros",
@@ -2475,7 +2475,7 @@
     "flSurprise": "Sorpréndeme",
     "flSurpriseTip": "Elige una división y dos de sus luchadores para un duelo.",
     "flShows": "Torneos",
-    "flShowsTip": "Una serie al mejor de, un cuadro o un boss rush se juega como una sola partida: cada combate con su carta VS y una breve pantalla entre combates. La grabación y Buscar simulación siguen el torneo entero.",
+    "flShowsTip": "Una serie al mejor de, un cuadro o un boss rush se juega como una sola partida: cada combate con su tarjeta VS y una breve pantalla entre combates. La grabación y Buscar simulación siguen el torneo entero.",
     "flBestOf": "Al mejor de",
     "flBestOfTip": "Una serie en 1 contra 1, 2 contra 2 y 3 contra 3 (y en la final de un cuadro): gana quien primero se lleve más de la mitad de los combates. Un empate o un doble KO no cuenta para nadie y el combate se repite; tras n + 2 combates decide la mayor proporción de vida. Un número par se redondea hacia arriba (Bo4 se juega como Bo5); 1 = un combate.",
     "flBestOfOne": "1 combate",
@@ -2500,7 +2500,7 @@
     "flBoutCap": "Límite de cada combate",
     "flBoutCapTip": "En un cuadro o contra el jefe, cada combate termina tras estos segundos, o en el límite de tiempo si llega antes. Con 0 se quita y solo cuenta el límite de tiempo.",
     "flOdds": "Probabilidad de victoria",
-    "flOddsTip": "La carta del duelo muestra la probabilidad de victoria de cada bando, simulada a partir de las clasificaciones del ajustador de equilibrio («est.» cuando ninguna clasificación mide el enfrentamiento). Se oculta si hay un multiplicador: en su lugar aparecen las etiquetas Mejorado y Debilitado.",
+    "flOddsTip": "La tarjeta del duelo muestra la probabilidad de victoria de cada bando, simulada a partir de las clasificaciones del ajustador de equilibrio («est.» cuando ninguna clasificación mide el enfrentamiento). Se oculta si hay un multiplicador: en su lugar aparecen las etiquetas Mejorado y Debilitado.",
     "flClipLength": "Clip previsto: unos {time}",
     "flPinnedHint": "Los huecos A–F fijan participantes (cabezas de serie 1–6 en orden de lista); un hueco aleatorio no fija nada. Buscar simulación y el ganador forzado eligen entre los fijados.",
     "flBossPinnedHint": "El hueco A es el jefe (Gerald si es aleatorio); los huecos B–F fijan a los primeros aspirantes.",
@@ -2565,7 +2565,7 @@
     "lcpLoopNote": "La partida se repite: derribo, una breve pausa, reconstrucción y de nuevo el primer fotograma. Buscar simulación examina el primer ciclo; el clip abarca uno entero.",
     "lcpEndNote": "La partida termina cuando cae el último bloque (o al acabar la duración de la batalla), como una batalla en la pared.",
     "lcPresetPyramid1144": "Pirámide, 1144 bloques",
-    "reDesc": "Escape de anillos: coloca los huecos en espiral, gira los anillos juntos, píntalos de arcoíris, cronometra cada anillo y oye una nota que sube por cada anillo que atraviesa la bola.",
+    "reDesc": "Escape de anillos: coloca los huecos en espiral, gira los anillos juntos, píntalos de arcoíris, cronometra cada anillo y oye una nota que sube por cada anillo que atraviesa la pelota.",
     "reSpiralPreset": "Escape de anillos",
     "reSpiralPresetTip": "Este aspecto: un fondo negro puro, once anillos finos de arcoíris cuyos huecos avanzan en espiral y giran juntos, una bola blanca con una estela corta y los sonidos de los anillos. Sin título ni contador.",
     "reSpiralPresetButton": "Espiral arcoíris, 11 anillos",
@@ -3275,7 +3275,7 @@
     "toolP1": "Una herramienta web para los vídeos de pelotas rebotando que llenan TikTok, Reels y Shorts. Elige un modo, cambia algunos ajustes y míralo en acción. Cuando el clip esté listo, grábalo y descárgalo. Una idea se convierte en vídeo en un par de minutos.",
     "toolP2": "El formato es simple. Una pelota rebota dentro de un anillo con un hueco. Cada vez que se cuela, pasa algo. La herramienta puede buscar una partida que termine dentro de la duración del clip que elijas.",
     "tweakTitle": "Hecho para trastear",
-    "tweakP": "Añade anillos para alargar la tensión o quítalos para un final rápido. Activa las paredes arcoíris, elige un efecto de ruptura y añade brillo y una estela de color. Pon tu imagen en la pelota, escribe un gancho arriba y carga una melodía.",
+    "tweakP": "Añade anillos para alargar la tensión o quítalos para un final rápido. Cambia el tamaño del hueco, la velocidad de la pelota y el aspecto. Pon tu imagen en la pelota, escribe un gancho arriba y carga una melodía.",
     "exportTitle": "Graba, exporta, publica",
     "exportP": "Cuando la partida se vea bien, grábala en el navegador y exporta un vídeo vertical. Sin capturar la pantalla ni recodificar. Guarda la configuración como preset y publica uno nuevo cada día."
   },
@@ -3424,7 +3424,7 @@
     "findConvergeOnBeat": "Poner las convergencias a ritmo",
     "findLongestCollapse": "Buscar el colapso más largo",
     "foundConvergeOnBeat": "Encontrada: una convergencia cada {transit}s ({bars, plural, one {# compás} other {# compases}}), {loops, plural, one {# bucle completo} other {# bucles completos}} en el clip",
-    "foundLongestCollapse": "Encontrada: ángulo inicial {aim}°: un cometa tras {passes, plural, one {# pasada} other {# pasadas}}",
+    "foundLongestCollapse": "Encontrada: ángulo inicial {aim}°. Un cometa tras {passes, plural, one {# pasada} other {# pasadas}}",
     "missLongestCollapse": "El enjambre nunca se estrechó por debajo de dos radios de bola ({seeds} ángulos iniciales)",
     "overlayLongestCollapse": "Se probaron {tested} ángulos iniciales: el enjambre no se estrechó por debajo de dos radios de bola durante la búsqueda. Un círculo nunca colapsa: prueba una excentricidad mayor.",
     "outcomeUpset": "Sorpresa",
@@ -3471,14 +3471,14 @@
     "hintMostInFlight": "Busca una melodía original de semilla para la máquina más ajetreada: el mayor número de canicas fuera de sus tubos a la vez.",
     "findNoTubeConflict": "Buscar una melodía sin repuestos",
     "findMostInFlight": "Buscar la melodía más ajetreada",
-    "foundNoTubeConflict": "Encontrada: cada canica vuelve a tiempo: {notes} notas por bucle, {loops, plural, one {# bucle completo} other {# bucles completos}} en el clip",
+    "foundNoTubeConflict": "Encontrada: cada canica vuelve a tiempo. {notes} notas por bucle, {loops, plural, one {# bucle completo} other {# bucles completos}} en el clip",
     "foundMostInFlight": "Encontrada: hasta {marbles} canicas en el aire a la vez, {loops, plural, one {# bucle completo} other {# bucles completos}} en el clip",
     "missNoTubeConflict": "Todas las melodías necesitaron una canica de repuesto (la que menos: {spares}; {seeds} semillas)",
     "overlayNoTubeConflict": "Se probaron {tested} melodías de semilla: cada una necesitó al menos {spares} canicas de repuesto. Sube las canicas por tubo, baja el tempo o alarga el bucle.",
     "outcomeRingOnBar": "Último anillo en compás",
     "hintRingOnBar": "El último anillo de un bucle desaparece en el agujero a ±20 ms de una línea de compás – cuatro pulsos al BPM de Sonido. Una ejecución de anillos no depende de la semilla, así que la búsqueda ajusta el intervalo entre oleadas (y, con una sola oleada, el rozamiento del giro).",
     "findRingOnBar": "Buscar el último anillo en compás",
-    "foundRingOnBar": "Encontrada: intervalo de {interval}s, rozamiento {friction}: el último anillo desaparece a los {time}s, en el compás {bars}; {loops, plural, one {# bucle completo} other {# bucles completos}} en el clip",
+    "foundRingOnBar": "Encontrada: intervalo de {interval}s, rozamiento {friction}. El último anillo desaparece a los {time}s, en el compás {bars}. {loops, plural, one {# bucle completo} other {# bucles completos}} en el clip",
     "missRingOnBar": "Ningún intervalo ni rozamiento a mano pone el último anillo en una línea de compás ({tested} probados): los anillos necesitan algo de rozamiento para bajar.",
     "outcomeSummitLast": "La cima cae la última",
     "hintSummitLast": "La columna central es la última en pie: su bloque de arriba es el último de la pirámide. El primer derribo de cada semilla se juega hasta el final.",
@@ -3677,7 +3677,7 @@
     "moveHint": "← → o el puntero mueven la plataforma",
     "canvasCatches": "atrapadas",
     "canvasBestStreak": "mejor racha",
-    "canvasOnBeat": "al pulso",
+    "canvasOnBeat": "a ritmo",
     "canvasTempo": "[bpm] pulsos por minuto"
   },
   "SplitScreen": {
@@ -3738,10 +3738,10 @@
   "BeatDrop": {
     "canvasTitle": "Caída al ritmo",
     "canvasBpm": "[bpm] BPM",
-    "canvasLandings": "[count] / [total] al pulso",
+    "canvasLandings": "[count] / [total] a ritmo",
     "canvasSong": "Canción",
-    "canvasDone": "Al pulso.",
-    "canvasDoneSub": "{count, plural, one {# aterrizaje, justo al pulso} other {# aterrizajes, ninguno tarde}}",
+    "canvasDone": "A ritmo.",
+    "canvasDoneSub": "{count, plural, one {# aterrizaje, justo a ritmo} other {# aterrizajes, ninguno tarde}}",
     "canvasDoneSubOff": "{count, plural, one {# aterrizaje} other {# aterrizajes}}, a menos de {ms} ms del pulso"
   },
   "VideoBeats": {
@@ -4994,8 +4994,8 @@
   "Daily": {
     "cardPlayed": "Jugado hoy · {seconds}s",
     "homeLabel": "La partida de hoy.",
-    "homeText": "Un modo y una semilla al día, iguales para todos.",
-    "homeRun": "{mode}, semilla {seed}",
+    "homeText": "Una nueva cada día, la misma para todos.",
+    "homeRun": "{mode}",
     "play": "Jugar la semilla de hoy",
     "streak": "{days, plural, one {# día seguido} other {# días seguidos}}",
     "barActive": "Reto diario n.º {number} · {mode} · semilla {seed}",
@@ -5003,7 +5003,8 @@
     "resultTime": "{seconds}s",
     "resultInvite": "Envía la misma semilla a tus amigos y comparad vuestras partidas.",
     "copyResult": "Copiar enlace del reto",
-    "copied": "Copiado. Pégalo donde quieras."
+    "copied": "Copiado. Pégalo donde quieras.",
+    "homePlay": "Jugar la partida de hoy"
   },
   "Gallery": {
     "navLabel": "Galería",
@@ -5011,7 +5012,7 @@
     "metaDescription": "{count} configuraciones de pelotas rebotando, listas para usar. Escapes de neón, galaxias de péndulos, arte de hilos, batallas y carreras. Ábrelas y hazlas tuyas.",
     "badge": "Galería",
     "title": "Galería de estilos",
-    "intro": "Cada uno de estos {count} estilos abre el estudio en la misma partida de su imagen.",
+    "intro": "Cada uno de estos {count} estilos abre en el estudio la partida que ves en su imagen.",
     "imageAlt": "Vista previa del estilo {name}",
     "tryIt": "Pruébalo",
     "tryAria": "Pruébalo: {name}",
@@ -5020,7 +5021,7 @@
     "filterLabel": "Filtrar estilos por familia",
     "modeFilterLabel": "Filtrar los estilos de la familia por modo",
     "homeTitle": "Seis para empezar",
-    "homeText": "Seis de los {count} estilos de la galería. Cada uno abre el estudio en la misma partida de su imagen.",
+    "homeText": "Seis de los {count} estilos de la galería. Cada uno abre en el estudio la partida que ves en su imagen.",
     "homeAll": "Ver toda la galería"
   },
   "ModePage": {
@@ -5033,22 +5034,22 @@
     "looksJump": "Ver sus estilos",
     "howTitle": "Cómo se juega",
     "intro": {
-      "accumulation": "Cada bola tiene unos segundos para encontrar la salida. Si se le acaba el tiempo, se congela donde está y entra una nueva. Cada bola congelada estorba a la siguiente.",
-      "colorMatch": "La bola cambia de color en cada rebote. Un tramo del anillo solo se rompe si la bola lo golpea con su mismo color. Rómpelos todos para terminar.",
-      "grow": "Cada rebote hace la bola un poco más grande. Cuanto más crece, más seguidos llegan los rebotes. Sigue creciendo hasta llenar todo el anillo.",
+      "accumulation": "Cada pelota tiene unos segundos para encontrar la salida. Si se le acaba el tiempo, se congela donde está y entra una nueva. Cada pelota congelada estorba a la siguiente.",
+      "colorMatch": "La pelota cambia de color en cada rebote. Un tramo del anillo solo se rompe si la pelota lo golpea con su mismo color. Rómpelos todos para terminar.",
+      "grow": "Cada rebote hace la pelota un poco más grande. Cuanto más crece, más seguidos llegan los rebotes. Sigue creciendo hasta llenar todo el anillo.",
       "hoops": "Cada aro lleva una cuenta y todos giran cada vez más rápido. A cierta velocidad la cuenta sube por su aro, primero en el más grande. Cada cuenta que se eleva toca su propia nota.",
-      "lines": "Cada vez que la bola toca la pared, una línea une ese punto con la bola. Las líneas la siguen vaya donde vaya. Rebote a rebote, dibuja su propio arte con hilos.",
-      "multiply": "Cada vez que una bola escapa por el hueco, aparecen bolas nuevas. La cuenta no deja de subir y una sola bola se convierte en un enjambre en segundos.",
+      "lines": "Cada vez que la pelota toca la pared, una línea une ese punto con la pelota. Las líneas la siguen vaya donde vaya. Rebote a rebote, dibuja su propio arte con hilos.",
+      "multiply": "Cada vez que una pelota escapa por el hueco, aparecen pelotas nuevas. La cuenta no deja de subir y una sola pelota se convierte en un enjambre en segundos.",
       "paint": "La pelota deja una franja gruesa de pintura por donde pasa. Un contador muestra cuánto del círculo ha cubierto y sube hacia el 100%. Carga una imagen y la pintura la irá descubriendo.",
-      "portal": "Los portales van en parejas del mismo color. La bola entra por uno y sale por su gemelo. Tras unos cuantos viajes, el portal se apaga y deja un hueco para escapar.",
-      "shatter": "Cada anillo está hecho de tramos agrietados. Cada golpe arranca uno, con una nota que sube anillo a anillo. Cuando la bola se abre paso, todo el muro se viene abajo.",
-      "target": "Alrededor de la pared hay dianas numeradas. La bola debe darles en orden, de la más alta a la más baja, y cada una se rompe. Con cualquier otra, solo rebota."
+      "portal": "Los portales van en parejas del mismo color. La pelota entra por uno y sale por su gemelo. Tras unos cuantos viajes, el portal se apaga y deja un hueco para escapar.",
+      "shatter": "Cada anillo está hecho de tramos agrietados. Cada golpe arranca uno, con una nota que sube anillo a anillo. Cuando la pelota se abre paso, todo el muro se viene abajo.",
+      "target": "Alrededor de la pared hay dianas numeradas. La pelota debe darles en orden, de la más alta a la más baja, y cada una se rompe. Con cualquier otra, solo rebota."
     },
     "how": {
-      "classic": "La bola rebota dentro de una pila de anillos que giran, cada uno con un hueco. Un anillo se rompe cuando la bola se cuela por su hueco, y el siguiente pasa a ser la pared. La partida termina cuando la bola sale del último."
+      "classic": "La pelota rebota dentro de una pila de anillos que giran, cada uno con un hueco. Un anillo se rompe cuando la pelota se cuela por su hueco, y el siguiente pasa a ser la pared. La partida termina cuando la pelota sale del último."
     },
     "looksTitle": "Empieza con un estilo",
-    "looksIntro": "Cada estilo abre el estudio con sus propios ajustes, justo en la partida de su imagen.",
+    "looksIntro": "Cada estilo abre en el estudio, con sus propios ajustes, la partida que ves en su imagen.",
     "otherLooks": "O ábrelo como",
     "otherLookAria": "Abrir {mode} en el estudio: {look}",
     "settingsTitle": "Qué cambiar primero",
@@ -5089,7 +5090,7 @@
         "2": "Cuántos saltos aguanta un par de portales antes de agotarse y dejar una salida."
       },
       "colourSort": {
-        "1": "Elige una clasificación lista, desde un arcoíris de siete colores hasta diez mil bolas brillantes."
+        "1": "Elige una clasificación lista, desde un arcoíris de siete colores hasta diez mil pelotas brillantes."
       },
       "conveyor": {
         "1": "Cada cuánto la cinta deja caer una pelota nueva en la arena.",
@@ -5110,8 +5111,8 @@
         "3": "Desde el octavo segundo la zona segura se cierra y empuja a los cuadrados unos contra otros."
       },
       "stringBattle": {
-        "1": "Una bola sigue luchando mientras le quede un hilo, o durante un número fijo de vidas.",
-        "2": "Decide si una bola paga por un hilo cortado, un hilo tocado o un choque.",
+        "1": "Una pelota sigue luchando mientras le quede un hilo, o durante un número fijo de vidas.",
+        "2": "Decide si una pelota paga por un hilo cortado, un hilo tocado o un choque.",
         "3": "Cuántas bolas luchan, y una plantilla de equipos da a las primeras sus colores y nombres."
       },
       "ctf": {
@@ -5120,7 +5121,7 @@
       },
       "territory": {
         "1": "Dos equipos dividen el tablero en mitades y cuatro en cuartos, cada uno con las mismas casillas.",
-        "2": "Cuántas bolas tiene cada equipo al empezar, y más bolas mueven las fronteras más rápido.",
+        "2": "Cuántas pelotas tiene cada equipo al empezar, y más pelotas mueven las fronteras más rápido.",
         "3": "Da a cada equipo un poder, y el marcador de arriba llama al equipo por su poder."
       },
       "landClaim": {
@@ -5134,9 +5135,9 @@
         "3": "Construye la pista con todos los obstáculos o destaca uno, y la copa toma su nombre."
       },
       "maze": {
-        "1": "Las bolas rebotan por los pasillos, siguen la pared con una mano o exploran los pasillos que aún no conocen.",
+        "1": "Las pelotas rebotan por los pasillos, siguen la pared con una mano o exploran los pasillos que aún no conocen.",
         "2": "Cuántas bolas compiten por el laberinto, entrando con un momento de diferencia.",
-        "3": "Un laberinto más grande tiene pasillos más estrechos y bolas más pequeñas, y se tarda más en resolver."
+        "3": "Un laberinto más grande tiene pasillos más estrechos y pelotas más pequeñas, y se tarda más en resolver."
       },
       "songRing": {
         "1": "Elige la melodía del anillo o una sorpresa, y su título solo aparece al final.",
@@ -5154,7 +5155,7 @@
         "3": "Cuánto sube la pelota entre dos pulsos, lo mismo a cualquier tempo."
       },
       "beatMachine": {
-        "1": "Elige una máquina, desde una bola que baja una escalera a saltos hasta canicas que tocan tu melodía."
+        "1": "Elige una máquina, desde una pelota que baja una escalera a saltos hasta canicas que tocan tu melodía."
       },
       "runner": {
         "1": "Cuántos obstáculos hay entre el cuadrado y la meta.",
@@ -5174,7 +5175,7 @@
       "vortex": {
         "1": "Cuántas bolas bajan en espiral por el vórtice, y cada una toca todos los anillos camino del agujero.",
         "2": "Cuántos anillos sonoros hay entre el borde y el agujero, cada uno una nota más alta que el anterior.",
-        "3": "Con qué fuerza tira el centro y, por tanto, cuántas vueltas da una bola al bajar."
+        "3": "Con qué fuerza tira el centro y, por tanto, cuántas vueltas da una pelota al bajar."
       },
       "collide": {
         "1": "Cuántas esferas chocan entre sí, con el tamaño justo para llenar juntas el recipiente.",
@@ -5209,10 +5210,10 @@
       "starChords": {
         "1": "Un clic fija las estrellas y el aspecto, desde cinco estrellas distintas hasta un duelo de dos de siete puntas.",
         "2": "Cuántas bolas rebotan en el círculo, y cada una dibuja su propia estrella.",
-        "3": "Qué estrella dibuja cada bola, según los puntos del borde y cuántos salta cada rebote."
+        "3": "Qué estrella dibuja cada pelota, según los puntos del borde y cuántos salta cada rebote."
       },
       "ellipseFoci": {
-        "1": "Elige un ajuste, desde la galería de los susurros hasta un tiro de billar o una ráfaga de mil bolas.",
+        "1": "Elige un ajuste, desde la galería de los susurros hasta un tiro de billar o una ráfaga de mil pelotas.",
         "2": "Cuántas bolas salen a la vez de un foco para pasar todas juntas por el otro.",
         "3": "Cuánto se alarga la mesa, desde un círculo simple hasta un óvalo largo y estrecho."
       },
@@ -5252,7 +5253,7 @@
       "bullseye": {
         "1": "Cuántas bolas vuelan hacia la diana, y la puntuación final suma todos los tiros.",
         "2": "Cuántos anillos que puntúan tiene la diana, y con menos anillos cada uno es más ancho.",
-        "3": "La diana se desliza a izquierda y derecha y arrastra las bolas clavadas en ella."
+        "3": "La diana se desliza a izquierda y derecha y arrastra las pelotas clavadas en ella."
       },
       "spiralGlass": {
         "1": "Cuántas vueltas da la espiral de cristal, y con más vueltas la partida dura más.",
@@ -5622,7 +5623,7 @@
     "playsAs": "Está fuera de los límites de este juego, así que usa {value}. El enlace conserva tu número.",
     "playsNone": "Está fuera de los límites de este juego, así que omite esta parte. El enlace conserva tu número.",
     "beyondTip": "{value} se usa tal cual, fuera del rango habitual del deslizador, de {min} a {max}.",
-    "memoryCeiling": "Techo de seguridad de memoria: la simulación crea como máximo {value} de estos (Arena llena); el enlace conserva tu número.",
+    "memoryCeiling": "Techo de seguridad de memoria: la simulación crea como máximo {value} de estos (Arena llena). El enlace conserva tu número.",
     "canvasSpeed": "[speed] px/s",
     "canvasOverflow": "Los números se desbordaron ×[count]",
     "finderEndless": "Con estos valores la simulación nunca termina, así que no hay nada que buscar: sigue y sigue (mejor grábala)."
@@ -6072,11 +6073,11 @@
     "intro": "Tu tarjeta gráfica codifica los vídeos, una cola procesa lotes mientras haces otra cosa y un estudio de IA en tu PC planifica clips y escribe descripciones, sin conexión.",
     "setupTitle": "Instalador",
     "setupBody": "Se instala solo para tu usuario, sin permisos de administrador y con acceso en el menú Inicio. Se actualiza solo.",
-    "portableTitle": "Portátil",
+    "portableTitle": "Versión portátil",
     "portableBody": "Un solo EXE que funciona sin instalar, desde una carpeta o un pendrive. Guarda sus modelos y su biblioteca al lado. No se actualiza solo.",
     "portableButton": "Descargar el EXE portátil",
     "checksums": "Sumas de verificación SHA-256",
-    "filesTitle": "Instalador o portátil",
+    "filesTitle": "Instalador o versión portátil",
     "requirementsTitle": "Requisitos",
     "requirementNames": {
       "os": "Sistema",
@@ -6289,7 +6290,7 @@
     "canvasBadgeTop": "Luces intermitentes",
     "canvasBadgeBottom": "El final se pone intenso",
     "canvasOut": "[place].º",
-    "canvasWins": "Escape de [name]",
+    "canvasWins": "[name] escapó",
     "canvasTime": "en [seconds] s",
     "canvasTimeUp": "Se acabó el tiempo",
     "canvasClosest": "más cerca de la salida: [name]",
@@ -6339,7 +6340,7 @@
       "stripe": "Pagar con tarjeta",
       "paypal": "PayPal",
       "crypto": "Cripto",
-      "cryptoCoins": "Con cripto puedes pagar en BTC, ETH, USDT y más de 300 monedas.",
+      "cryptoCoins": "Con cripto puedes pagar en BTC, ETH, USDT y más de otras 300 monedas.",
       "stripeNote": "Apple Pay y Google Pay están incluidos en el pago con tarjeta.",
       "cryptoNote": "Con cripto pagas por adelantado un periodo de {days} días que no se renueva solo. Compra otro cuando termine.",
       "notConfigured": "Los pagos aún no están configurados. Vuelve pronto.",
@@ -6572,7 +6573,7 @@
     "canvasWinTeam": "Ganan [names].",
     "canvasDraw": "Empate.",
     "canvasTime": "Tiempo.",
-    "canvasWinSub": "Salud restante: [hp] · Golpes: [hits]",
+    "canvasWinSub": "Vida restante: [hp] · Golpes: [hits]",
     "canvasSpeed": "Velocidad",
     "canvasDamage": "Daño",
     "canvasAttack": "Ataque",
@@ -6778,11 +6779,11 @@
     "canvasStateSlowed": "Lento",
     "canvasStateBuffed": "Potenciado",
     "canvasStateDead": "Fuera",
-    "canvasHouseHealth": "salud",
+    "canvasHouseHealth": "vida",
     "canvasHouseStanding": "en pie",
     "canvasHouseDamage": "daño",
     "canvasChampion": "Campeón",
-    "canvasBossFalls": "Cae el jefe – [name]",
+    "canvasBossFalls": "El jefe cae ante [name]",
     "canvasBossSurvives": "El jefe sobrevive [n]/[total]",
     "canvasWave": "Oleada [n]/[m]",
     "canvasPhase2": "Fase 2",
@@ -7489,7 +7490,7 @@
       "placeholder": "https://mi-relay.onrender.com",
       "save": "Usar este servidor",
       "reset": "Usar el predeterminado",
-      "none": "Esta versión no tiene un servidor de cuentas. Abre Servidor más abajo e introduce la dirección de tu relay.",
+      "none": "Esta versión no tiene un servidor de cuentas. Introduce aquí la dirección de tu relay.",
       "checking": "Comprobando el servidor…",
       "unreachable": "El servidor no responde. Revisa la dirección e inténtalo de nuevo.",
       "closed": "Este servidor no admite cuentas nuevas. Inicia sesión.",
@@ -7702,7 +7703,7 @@
     },
     "brand": {
       "title": "Logotipo y colores",
-      "intro": "La marca es una bola roja justo fuera del hueco de un anillo abierto, sobre un cuadrado negro. Pulsa un archivo para descargarlo.",
+      "intro": "La marca es una pelota roja justo fuera del hueco de un anillo abierto, sobre un cuadrado negro. Pulsa un archivo para descargarlo.",
       "logoAlt": "Logotipo de {siteName}",
       "cardAlt": "Tarjeta de {siteName} para compartir",
       "fileSvg": "Logotipo, SVG",
@@ -7878,7 +7879,7 @@
     "race": "¿Quién gana la carrera?",
     "journey": "¿Llegará a casa?",
     "blueprint": "¿Adivinas la regla?",
-    "runner": "¿Cada salto al pulso?",
+    "runner": "¿Cada salto a ritmo?",
     "fightLeague": "¿Quién gana?",
     "mergeRing": "¿Llegará a su forma final?",
     "perfectFit": "¿Encajan todas las piezas?",
