@@ -534,7 +534,7 @@ export function headRightWidth(ctx: ClipMeasurer, head: HeadContent, g: HeadGeom
 }
 
 /** Words that lead on to the next one (articles, short prepositions and possessives, en, es and pl): a line of a hook never ends on one. */
-const LEADS_ON = new Set("a an the to of at and its or el la los las un una al del de en su y o w z i u na do po ze we za od pod dla co jej swój".split(" "));
+const LEADS_ON = new Set("a an the to of at and its or el la se los las un una al del de en su y o w z i u na do po ze we za od pod dla co jej swój".split(" "));
 
 /**
  * A hook's two lines with such words taken over to the second, while it has the room and the first keeps two words, or one long

@@ -160,6 +160,7 @@ describe("the break of a question on two lines", () => {
     for (const mode of HOUSE_MODES) expect(linesOf(messages.pl.ClipHooks[mode], mode, "pl")[1] ?? "", mode).not.toMatch(/^się\s(?!\S*ć(?!\p{L}))/u);
     expect(linesOf("Czy przebije się do domu?", "glass", "pl")).toEqual(["Czy przebije się", "do domu?"]);
     expect(linesOf("Kiedy przestaną się zderzać?", "collide", "pl")).toEqual(["Kiedy przestaną", "się zderzać?"]); // (the infinitive's own)
+    expect(linesOf("¿Cuándo se separan?", "doublePendulum", "es")).toEqual(["¿Cuándo", "se separan?"]); // (the Spanish one stands before its verb)
     // two such words in a row go over together, and a possessive leads on as an article does
     expect(linesOf("¿Llegará a su forma final?", "mergeRing", "es")).toEqual(["¿Llegará", "a su forma final?"]);
     expect(linesOf("Zgadniesz, co to za melodia?", "songRing", "pl")).toEqual(["Zgadniesz,", "co to za melodia?"]);
