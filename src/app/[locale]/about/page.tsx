@@ -78,7 +78,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
         <p>{t.rich("p7", v)}</p>
       </section>
       <div className="not-prose border-t border-line pt-8">
-        <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "md" })}>
+        <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "xl", wrap: true })}>
           {t("cta")}
           <IconArrowRight size={16} />
         </StudioLink>

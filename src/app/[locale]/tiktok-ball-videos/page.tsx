@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
  * --- site-redesign --- the TikTok guide in the reading column: the lede, three sections, the call to action.
  * --- play-on-arrival --- (round three S2.2) the button plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  * --- guide-looks --- (round three S2.2) The guide ends with ways on, not with one button: under the column the landing
- * page's row of six looks (HomeGallery, with its link to the whole gallery), then a link to the modes wall. The row's
+ * page's row of six looks (HomeGallery, with its link to the whole gallery and one to the modes wall). The row's
  * closing rule is left out here: the footer's own follows.
  */
 export default async function TikTokPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -40,15 +40,15 @@ export default async function TikTokPage({ params }: { params: Promise<{ locale:
       after={
         // --- guide-looks ---
         <div className="border-t border-line [&>section]:border-b-0" data-testid="guide-looks">
-          <HomeGallery />
-          {/* (the row's own bottom padding is taken back in part: the link belongs to the row; a quiet text link in the shape of
-              the row's link to the gallery, so its focus ring stays on a phone's screen) */}
-          <div className="site-container -mt-6 pb-12 sm:-mt-8 sm:pb-16">
-            <Link href="/#modes" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 transition-colors duration-150 hover:text-ink [@media(pointer:coarse)]:min-h-11" data-testid="guide-modes">
-              {site("hero.seeModes")}
-              <IconArrowRight size={16} />
-            </Link>
-          </div>
+          {/* (the link to the modes wall stands under the row's own link to the gallery, in its shape) */}
+          <HomeGallery
+            more={
+              <Link href="/#modes" className="home-side-link mt-2 [@media(pointer:coarse)]:mt-0" data-testid="guide-modes">
+                {site("hero.seeModes")}
+                <IconArrowRight size={16} />
+              </Link>
+            }
+          />
         </div>
       }
     >
@@ -69,8 +69,8 @@ export default async function TikTokPage({ params }: { params: Promise<{ locale:
         <p>{t("p8", v)}</p>
       </section>
       <div className="not-prose border-t border-line pt-8">
-        {/* --- site-nav --- (under 640 px the label may wrap: in Polish and Spanish it is wider than a 320 px screen) */}
-        <PlayLink href={`/simulator?${startQuery("classic")}`} className={buttonClass({ variant: "primary", size: "md", className: "max-w-full max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal" })} data-track="cta_click" data-track-id="tiktok_cta">
+        {/* --- site-nav --- (the label may wrap: in Polish and Spanish it is wider than a 320 px screen) */}
+        <PlayLink href={`/simulator?${startQuery("classic")}`} className={buttonClass({ variant: "primary", size: "xl", wrap: true })} data-track="cta_click" data-track-id="tiktok_cta">
           {t("cta")}
           <IconArrowRight size={16} />
         </PlayLink>

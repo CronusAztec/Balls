@@ -12,7 +12,8 @@ import { pageClientNamespaces, pickMessages } from "@/i18n/clientMessages";
 import { CHANGELOG, entryText, formatChangelogDate, latestRelease, type ChangeKind, type ChangelogRelease } from "@/content/changelog";
 import { routing, type Locale } from "@/i18n/routing";
 import { SITE_NAME, SITE_URL, pageUrl } from "@/lib/site";
-import { BUILD_COMMIT, buildLabel } from "@/lib/buildInfo";
+import { IconChevronDown } from "@/components/ui/icons";
+import { BUILD_COMMIT, BUILD_DAY, BUILD_VERSION } from "@/lib/buildInfo";
 
 /*
  * --- changelog --- What changed, newest first. A static, indexable reading page: a line with the newest version of the website
@@ -31,6 +32,8 @@ import { BUILD_COMMIT, buildLabel } from "@/lib/buildInfo";
  * date in the side column, the items as a plain list in the main column, each with its kind as a word before it. The filter
  * is a radio group one can see: the word Show, then three radio buttons with their labels (still no script: the list hides
  * the other product by :has()). The contents rail stays at the left from 1280 px.
+ * A kind is printed once for the items that share it in a row (a release of fixes said Fixed eleven times); a screen reader
+ * hears it before every item.
  */
 
 // --- plate-redesign --- the kind of an item is a word before it: New in the ink, the other two quieter. No colour, no capitals.
@@ -85,7 +88,8 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
       <ProseLayout
         title={t("title", v)}
         lede={t("intro", v)}
-        // the newest version of each product, each a link to its section, and the build this page was made from (--- build-identity ---)
+        // the newest version of each product, each a link to its section, and the build this page was made from (--- build-identity ---):
+        // its version and day; the commit is the line's title, not a word of it
         meta={
           <>
             <span data-testid="changelog-versions">
@@ -99,7 +103,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
               ))}
             </span>
             <span className="mt-1 block" data-testid="changelog-build" title={BUILD_COMMIT || undefined}>
-              {t("buildLine", { build: buildLabel() })}
+              {t("buildLine", { build: [`v${BUILD_VERSION}`, BUILD_DAY].filter(Boolean).join(" · ") })}
             </span>
           </>
         }
@@ -116,6 +120,23 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
         <NextIntlClientProvider messages={pickMessages(await getMessages(), pageClientNamespaces("/changelog"))}>
           <ChangelogYourVersion appVersions={CHANGELOG.filter((r) => r.product === "app").map((r) => r.version)} />
         </NextIntlClientProvider>
+
+        {/* --- plate-redesign --- the contents under 1280 px, where the margin has no room for the rail: closed, so the list starts where it did */}
+        <details className="group mb-6 border-y border-line xl:hidden" data-testid="changelog-contents">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-[0.9375rem] font-medium text-ink [&::-webkit-details-marker]:hidden">
+            {site("prose.onThisPage")}
+            <IconChevronDown size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
+          </summary>
+          <ul className="columns-2 gap-x-6 pb-4 sm:columns-3">
+            {CHANGELOG.map((r) => (
+              <li key={r.id} data-toc-group={r.product}>
+                <a href={`#${r.id}`} className="inline-flex min-h-9 items-center text-md text-ink-2 hover:text-ink hover:underline [@media(pointer:coarse)]:min-h-11">
+                  {nameOf(r)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
 
         {/* The filter: a radio group, and the list. :has() on the wrapper hides the other product. */}
         <div
@@ -155,10 +176,12 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
                     </time>
                   </header>
                   <ul className="min-w-0 space-y-3.5 md:col-span-8 lg:col-span-9">
-                    {r.items.map((item, i) => (
-                      <li key={i} className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
-                        <span className={`type-small sm:pt-[3px] ${KIND_STYLE[item.kind]}`}>{t(KIND_KEY[item.kind])}</span>
-                        <div className="min-w-0 max-w-[42rem]">
+                    {r.items.map((item, i) => {
+                      const said = i > 0 && r.items[i - 1].kind === item.kind;
+                      return (
+                      <li key={i} className="relative grid gap-x-4 gap-y-0.5 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
+                        <span className={said ? "sr-only" : `type-small sm:pt-[3px] ${KIND_STYLE[item.kind]}`}>{t(KIND_KEY[item.kind])}</span>
+                        <div className="min-w-0 max-w-[42rem] sm:col-start-2">
                           <p className="text-base leading-[1.5] text-ink-2">{entryText(item.text[lang])}</p>
                           {/* --- site-nav --- the modes the item announces, each a link into the studio (a div: an item stays one paragraph) */}
                           {item.modes && item.modes.length > 0 && (
@@ -178,7 +201,8 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
                           )}
                         </div>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </section>
               </li>

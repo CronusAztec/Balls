@@ -19,7 +19,7 @@ const CATEGORIES = ["general", "bug", "feature", "design", "other"] as const;
  *  2. NEXT_PUBLIC_FEEDBACK_EMAIL    – open the visitor's email app with a prefilled message.
  *  3. NEXT_PUBLIC_GITHUB_REPO       – open a prefilled "new issue" form on GitHub
  *     (the GitHub Pages workflow sets this automatically).
- * With none of them set the form explains that no channel is configured.
+ * With none of them set the page says so in the form's place: nobody writes a message that cannot be sent.
  */
 const ENDPOINT = process.env.NEXT_PUBLIC_FEEDBACK_ENDPOINT || "";
 // --- go-live-kit --- the support address is the feedback channel when no other is set (a private repository has no issues)
@@ -127,6 +127,14 @@ export default function FeedbackForm() {
 
   // --- plate-redesign --- the form stands on the paper: labels in the ink, 44 px fields, one solid button. The rating's
   // stars fill with the ink. What went wrong, or that no channel is set up, is one sentence in the state's colour.
+  if (FEEDBACK_CHANNEL === "none") {
+    return (
+      <p className="flex items-start gap-2 text-base leading-[1.5] text-warn">
+        <IconWarning size={16} className="mt-1 shrink-0" />
+        <span>{t("notConfigured")}</span>
+      </p>
+    );
+  }
   if (status === "success") {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -204,12 +212,6 @@ export default function FeedbackForm() {
       >
         <input id="feedback-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("emailPlaceholder")} maxLength={200} className={pageInputClass} />
       </PageField>
-      {FEEDBACK_CHANNEL === "none" && (
-        <p className="flex items-start gap-2 text-[0.9375rem] leading-[1.47] text-warn" role="status">
-          <IconWarning size={16} className="mt-[3px] shrink-0" />
-          <span>{t("notConfigured")}</span>
-        </p>
-      )}
       {status === "error" && (
         <p className="flex items-start gap-2 text-[0.9375rem] leading-[1.47] text-danger" role="alert">
           <IconWarning size={16} className="mt-[3px] shrink-0" />
@@ -217,7 +219,7 @@ export default function FeedbackForm() {
         </p>
       )}
       <div>
-        <Button type="submit" variant="primary" size="xl" className="w-full sm:w-auto" disabled={status === "sending" || !message.trim() || FEEDBACK_CHANNEL === "none"}>
+        <Button type="submit" variant="primary" size="xl" className="w-full sm:w-auto" disabled={status === "sending" || !message.trim()}>
           {status === "sending" ? t("sending") : submitLabel}
         </Button>
       </div>
