@@ -5012,6 +5012,8 @@
     "badge": "Galeria",
     "title": "Galeria stylów",
     "intro": "Każdy z tych {count} stylów otwiera studio dokładnie na przebiegu ze swojego obrazka.",
+    "startTitle": "Pierwszy styl dla każdego trybu",
+    "savedTitle": "Więcej stylów",
     "imageAlt": "Podgląd stylu {name}",
     "tryIt": "Wypróbuj",
     "tryAria": "Wypróbuj: {name}",

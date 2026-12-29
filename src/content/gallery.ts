@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/routing";
 import type { ModeId } from "@/lib/physics/types";
+import { modesOnShelf } from "@/lib/siteDesign"; // --- plate-redesign ---
 import type { HeroCamera } from "@/lib/thumbnails/heroFrame"; // --- gallery-every-mode --- (E2 review) a card picture's camera
 
 /*
@@ -909,17 +910,22 @@ export const GALLERY: readonly GalleryPreset[] = [
 ];
 
 /**
- * --- home-looks --- The landing page's row under the hero, "Start from a finished look" (HomeGallery.tsx): six presets of six
- * shelves whose pictures read at a card's size, the newest modes among them.
- * (E2 review: and whose pictures carry no words, which would be English on the Polish and Spanish pages: Chaos Harp takes
- * Aurora Song's place, whose ring asks NAME THE TUNE for the whole run)
+ * --- plate-redesign --- The start looks the gallery leads with: one a mode, in the house look, in the wall's order. A start look
+ * is the mode's card (lib/thumbnails/heroMoments.ts): its picture is public/modes/<mode>.webp and its link is `cardHref(mode)`,
+ * the very run in that picture. Its name and its sentence are the mode's own (Modes.<mode>), so it has no words here. The
+ * saved looks (GALLERY) follow with the links and the pictures they had.
  */
-export const HOME_GALLERY_IDS: readonly string[] = ["neon-escape", "web-dominion", "chaos-harp", "sand-mandala", "neon-merge", "hot-potato"];
+export const START_LOOK_MODES: readonly ModeId[] = modesOnShelf("all");
 
-/** The presets of the landing page's row, in its order. */
-export function homeGallery(): GalleryPreset[] {
-  return HOME_GALLERY_IDS.map((id) => GALLERY.find((preset) => preset.id === id)).filter((preset): preset is GalleryPreset => !!preset);
-}
+/** Every look the gallery shows: the start looks and the saved looks. */
+export const GALLERY_COUNT = START_LOOK_MODES.length + GALLERY.length;
+
+/**
+ * --- home-looks --- The landing page's six under the hero, "Six to start from" (HomeGallery.tsx). --- plate-redesign --- Six of the
+ * start looks, each of another family and none of the hero's own four modes, whose pictures read at a card's size and carry
+ * no words (they were six saved looks in six neon palettes).
+ */
+export const HOME_START_MODES: readonly ModeId[] = ["glass", "hoops", "territory", "collide", "colourSort", "journey"];
 
 /** The simulator link of a preset, relative to the locale (for next-intl's Link): `/simulator?<query>`. */
 export function galleryHref(preset: Pick<GalleryPreset, "query">): string {

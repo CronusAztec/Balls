@@ -3,8 +3,9 @@
  * settings, seed, second and camera of its line in HERO_MOMENTS (src/lib/thumbnails/heroMoments.ts) – rendered by the real
  * simulator in headless Chromium through the page's still camera (window.__jumpingBallsStill: the fast export's offline,
  * deterministic canvas, so an entry gives the same picture on any machine, however busy), and framed the same way for
- * every card (src/lib/thumbnails/heroFrame.ts): a THUMB_SIZE square (2× the ~240 px card), the shared inset, vignette and
- * mode-coloured edge glow, WebP under THUMB_MAX_BYTES (60 KB) – the quality steps down until it fits. --- card-pictures --- (round
+ * every card (src/lib/thumbnails/heroFrame.ts): a THUMB_SIZE square (2× the ~240 px card) with the shared inset, WebP under
+ * THUMB_MAX_BYTES (60 KB) – the quality steps down until it fits. --- plate-redesign --- Beside it the same frame at
+ * THUMB_LARGE_SIZE (960 px, THUMB_LARGE_MAX_BYTES), public/modes/large/<mode>.webp, for the plate of the mode's own page. --- card-pictures --- (round
  * two A11) The link rendered is the card's own (pictureQuery: cardQuery with the picture's seed and its dressing, the HUD switches
  * of HERO_DRESSING_KEYS), so a picture shows the run its card opens and the two cannot drift. Each file's size is
  * printed; a mode of MODE_IDS without a hero moment (or a card on the served site without one) stops the run before
@@ -228,6 +229,15 @@ for (const mode of galleryOnly ? [] : modes) {
     const bytes = writeDataUrl(path.join(outDir, `${mode}.webp`), frame.dataUrl);
     if (bytes >= hero.THUMB_MAX_BYTES) throw new Error(`${bytes} bytes, over the ${hero.THUMB_MAX_BYTES}-byte budget`);
     results.push({ mode, bytes, quality: frame.quality });
+    // --- plate-redesign --- the same moment at twice the side, for the mode page's plate (not in a CARD_LOCALE run: those are the social cards')
+    if (!localized) {
+      const big = await capture(mode, { times: [entry.atSec], camera: entry.camera, tint: entry.tint, size: hero.THUMB_LARGE_SIZE, format: "webp", maxBytes: hero.THUMB_LARGE_MAX_BYTES, seed: entry.seed });
+      if (!big.frames[0]?.dataUrl.startsWith("data:image/webp")) throw new Error("the page handed back no large WebP picture");
+      fs.mkdirSync(path.join(outDir, "large"), { recursive: true });
+      const largeBytes = writeDataUrl(path.join(outDir, "large", `${mode}.webp`), big.frames[0].dataUrl);
+      if (largeBytes >= hero.THUMB_LARGE_MAX_BYTES) throw new Error(`the large picture: ${largeBytes} bytes, over the ${hero.THUMB_LARGE_MAX_BYTES}-byte budget`);
+      console.log(`wrote public/modes/large/${mode}.webp (${(largeBytes / 1000).toFixed(1)} KB, WebP q${Math.round(100 * big.frames[0].quality)}, ${hero.THUMB_LARGE_SIZE}×${hero.THUMB_LARGE_SIZE})`);
+    }
     console.log(`wrote ${path.relative(process.cwd(), path.join(outDir, `${mode}.webp`))} (${(bytes / 1000).toFixed(1)} KB, WebP q${Math.round(100 * frame.quality)}, ${hero.THUMB_SIZE}×${hero.THUMB_SIZE}, seed ${r.seed} at ${frame.sec} s${frame.finished ? ", the run already over" : ""})`);
   } catch (err) {
     failures.push(mode);

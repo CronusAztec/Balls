@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
@@ -35,13 +37,23 @@ import { IconArrowRight } from "@/components/ui/icons";
  * view while its text scrolls by), at the right the trail, the name in the page-title step, the one-liner as the lede, the
  * page's ONE solid button "Open {name} in the studio" and a text link to the looks, then How it plays. The plate is square,
  * five columns of twelve: the page's picture is the mode's card picture, a square, and a 9:16 frame would cut its sides off
- * or stand it between black bands. It is never drawn wider than the picture's 480 px, which is all the detail there is. (It takes a 9:16 still the day the pictures have one: the frame's shape is one class.)
+ * or stand it between black bands. It is never drawn wider than 480 px; a dense screen gets the 960 px picture where the mode
+ * has one (public/modes/large, written by scripts/generate-mode-previews.mjs). (It takes a 9:16 still the day the pictures have one: the frame's shape is one class.)
  * On a phone the plate follows the head and How it plays follows the plate. The page has no frames of a run, so How it plays
  * is its sentences. Then three ruled sections with a side head, as the home page's: the first settings to change (rows: a
  * name and one sentence; the basics as a line of names), the looks (square plates with a caption, each one link; the other
  * looks as text links) and the related modes (rows: name, one-liner, arrow), closed by the Next mode line (the wall's next
  * mode, lib/siteDesign.ts modeNeighbours, as the studio's Next mode) and the way into the studio as a text link.
  */
+
+/**
+ * --- plate-redesign --- The plate's sources: the 480 px card picture and the 960 px one beside it. Read while the page is built:
+ * a mode whose large picture has not been rendered keeps the card picture alone, never a missing file.
+ */
+function largeSrcSet(mode: ModeId): string | undefined {
+  if (!fs.existsSync(path.join(process.cwd(), "public", "modes", "large", `${mode}.webp`))) return undefined;
+  return `${assetPath(`/modes/${mode}.webp`)} 480w, ${assetPath(`/modes/large/${mode}.webp`)} 960w`;
+}
 
 /** Every mode in every language is a page of the export; any other address is the site's 404. */
 export const dynamicParams = false;
@@ -163,7 +175,7 @@ export default async function ModePage({ params }: Params) {
           {/* (the plate opens the studio too, for a pointer: the button beside it is the keyboard's and a reader's way) */}
           <PlayLink href={studio} className="block aspect-square w-full bg-plate sm:max-md:max-w-[420px] md:max-w-[480px] md:sticky md:top-[calc(var(--site-header-h)+1.5rem)] md:col-span-5 md:col-start-1 md:row-span-2 md:row-start-1 md:self-start" aria-label={t("open")} tabIndex={-1}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={assetPath(`/modes/${mode}.webp`)} alt={modes("previewAlt", { name })} width={480} height={480} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+            <img src={assetPath(`/modes/${mode}.webp`)} srcSet={largeSrcSet(mode)} sizes="(min-width: 768px) 480px, 100vw" alt={modes("previewAlt", { name })} width={480} height={480} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
           </PlayLink>
           {intro && (
             <section className="min-w-0 md:col-span-6 md:col-start-7 md:row-start-2 md:mt-12" aria-labelledby="mode-how">

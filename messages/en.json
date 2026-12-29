@@ -5012,6 +5012,8 @@
     "badge": "Gallery",
     "title": "Gallery of looks",
     "intro": "Each of these {count} looks opens the studio on the very run in its picture.",
+    "startTitle": "A first look for every mode",
+    "savedTitle": "More looks",
     "imageAlt": "Preview of the {name} look",
     "tryIt": "Try it",
     "tryAria": "Try it: {name}",

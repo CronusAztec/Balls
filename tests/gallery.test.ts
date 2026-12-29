@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "fs";
 import path from "path";
-import { GALLERY, HOME_GALLERY_IDS, galleryHref, homeGallery } from "@/content/gallery";
+import { GALLERY, GALLERY_COUNT, HOME_START_MODES, START_LOOK_MODES, galleryHref } from "@/content/gallery";
 import { routing } from "@/i18n/routing";
 import { MODE_IDS } from "@/lib/physics/types";
-import { shelfOf } from "@/lib/siteDesign"; // --- gallery-every-mode ---
+import { modesOnShelf, shelfOf } from "@/lib/siteDesign";
+import { cardQuery } from "@/lib/thumbnails/heroMoments"; // --- plate-redesign --- // --- gallery-every-mode ---
 import { parseSeed } from "@/lib/recording/batch";
 import { settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { simulate } from "@/lib/agentKit/simulate"; // --- gallery-in-clip ---
@@ -54,12 +55,28 @@ describe("preset gallery (src/content/gallery.ts)", () => {
   });
 
   // --- home-looks --- the landing page's row under the hero
-  it("puts four to six presets of different shelves on the landing page, each a preset of the gallery", () => {
-    const home = homeGallery();
-    expect(home.map((p) => p.id)).toEqual([...HOME_GALLERY_IDS]);
+  // --- plate-redesign --- six start looks now, of six families, and none of the hero's own four modes
+  it("puts four to six start looks of different shelves on the landing page, each a look of the gallery", () => {
+    const home = HOME_START_MODES;
+    expect(home.filter((mode) => START_LOOK_MODES.includes(mode))).toEqual([...HOME_START_MODES]);
     expect(home.length).toBeGreaterThanOrEqual(4);
     expect(home.length).toBeLessThanOrEqual(6);
-    expect(new Set(home.map((p) => shelfOf(p.mode))).size).toBe(home.length);
+    expect(new Set(home.map((mode) => shelfOf(mode))).size).toBe(home.length);
+    for (const hero of ["classic", "multiply", "drop", "grow"]) expect(home).not.toContain(hero);
+  });
+
+  // --- plate-redesign --- the gallery leads with a start look for every mode, in the house look
+  it("leads with one start look for every mode, in the wall's order, and counts it with the saved looks", () => {
+    expect([...START_LOOK_MODES].sort()).toEqual([...MODE_IDS].sort());
+    expect(START_LOOK_MODES).toEqual(modesOnShelf("all"));
+    expect(GALLERY_COUNT).toBe(MODE_IDS.length + GALLERY.length);
+    for (const mode of START_LOOK_MODES) {
+      expect(settingsFromSearchParams(new URLSearchParams(cardQuery(mode))).themeId, mode).toBe("plate");
+      expect(fs.existsSync(path.join(process.cwd(), "public", "modes", `${mode}.webp`)), mode).toBe(true);
+    }
+    const page = fs.readFileSync(path.join(process.cwd(), "src/app/[locale]/gallery/page.tsx"), "utf8");
+    expect(page.indexOf("{START_LOOK_MODES.map(")).toBeGreaterThan(0);
+    expect(page.indexOf("{START_LOOK_MODES.map(")).toBeLessThan(page.indexOf("{GALLERY.map("));
   });
 
   it("links to the simulator with the preset applied", () => {

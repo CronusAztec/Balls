@@ -2628,6 +2628,10 @@ dialog.ui-dialog[open] {
   /* --- plate-redesign --- a look of the gallery (gallery/page.tsx): one link, its square plate (square corners, no
      border, the plate's ground while the picture loads) and under it the caption, the name in 600 and one sentence. The
      name is underlined under the pointer; nothing else moves. */
+  /* (the two lists of looks: two across on every phone, three from 640 px, four from 1024 px) */
+  .gallery-grid {
+    @apply mt-5 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:mt-6 lg:grid-cols-4 lg:gap-y-12;
+  }
   .gallery-look {
     @apply block min-w-0;
   }
