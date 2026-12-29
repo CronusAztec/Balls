@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
+import { runQueryOf } from "./houseQuery"; // --- plate-redesign ---
 import { jsonView, roundNumber } from "@/lib/agentKit/jsonView";
 import { simulate } from "@/lib/agentKit/simulate";
 import { BASELINE_FILE, diffFingerprint, fingerprintOf, parseBaselineLiteral } from "@/lib/agentKit/fingerprint";
@@ -179,11 +180,11 @@ describe("mode catalog (--- agent-cli ---)", () => {
     }
     // Race's pace is a track of 6 screens: the start look names it, the field's default is the link base's 8 (a bare ?mode=race)
     // (--- paced-start-looks --- round two A9: and its track alone, the live standings and the mini-map off)
-    expect(list.find((m) => m.id === "race")?.startQuery).toBe("mode=race&rcl=6&rcst=0&rcmm=0");
+    expect(runQueryOf(list.find((m) => m.id === "race")?.startQuery ?? "")).toBe("mode=race&rcl=6&rcst=0&rcmm=0");
     expect(modeDetail("race", en)?.fieldList.find((f) => f.key === "rcTrackLength")).toMatchObject({ default: 8, url: "rcl" });
-    expect(modeDetail("race", en)?.startQuery).toBe("mode=race&rcl=6&rcst=0&rcmm=0");
-    // a mode without a start look prints its bare link
-    expect(list.find((m) => m.id === "drop")?.startQuery).toBe("mode=drop");
+    expect(runQueryOf(modeDetail("race", en)?.startQuery ?? "")).toBe("mode=race&rcl=6&rcst=0&rcmm=0");
+    // a mode without a run of its own prints its bare link in the house look
+    expect(runQueryOf(list.find((m) => m.id === "drop")?.startQuery ?? "")).toBe("mode=drop");
   });
 
   it("--- agent-cli --- lists Shatter's picks and switch and Color Match's segments, each with its link key and kept by a link (code-5)", () => {
@@ -195,7 +196,7 @@ describe("mode catalog (--- agent-cli ---)", () => {
     expect(field("colorMatch", "colorMatchColorCount")).toMatchObject({ default: 7, url: "cmc", roundTrip: true });
     for (const mode of ["shatter", "colorMatch"]) expect(modeDetail(mode, en)?.linkProblems, mode).toEqual([]);
     // the start looks set them by those keys (Shatter's pace: 6 rings of 36 two-hit segments in even bricks; Color Match's 8 segments)
-    expect(startQuery("shatter")).toBe("mode=shatter&wc=6&shh=2&shs=36&shb=1");
+    expect(runQueryOf(startQuery("shatter"))).toBe("mode=shatter&wc=6&shh=2&shs=36&shb=1");
     expect(new URLSearchParams(startQuery("colorMatch")).get("cms")).toBe("8");
     // picks and a switch pass no slider: at their largest they engage no extreme-values machinery and no ARENA FULL
     const largest: [string, Partial<SimulatorSettings>][] = [["shatter", { shatterHits: 5, shatterSegments: 36, shatterEvenBricks: true }], ["colorMatch", { colorMatchSegments: 24 }]];

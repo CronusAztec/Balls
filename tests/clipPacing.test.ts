@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { applyTheme } from "@/lib/themes"; // --- plate-redesign ---
+import { runQueryOf } from "./houseQuery"; // --- plate-redesign ---
 import { DAILY_POOL } from "@/lib/dailyCore";
 import { FINGERPRINT_CONFIG, FINGERPRINT_MODE_SETTINGS } from "@/lib/agentKit/fingerprint";
 import { finderRequestOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest"; // --- find-target-follows --- (physicsConfigOfSettings: the page's world)
@@ -115,7 +117,7 @@ describe("the page's own defaults", () => {
     expect(settingsToSearchParams(old).toString()).toBe("mode=target"); // (1.17.0's values are the link base)
     const bare = settingsFromSearchParams(new URLSearchParams("mode=target"));
     expect([bare.targetCount, bare.ballSpeed]).toEqual([10, 400]);
-    expect(settingsToSearchParams(startSettings("target")).toString()).toBe("mode=target&s=700&tc=7&glow=1");
+    expect(runQueryOf(settingsToSearchParams(startSettings("target")).toString())).toBe("mode=target&s=700&tc=7&glow=1");
     expect(settingsFromSearchParams(new URLSearchParams("mode=target&tc=10&s=400")).targetCount).toBe(10);
     expect(settingsFromSearchParams(new URLSearchParams("mode=pendulum&pwt=60&pwk=51")).pwCycleSeconds).toBe(60);
     // a preset that leaves the field out starts from the link base, one that names it keeps it
@@ -268,7 +270,7 @@ describe("--- finales-in-clip --- the finale inside the default clip", () => {
     expect(clipStartSettings("drawingMachine")).toEqual({ dmMachine: "orbits", backgroundType: "solid", backgroundColors: ["#05060c", "#05060c"], loopHud: true });
     for (const mode of ["hoops", "drawingMachine"] as const) {
       const start: SimulatorSettings = startSettings(mode);
-      expect(settingsFromSearchParams(settingsToSearchParams(start)), mode).toMatchObject(clipStartSettings(mode));
+      expect(settingsFromSearchParams(settingsToSearchParams(start)), mode).toEqual(applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate")); // --- plate-redesign --- its fields, drawn in the house look
     }
   });
 
@@ -839,7 +841,7 @@ describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up", 
   // --- dp-three-start --- (round four M1.3, D5) the harp with three pendulums and 2.5 s trails since; the link base keeps one
   it("starts the Double Pendulum on its harp with three pendulums (the link base keeps one), and Conveyor Belt on its rings", () => {
     expect(clipStartSettings("doublePendulum")).toEqual({ dpCount: 3, dpTrailSeconds: 2.5 });
-    expect(startSettings("doublePendulum")).toEqual({ ...defaultSettings("doublePendulum"), dpCount: 3, dpTrailSeconds: 2.5 });
+    expect(startSettings("doublePendulum")).toEqual(applyTheme({ ...defaultSettings("doublePendulum"), dpCount: 3, dpTrailSeconds: 2.5 }, "plate")); // --- plate-redesign ---
     expect([defaultSettings("doublePendulum").dpCount, defaultSettings("doublePendulum").dpTrailSeconds, defaultSettings("doublePendulum").dpFan]).toEqual([1, 4, false]);
     expect(clipStartSettings("conveyor")).toEqual({ cvInterval: 2 });
   });
@@ -946,7 +948,7 @@ describe("--- paced-start-looks --- (round two A9) the start looks of Polyrhythm
     expect([clipPacingDefaults("polyrhythm"), clipPacingDefaults("race"), clipPacingDefaults("paddle"), clipPacingDefaults("bullseye")]).toEqual([{ prCycleSeconds: 24 }, { rcTrackLength: 6 }, { pdGoal: 20 }, { byShots: 10, byPerfect: -1 }]);
     // a bare link still plays the link base, and the start look writes its fields out
     expect([defaultSettings("polyrhythm").prLayout, defaultSettings("race").rcStandings, defaultSettings("race").rcMiniMap, defaultSettings("paddle").pdSkill, defaultSettings("bullseye").byInterval]).toEqual(["rings", true, true, 0.7, 2.2]);
-    expect(["polyrhythm", "race", "paddle", "bullseye"].map((mode) => settingsToSearchParams(startSettings(mode as ModeId)).toString())).toEqual(["mode=polyrhythm&prcs=24&prl=arcs", "mode=race&rcl=6&rcst=0&rcmm=0", "mode=paddle&pdsk=0.85&pdg=20", "mode=bullseye&bys=10&byi=1.4&byp=-1"]);
+    expect(["polyrhythm", "race", "paddle", "bullseye"].map((mode) => runQueryOf(settingsToSearchParams(startSettings(mode as ModeId)).toString()))).toEqual(["mode=polyrhythm&prcs=24&prl=arcs", "mode=race&rcl=6&rcst=0&rcmm=0", "mode=paddle&pdsk=0.85&pdg=20", "mode=bullseye&bys=10&byi=1.4&byp=-1"]);
   });
 
   it("plays the pace's very run on the arcs and on Race's track without its standings and mini-map: the same sounds, the same end", { timeout: 60_000 }, () => {
@@ -992,7 +994,7 @@ describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start
     const start = startSettings("battle");
     expect([start.btCount, start.btHp, start.btDamage, start.ballSpeed]).toEqual([12, 10, 1, 700]);
     // the start look writes its fields out in a link, and a bare link still reads the link base
-    expect(settingsToSearchParams(start).toString()).toBe("mode=battle&s=700&btn=12");
+    expect(runQueryOf(settingsToSearchParams(start).toString())).toBe("mode=battle&s=700&btn=12");
     const bare = settingsFromSearchParams(new URLSearchParams("mode=battle"));
     expect([bare.btCount, bare.ballSpeed]).toEqual([8, 400]);
     // Find's target is the start look's own while both of its fields are on it; the link base keeps the page's 30
@@ -1079,7 +1081,7 @@ describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look
     expect([base.csGateWidth, base.csPerColour, base.csSize, base.csSpeed, base.csColours, base.csGates]).toEqual([35, 90, 4.5, 300, 4, 4]);
     expect(settingsToSearchParams(base).toString()).toBe("mode=colourSort");
     // the start look writes its fields out in a link, and a bare link still reads the link base
-    expect(settingsToSearchParams(startSettings("colourSort")).toString()).toBe("mode=colourSort&dur=17&csn=50&csw=55&csv=340&csr=8");
+    expect(runQueryOf(settingsToSearchParams(startSettings("colourSort")).toString())).toBe("mode=colourSort&dur=17&csn=50&csw=55&csv=340&csr=8");
     const bare = settingsFromSearchParams(new URLSearchParams("mode=colourSort"));
     expect([bare.csGateWidth, bare.csPerColour, bare.csSize, bare.csSpeed]).toEqual([35, 90, 4.5, 300]);
     expect([bare.recordingDuration, base.recordingDuration]).toEqual([30, 30]); // --- loop-whole-cycles --- (round four M1.4: the link base keeps the page's 30)
@@ -1162,7 +1164,7 @@ describe("--- focus-shot-full-table --- (round three M2.2) Focus Shot's start lo
     expect([base.efReset, base.efPaths, base.efTransit, base.efPasses, base.efTrail]).toEqual(["refire", false, 4, 4, 0.2]);
     expect(settingsToSearchParams(base).toString()).toBe("mode=ellipseFoci");
     // the start look writes its fields out in a link, and a bare link still reads the link base
-    expect(settingsToSearchParams(startSettings("ellipseFoci")).toString()).toBe("mode=ellipseFoci&dur=12&efT=3&efR=every&efPa=1");
+    expect(runQueryOf(settingsToSearchParams(startSettings("ellipseFoci")).toString())).toBe("mode=ellipseFoci&dur=12&efT=3&efR=every&efPa=1");
     const bare = settingsFromSearchParams(new URLSearchParams("mode=ellipseFoci"));
     expect([bare.efReset, bare.efPaths, bare.efTransit]).toEqual(["refire", false, 4]);
     expect([bare.recordingDuration, base.recordingDuration]).toEqual([30, 30]); // --- loop-whole-cycles --- (round four M1.4: the link base keeps the page's 30)
@@ -1239,7 +1241,7 @@ describe("--- brick-smash-start-look --- (round three M2.2) Brick Smash's start 
     expect([base.brBalls, base.brEvery, base.brSpeed, base.brSize, base.brCapsules]).toEqual([3, 4, 450, 5, false]);
     expect(settingsToSearchParams(base).toString()).toBe("mode=brickRebuild");
     // the start look writes its fields out in a link, and a bare link still reads the link base; no gold capsules in either
-    expect(settingsToSearchParams(startSettings("brickRebuild")).toString()).toBe("mode=brickRebuild&brB=6&brE=3&brS=7");
+    expect(runQueryOf(settingsToSearchParams(startSettings("brickRebuild")).toString())).toBe("mode=brickRebuild&brB=6&brE=3&brS=7");
     expect(startSettings("brickRebuild").brCapsules).toBe(false);
     const bare = settingsFromSearchParams(new URLSearchParams("mode=brickRebuild"));
     expect([bare.brBalls, bare.brEvery, bare.brSize]).toEqual([3, 4, 5]);
@@ -1324,8 +1326,8 @@ describe("--- loop-whole-cycles --- (round four M1.4) Loop start looks record wh
 
   it("starts Chord Stars on its link base's run in a clip of 16 s, and leaves every run, link and Find target as it was", () => {
     expect(clipStartSettings("starChords")).toEqual({ recordingDuration: 16 });
-    expect(startSettings("starChords")).toEqual({ ...defaultSettings("starChords"), recordingDuration: 16 });
-    expect(settingsToSearchParams(startSettings("starChords")).toString()).toBe("mode=starChords&dur=16");
+    expect(startSettings("starChords")).toEqual(applyTheme({ ...defaultSettings("starChords"), recordingDuration: 16 }, "plate")); // --- plate-redesign ---
+    expect(runQueryOf(settingsToSearchParams(startSettings("starChords")).toString())).toBe("mode=starChords&dur=16");
     expect(settingsFromSearchParams(new URLSearchParams("mode=starChords")).recordingDuration).toBe(30);
     // the Looks row: Plain and the card play the clip of one loop, the gallery's Golden Stars the page's 30
     expect(lookRow("starChords").looks.map((look) => [look.id, look.settings.recordingDuration])).toEqual([["plain", 16], ["card", 16], ["golden-stars", 30]]);

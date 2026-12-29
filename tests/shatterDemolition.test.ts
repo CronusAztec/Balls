@@ -9,6 +9,7 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import type { SoundEvent } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
+import { runQueryOf } from "./houseQuery"; // --- plate-redesign ---
 import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (round two A3a: the page's pace is its start look)
 import { CHIP_FLASH_MS, SHARD_MS, SHARDS_PER_BREAK, collapseDone, drawShatterDamage, drawShatterShards, hash01, ringFallStartMs } from "@/components/simulator/shatterRenderer";
 import { fakeCanvas } from "./fakeCanvas";
@@ -102,7 +103,7 @@ describe("the page's pace", () => {
     const base = defaultSettings("shatter");
     expect([base.wallCount, base.shatterSegments, base.shatterHits]).toEqual([10, 18, 1]);
     expect(settingsToSearchParams(base).toString()).toBe("mode=shatter");
-    expect(settingsToSearchParams(s).toString()).toBe("mode=shatter&wc=6&shh=2&shs=36&shb=1");
+    expect(runQueryOf(settingsToSearchParams(s).toString())).toBe("mode=shatter&wc=6&shh=2&shs=36&shb=1"); // --- plate-redesign --- (and the house look, whole)
     const old = settingsFromSearchParams(new URLSearchParams("mode=shatter&wc=10&shh=1&shs=18"));
     expect([old.wallCount, old.shatterHits, old.shatterSegments]).toEqual([10, 1, 18]);
     expect(settingsToSearchParams(old).toString()).toBe("mode=shatter");

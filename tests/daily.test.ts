@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { runQueryOf } from "./houseQuery"; // --- plate-redesign ---
 import {
   DAILY_EPOCH,
   DAILY_HISTORY_DAYS,
@@ -170,7 +171,7 @@ describe("daily challenge: links", () => {
     const c = dailyChallenge("2026-10-07");
     const s = dailySettings(c);
     expect(s.mode).toBe(c.mode);
-    expect(settingsToSearchParams(s).toString()).toBe(c.query);
+    expect(runQueryOf(settingsToSearchParams(s).toString())).toBe(c.query); // --- plate-redesign --- the day's own query, drawn in the house look
     expect(dailyLink("https://example.com/Balls/en/simulator/?mode=classic&g=500#x", c)).toBe("https://example.com/Balls/en/simulator/?daily=2026-10-07");
     expect(dailyFromParam(new URL(dailyLink("https://example.com/en/simulator/", c)).searchParams.get("daily"), now)).toEqual(c);
   });

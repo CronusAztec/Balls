@@ -113,7 +113,9 @@ import type { ModeId, WallBreakStyle } from "@/lib/physics/types";
 import UnlimitedSection, { FullBallLimitControl, UNLIMITED_KEYS } from "./sections/UnlimitedSection"; // --- unlimited-sizes --- (FullBallLimitControl)
 import { UnlimitedProvider } from "./unlimitedSlider";
 import { bouncinessPatch } from "@/lib/settings"; // --- uncap-all --- the numeric Bounciness
-import { startRunFields, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (Reset goes back to the page's start look; A-g1 review: startRunFields)
+import { HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
+import { lookOf } from "@/lib/themes"; // --- plate-redesign ---
+import { startRunFields, startSettings, startSettingsIn } from "@/lib/studioLooks"; // --- pace-as-look --- (Reset goes back to the page's start look; A-g1 review: startRunFields)
 import BounceMathSection, { BOUNCE_MATH_KEYS, type BounceMathPanelProps } from "./sections/BounceMathSection"; // --- bounce-math ---
 import { defaultBounceMathFields } from "@/lib/simulation/bounceMath"; // --- bounce-math ---
 
@@ -2656,17 +2658,23 @@ function findControl(scope: HTMLElement, label: string, key: string): { el: HTML
  * ones outside this section, are on it too, and to the link base otherwise: a start look's run spans sections (Classic's ball
  * speed in Ball & Physics, its gap in Wall) and fields no section owns (Paint's Guide to the Gaps, the box's shape), so one
  * section's reset on a link base page would play a third run, neither the link's nor the start look's. Its look (the glow, the
- * ring sounds, the effects, the colours) always goes back to the start look's, as the theme's Default does.
+ * ring sounds, the effects) always goes back to the start look's.
+ * (--- plate-redesign ---) The start look is a theme now, Plate, whose colours lie in three sections. The section of the theme
+ * cards takes a page in another look back to it whole; a reset of the ball or the walls puts back the colours of the look the
+ * page is in, so no reset leaves a page half in one look and half in another.
  */
 export function sectionDefaults(section: ControlSection, mode: ModeId, current?: Partial<SimulatorSettings>): Partial<SimulatorSettings> {
-  const start = sectionFields(section, startSettings(mode)); // --- pace-as-look ---
-  if (!current) return start;
-  const startLook = startSettings(mode) as unknown as Record<string, unknown>;
+  if (!current) return sectionFields(section, startSettings(mode)); // --- pace-as-look ---
+  // --- plate-redesign ---
+  const startIn = section === "visual" ? startSettings(mode) : startSettingsIn(mode, current.themeId ?? HOUSE_THEME_ID);
+  const start = { ...(section === "visual" && (current.themeId ?? startIn.themeId) !== startIn.themeId ? lookOf(startIn) : {}), ...sectionFields(section, startIn) };
+  // --- end plate-redesign ---
+  const startLook = startIn as unknown as Record<string, unknown>;
   const now = current as Record<string, unknown>;
   const run = startRunFields(mode) as string[];
   const onStartRun = run.filter((key) => !(key in start)).every((key) => JSON.stringify(now[key]) === JSON.stringify(startLook[key]));
   if (onStartRun) return start;
-  const base = sectionFields(section, defaultSettings(mode)) as Record<string, unknown>;
+  const base = defaultSettings(mode) as unknown as Record<string, unknown>;
   return Object.fromEntries(Object.entries(start).map(([key, value]) => [key, run.includes(key) ? base[key] : value])) as Partial<SimulatorSettings>;
 }
 
@@ -2739,7 +2747,7 @@ function sectionFields(section: ControlSection, d: SimulatorSettings): Partial<S
         paintBeatPulse: d.paintBeatPulse,
         paintGuided: d.paintGuided,
         paintPaceToSong: d.paintPaceToSong,
-        // --- themes: back to the plain background, confetti and the rainbow trail (the colours reset with the Ball / Wall sections)
+        // --- themes: back to the start look's background, particles and trail (the colours reset with the Ball / Wall sections)
         themeId: d.themeId,
         backgroundType: d.backgroundType,
         backgroundColors: d.backgroundColors,

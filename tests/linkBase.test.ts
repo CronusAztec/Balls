@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { applyTheme } from "@/lib/themes"; // --- plate-redesign ---
+import { runQueryOf } from "./houseQuery"; // --- plate-redesign ---
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto"; // (c) the link base's digests
@@ -52,20 +54,20 @@ import type { SimulatorSettings } from "@/lib/settings";
 const ROOT = path.resolve(__dirname, "..");
 
 describe("(d) the start look as a link", () => {
-  it("is the link base with the start look on top, for every mode", () => {
-    for (const mode of MODE_IDS) expect(startSettings(mode), mode).toEqual({ ...defaultSettings(mode), ...clipStartSettings(mode) });
+  it("is the link base with the start look and the house look on top, for every mode", () => {
+    for (const mode of MODE_IDS) expect(startSettings(mode), mode).toEqual(applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate")); // --- plate-redesign --- drawn in the house look
   });
 
-  it("reads back to the start look for every mode, and names nothing for a mode without one", () => {
+  it("reads back to the start look for every mode, and names the house look alone for a mode without a run of its own", () => {
     for (const mode of MODE_IDS) {
       const params = new URLSearchParams(startQuery(mode));
       expect([mode, params.get("mode"), params.has("seed")]).toEqual([mode, mode, false]);
       expect(settingsFromSearchParams(params), mode).toEqual(startSettings(mode));
       expect(startQuery(mode)).toBe(settingsToSearchParams(startSettings(mode)).toString());
-      if (Object.keys(clipStartSettings(mode)).length === 0) expect(startQuery(mode)).toBe(settingsToSearchParams(defaultSettings(mode)).toString());
+      if (Object.keys(clipStartSettings(mode)).length === 0) expect(runQueryOf(startQuery(mode))).toBe(settingsToSearchParams(defaultSettings(mode)).toString());
     }
     // Classic's start look, the page's first run: the Ring Ladder pace with the ring sounds (its link base: gap 0.4 at 400, silent rings)
-    expect(startQuery("classic")).toBe("mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1");
+    expect(runQueryOf(startQuery("classic"))).toBe("mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1");
     expect(settingsFromSearchParams(new URLSearchParams("mode=classic"))).toMatchObject({ gapSize: 0.4, ballSpeed: 400, ringSound: false });
   });
 
@@ -287,13 +289,15 @@ describe("(a)-(g) the link base is 1.17.0's: a link made before the paces reads 
 
 // --- (i) picker == wall (round two A3b) ---
 describe("(i) a card opens on the same run from the wall and from the studio's picker", () => {
-  it("puts the card's patch on the start look the picker lands on, and gets the wall link's settings and seed, in every mode", () => {
+  it("puts the card's patch on the start look the picker lands on, and gets the wall link's settings and seed in the page's look, in every mode", () => {
     // the picker switches the page to the mode (its start look) and puts cardLinkPatch on top; the wall, the landing and the
     // mode pages link to /simulator?<cardQuery>, which the page reads as written (tests/studioLooks.test.ts checks the patch's keys)
     for (const mode of MODE_IDS) {
       const link = cardQuery(mode);
       const { patch, seed } = cardLinkPatch(mode, link);
-      expect({ ...startSettings(mode), ...patch }, mode).toEqual(settingsFromSearchParams(new URLSearchParams(link)));
+      const wall = settingsFromSearchParams(new URLSearchParams(link));
+      // --- plate-redesign --- a card without colours of its own opens in the look the page is in, the start look's Plate
+      expect({ ...startSettings(mode), ...patch }, mode).toEqual(wall.themeId === "" ? applyTheme(wall, "plate") : wall);
       expect([mode, seed]).toEqual([mode, parseSeed(new URLSearchParams(link).get("seed"))]);
     }
   });

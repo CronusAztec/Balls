@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runQueryOf } from "./houseQuery"; // --- plate-redesign ---
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { RING_CHORD_HZ, classicToneHz } from "@/lib/physics/ringEscape";
 import { wallHitFrequency } from "@/lib/audio/sampler";
@@ -415,8 +416,8 @@ describe("the page's start look (review fix B2)", () => {
     expect(clipStartSettings("drop")).toEqual({}); // and a mode with neither has none
     // the link base is what it was: the start look is written into the page's own link
     const start: SimulatorSettings = startSettings("classic"); // --- pace-as-look ---
-    expect(settingsToSearchParams(start).toString()).toBe("mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1");
-    expect(startQuery("classic")).toBe("mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1"); // (what the site's links into Classic open)
+    expect(runQueryOf(settingsToSearchParams(start).toString())).toBe("mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1");
+    expect(runQueryOf(startQuery("classic"))).toBe("mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1"); // (what the site's links into Classic open)
     expect(settingsFromSearchParams(settingsToSearchParams(start))).toMatchObject(clipStartSettings("classic"));
     const bare = (q: string) => isBareStudioVisit(new URLSearchParams(q), settingsToSearchParams(settingsFromSearchParams(new URLSearchParams(q))).toString());
     expect(bare("")).toBe(true);

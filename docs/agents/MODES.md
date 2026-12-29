@@ -61,7 +61,8 @@ that leaves a field out reads it, so a default that moves changes the run of eve
 `DEFAULT_<NAME>_SETTINGS` are what the engine runs without a setter, the fingerprint's recipe among them. A mode whose
 default run does not end inside the default 30 s clip gets its pace in `clipPacingDefaults()` (`src/lib/clipPacing.ts`),
 which `clipStartSettings()` returns: the page starts the mode in it (`startSettings` and `startQuery` in
-`src/lib/studioLooks.ts`), and Reset and the site's own links into the mode open it. A card, a gallery look or a daily look
+`src/lib/studioLooks.ts`), drawn in the house look, the Plate theme, and Reset and the site's own links into the mode open
+it. The theme is the picture alone: the run is the same without it (`tests/startLookPlate.test.ts`, every mode). A card, a gallery look or a daily look
 of a paced mode names the pace in its query, since a bare key reads the link base (`tests/linkBase.test.ts`). The app's AI
 makes a custom mode as a base mode plus a settings patch (`src/lib/desktop/ai/customMode.ts`). From another mode the page
 switches to the base mode in its start look and then applies the patch, so a custom mode saved on a paced base mode before
