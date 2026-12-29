@@ -35,7 +35,7 @@ import { IconArrowRight } from "@/components/ui/icons";
  * view while its text scrolls by), at the right the trail, the name in the page-title step, the one-liner as the lede, the
  * page's ONE solid button "Open {name} in the studio" and a text link to the looks, then How it plays. The plate is square,
  * five columns of twelve: the page's picture is the mode's card picture, a square, and a 9:16 frame would cut its sides off
- * or stand it between black bands. (It takes a 9:16 still the day the pictures have one: the frame's shape is one class.)
+ * or stand it between black bands. It is never drawn wider than the picture's 480 px, which is all the detail there is. (It takes a 9:16 still the day the pictures have one: the frame's shape is one class.)
  * On a phone the plate follows the head and How it plays follows the plate. The page has no frames of a run, so How it plays
  * is its sentences. Then three ruled sections with a side head, as the home page's: the first settings to change (rows: a
  * name and one sentence; the basics as a line of names), the looks (square plates with a caption, each one link; the other
@@ -161,7 +161,7 @@ export default async function ModePage({ params }: Params) {
             </div>
           </div>
           {/* (the plate opens the studio too, for a pointer: the button beside it is the keyboard's and a reader's way) */}
-          <PlayLink href={studio} className="block aspect-square w-full bg-plate sm:max-md:max-w-[420px] md:sticky md:top-[calc(var(--site-header-h)+1.5rem)] md:col-span-5 md:col-start-1 md:row-span-2 md:row-start-1 md:self-start" aria-label={t("open")} tabIndex={-1}>
+          <PlayLink href={studio} className="block aspect-square w-full bg-plate sm:max-md:max-w-[420px] md:max-w-[480px] md:sticky md:top-[calc(var(--site-header-h)+1.5rem)] md:col-span-5 md:col-start-1 md:row-span-2 md:row-start-1 md:self-start" aria-label={t("open")} tabIndex={-1}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={assetPath(`/modes/${mode}.webp`)} alt={modes("previewAlt", { name })} width={480} height={480} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
           </PlayLink>

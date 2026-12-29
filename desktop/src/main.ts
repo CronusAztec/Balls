@@ -622,7 +622,7 @@ function start() {
       minHeight: 600,
       show: false,
       title,
-      backgroundColor: "#020617",
+      backgroundColor: "#0b0b0d",
       icon: existsSync(iconPath) ? iconPath : undefined,
       webPreferences: {
         preload: path.join(here, "preload.cjs"),
@@ -677,7 +677,7 @@ function start() {
       if (action === "popup") {
         return {
           action: "allow",
-          overrideBrowserWindowOptions: { width: 520, height: 760, autoHideMenuBar: true, backgroundColor: "#0b0b0f", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } },
+          overrideBrowserWindowOptions: { width: 520, height: 760, autoHideMenuBar: true, backgroundColor: "#0b0b0d", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } },
         };
       }
       if (action === "external") void shell.openExternal(url);

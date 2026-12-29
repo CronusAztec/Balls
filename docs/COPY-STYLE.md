@@ -11,12 +11,14 @@ Every string a visitor reads follows this page: messages/*.json (site namespaces
 - "Satisfying" is the genre word. It may appear in a page title or a meta description, once, never stacked with another adjective.
 - No lists of every option in running copy. Name at most three things, then stop.
 - Never name another creator, account, channel or clip title. The product is JumpingBallsLive and the character is Gerald.
+- Sentence case for everything a visitor reads, the words a mode draws on the canvas included ("Home.", "Time's up"). Never a word in capitals for emphasis. A setting keeps the name it has.
 - Never write the site name out in messages. Use {siteName}. Never write how many modes there are. Use {count}.
 
 ## Punctuation
 
 - No dashes as punctuation: no em-dash (—) and no spaced en-dash ( – ). Full stop, comma or a new sentence instead. Ranges inside a number keep an unspaced en-dash (1–2.5 GB). Page titles keep " – {siteName}" as the title separator only.
 - No semicolons.
+- No exclamation marks and no emoji in the interface, a notice or a hint. A caption on a clip may have them.
 - No parentheses in running copy (any string of 80 characters or more). A short UI label may use them ("Label (optional)").
 - No colon lists in marketing copy. A tooltip that defines the options of one control may use "Option: what it does." lines. A status label may use a label colon ("Pro: {plan} until {date}").
 - Separators in status lines are the middle dot (" · ").

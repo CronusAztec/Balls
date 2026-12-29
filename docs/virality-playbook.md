@@ -6,6 +6,9 @@ three accounts the owner asked us to study, two creator playbooks and two 2026 g
 signals. Claims are marked **[observed]** (seen on the accounts), **[sourced]** (stated by a guide, with the source) or
 **[inferred]** (our reading; treat as a hypothesis to test).
 
+Words and looks quoted from our own clips below (a banner in capitals, neon and glow) are the record of what was watched at the
+time. Since the redesign the canvas writes its words in sentence case (Glass cleared, Time's up) and a clip's own look is flat.
+
 ## 1. The three accounts
 
 | Account | Size (Sept 2026) | Format | What their hits look like |

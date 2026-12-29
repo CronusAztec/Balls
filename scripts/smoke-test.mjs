@@ -17505,7 +17505,7 @@ await smokeBlock("paywall-gate", async () => {
       check("paywall: without a billing backend the pay buttons say that payments are not configured yet", /not configured yet/.test(unconfigured), `("${unconfigured}")`);
     }
 
-    // 3. A checkout with the mocked backend: Card (Stripe) → back with ?claim=stripe&ref=… → claimed → Pro; Record then records.
+    // 3. A checkout with the mocked backend: Pay by card → back with ?claim=stripe&ref=… → claimed → Pro; Record then records.
     {
       const claimToken = signTestLicense({ sub: "buyer@example.com", plan: "yearly", provider: "stripe", days: 368 });
       const calls = [];
@@ -17698,7 +17698,7 @@ await smokeBlock("paywall-gate", async () => {
       const locks = await lockCount(sp);
       await tab?.close().catch(() => {});
       check(
-        "paywall: Unlock dialog → Card (Stripe) opens the checkout in a new tab; the claim there unlocks the studio tab, whose setup (?mode=bullseye&dur=12) stays as it was",
+        "paywall: Unlock dialog → Pay by card opens the checkout in a new tab; the claim there unlocks the studio tab, whose setup (?mode=bullseye&dur=12) stays as it was",
         !!tab && tabClaimed && tabRef === "cs_test_smoke1" && unlocked && /new tab/.test(note) && sameStudio && locks === 0,
         `(${JSON.stringify({ tab: !!tab, tabClaimed, tabRef, unlocked, note, studioUrl: studioUrl.slice(0, 90), now: sp.url().slice(0, 90), locks })})`,
       );
