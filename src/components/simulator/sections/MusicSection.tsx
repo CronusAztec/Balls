@@ -133,7 +133,7 @@ export default function MusicSection({ t, search, matches, showAdvanced, setting
                 id="music-file-input"
                 type="file"
                 accept=".mp3,.ogg,.oga,.wav,.m4a,.aac,.flac,.webm,audio/*"
-                className="hidden"
+                className="sr-only"
                 disabled={loading}
                 onChange={(e) => {
                   const file = e.target.files?.[0];

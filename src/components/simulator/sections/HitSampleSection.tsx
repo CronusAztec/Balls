@@ -46,7 +46,7 @@ function AudioDropZone({ inputId, idleText, dragText, onFile }: { inputId?: stri
         id={inputId}
         type="file"
         accept=".mp3,.wav,.ogg,.aac,.m4a,.flac,.webm,audio/*"
-        className="hidden"
+        className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) {

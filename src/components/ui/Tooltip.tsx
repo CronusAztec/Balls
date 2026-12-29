@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "./cx";
 
@@ -18,8 +18,16 @@ import { cx } from "./cx";
  * --- review fix (studio-fit) --- Where its box is too short for it above or below the icon (the phone's sheet, a phone
  * held sideways), the bubble is drawn in a layer of its own over the page, on the side of the icon with more room in the
  * window. The text stays in place for screen readers: that layer is a copy they do not read.
+ * --- plate-redesign --- The icon is a button to a screen reader, named by the page (TooltipName: "About this setting") and
+ * described by the bubble's words. It was a stop on the Tab key's way with no role and no name.
  */
+
+/** What every info icon under it is called ("About this setting" in the page's language). */
+export const TooltipName = createContext<string | undefined>(undefined);
+
 export default function Tooltip({ text }: { text: string }) {
+  const name = useContext(TooltipName);
+  const bubbleId = useId();
   const ref = useRef<HTMLSpanElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
@@ -82,6 +90,13 @@ export default function Tooltip({ text }: { text: string }) {
     setOpen((o) => !o);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      // --- plate-redesign --- (a button: its keys open and close it, as a tap does)
+      e.preventDefault();
+      measure();
+      setOpen((o) => !o);
+      return;
+    }
     if (e.key !== "Escape" || !open) return;
     // (the first Escape closes the bubble only: a dialog around it stays open)
     e.preventDefault();
@@ -92,6 +107,10 @@ export default function Tooltip({ text }: { text: string }) {
     <span
       ref={ref}
       tabIndex={0}
+      role="button"
+      aria-label={name}
+      aria-describedby={name ? bubbleId : undefined}
+      aria-expanded={open}
       data-tip=""
       data-open={open ? "true" : undefined}
       onPointerEnter={(e) => {
@@ -117,6 +136,7 @@ export default function Tooltip({ text }: { text: string }) {
       </svg>
       <span
         ref={bubbleRef}
+        id={bubbleId}
         className={cx(
           bubbleClass,
           "absolute opacity-0 transition-opacity duration-150",

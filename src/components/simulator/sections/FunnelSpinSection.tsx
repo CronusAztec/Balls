@@ -189,7 +189,7 @@ function WavesField({ search, matches, value, onChange }: { search: string; matc
             id="fs-waves"
             type="text"
             inputMode="numeric"
-            className="min-w-0 flex-1 rounded border border-line bg-surface-2 px-2 py-1.5 text-sm text-ink num"
+            className="min-w-0 flex-1 rounded border border-line-strong bg-transparent px-2 py-1.5 text-sm text-ink num hover:border-ink focus:border-ink"
             value={draft ?? value}
             aria-label={t("vxWaves")}
             onChange={(e) => setDraft(e.target.value)}

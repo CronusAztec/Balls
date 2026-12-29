@@ -52,8 +52,10 @@ export { selectClass } from "@/components/ui/Field";
 export const rowBtn = "text-link inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-left text-sm disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline aria-disabled:cursor-not-allowed aria-disabled:text-ink-3 aria-disabled:no-underline [@media(pointer:coarse)]:min-h-11";
 /** The same for what deletes. */
 export const rowDangerBtn = `${rowBtn} [&:not(:disabled)]:text-danger`;
+/** --- plate-redesign --- The label of a file picker: its input lies inside it unseen (`sr-only`, never `hidden`, which no key reaches), so the label shows the ring. */
+export const fileLabel = "relative cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 /** --- plate-redesign --- A place to drop a file: a dashed line, the ink's while a file is over it. */
-export const dropZone = (over: boolean) => `flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-4 py-2.5 text-sm font-medium transition-colors ${over ? "border-ink bg-surface-2 text-ink" : "border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
+export const dropZone = (over: boolean) => `${fileLabel} flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-dashed px-4 py-2.5 text-sm font-medium transition-colors ${over ? "border-ink bg-surface-2 text-ink" : "border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 /** --- plate-redesign --- An icon alone at a row's end (close, remove, download): 32 px, 44 px on a touch screen. */
 export const rowIconBtn = "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center text-ink-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:size-11";
 /** --- plate-redesign --- A tab among a few: a word, the open one over a 2 px ink line (its row has the hairline). */
@@ -328,8 +330,8 @@ export function SliderTrack({ settingKey, label, value, range, onChange, disable
 export const switchButton = "group/sw inline-flex shrink-0 items-center rounded-full py-1 cursor-pointer [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-end";
 export function SwitchTrack({ on, onClass = "bg-ink", overridden = false }: { on: boolean; onClass?: string; overridden?: boolean }) {
   return (
-    <span aria-hidden="true" className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors duration-150 ${on ? `border-transparent ${onClass}` : "border-line-strong group-hover/sw:border-ink"}${overridden ? ` ${overriddenTrack}` : ""}`} data-overridden-track={overridden ? "" : undefined}>
-      <span className={`absolute left-[3px] h-3 w-3 rounded-full transition-transform duration-150 ${on ? "translate-x-4 bg-bg" : "bg-ink-3"}`} />
+    <span aria-hidden="true" className={`switch-track relative inline-flex h-5 w-9 items-center rounded-full border transition-colors duration-150 ${on ? `border-transparent ${onClass}` : "border-line-strong group-hover/sw:border-ink"}${overridden ? ` ${overriddenTrack}` : ""}`} data-overridden-track={overridden ? "" : undefined}>
+      <span className={`switch-knob absolute left-[3px] h-3 w-3 rounded-full transition-transform duration-150 ${on ? "translate-x-4 bg-bg" : "bg-ink-3"}`} />
     </span>
   );
 }

@@ -132,12 +132,12 @@ describe("the run-end card", () => {
   it("never moves the page in the sheet's layout (the dock), and beside the stage moves it no further than keeps the stage frame under the header", () => {
     // --- plate-redesign --- (the phone layout) the dock at every width below 1024 px, the two layouts of Controls.tsx: the
     // sheet layout (a phone or a tablet held upright, a window under 768 px taller than 500 px) and the sideways one
-    const query = "(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px)";
+    const query = "(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px), (max-width: 559.98px)";
     expect(read("src/components/simulator/Controls.tsx")).toContain(`const phone = useMediaQuery("${query}");`);
     expect(card).toContain('const narrow = useMediaQuery("(max-width: 1023.98px)");');
     // ...and a phone held sideways has the dock too, as a column of icons in the bar's own column (it lay over the whole
     // sticky bar there: the bar is beside the frame now, and nothing lies over the end banner)
-    expect(read("src/components/simulator/Controls.tsx")).toContain('const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");');
+    expect(read("src/components/simulator/Controls.tsx")).toContain('const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (min-width: 560px) and (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");');
     expect(card).toContain("const dock = narrow;");
     // the dock scrolls nothing: the effect stops there, before any measure
     expect(card).toContain("if (!el || dock) return;");

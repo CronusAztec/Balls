@@ -352,7 +352,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
                 id="video-beats-file-input"
                 type="file"
                 accept={MEDIA_ACCEPT}
-                className="hidden"
+                className="sr-only"
                 disabled={busy}
                 onChange={(e) => {
                   const file = e.target.files?.[0];

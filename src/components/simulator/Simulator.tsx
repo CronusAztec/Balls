@@ -2988,7 +2988,7 @@ export default function Simulator() {
   const wide = useMediaQuery("(min-width: 1024px)");
   // (the sideways layout below 1024 px, the query of Controls.tsx and globals.css: its bar is two columns of icons with no
   // room for the foot line, which is the notes sheet's last line there)
-  const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
+  const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (min-width: 560px) and (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
   // --- plate-redesign --- the clock is another element from 1024 px than below it: the new one starts at the second the last
   // one showed (a paused or finished run writes no more, so a tablet turned on its side read 0.0s)
   const clockElRef = useRef<HTMLSpanElement | null>(null);

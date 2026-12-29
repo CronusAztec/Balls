@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { ProgressLine, rowBtn, rowIconBtn, selectClass, tabWord, type Matcher, type Translate } from "../ControlPrimitives";
+import { ProgressLine, fileLabel, rowBtn, rowIconBtn, selectClass, tabWord, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import type { BotPanelProps } from "../useViralBot";
 import type { BotCopy } from "@/lib/bot/copy";
@@ -148,7 +148,7 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
             ))}
           </select>
         )}
-        <label className={`${outBtn} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`}>
+        <label className={`${outBtn} ${fileLabel}`}>
           {p("chooseFile")}
           <input
             id="publish-file-input"

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import Tooltip from "./Tooltip";
+import Tooltip, { TooltipName } from "./Tooltip";
 import { dropZone, Searchable, selectClass, Slider, sliderStyle, Toggle, segBox, segCell, SliderRow, chipBtn, ColorRow, SwitchRow } from "./ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack, TrackEnds: the hand-written tracks widen too)
 import BallDropSection, { BALL_DROP_KEYS } from "./sections/BallDropSection";
 import EscapeModeSection, { ESCAPE_MODE_KEYS_BY_MODE } from "./sections/EscapeModeSection"; // --- review fix (ui-i18n) ---
@@ -476,8 +476,8 @@ export default function Controls(props: ControlsProps) {
   // screen: the row, the frame, the bar, and the rail at the bottom. A group opens as a sheet over the foot of the screen.
   // The sideways layout (`side`): a phone held sideways (500 px tall or less) and a tablet or a window from 768 px held
   // sideways. The icon rail at the left, the frame at full height, the bar as a column of icons, the panel in the rest.
-  const phone = useMediaQuery("(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px)");
-  const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
+  const phone = useMediaQuery("(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px), (max-width: 559.98px)");
+  const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (min-width: 560px) and (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
   const footInScroll = phone || side; // (the panel's foot at the end of the panel's scroll: panelFoot below)
   const threeZones = useMediaQuery("(min-width: 1024px)");
   const bareZones = useMediaQuery("(min-width: 1024px) and (max-width: 1279.98px)");
@@ -875,12 +875,12 @@ export default function Controls(props: ControlsProps) {
                 </button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-sm cursor-pointer border border-dashed bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3">
+              <label className={dropZone(false)}>
                 <span>{t("chooseImageFile")}</span>
                 <input
                   type="file"
                   accept="image/*"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
@@ -1157,7 +1157,7 @@ export default function Controls(props: ControlsProps) {
                     <input
                       type="file"
                       accept=".mid,.midi,audio/midi,audio/x-midi"
-                      className="hidden"
+                      className="sr-only"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) {
@@ -1328,7 +1328,7 @@ export default function Controls(props: ControlsProps) {
                 <input
                   type="file"
                   accept=".mp3,.wav,.ogg,.aac,.m4a,audio/*"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
@@ -2165,7 +2165,7 @@ export default function Controls(props: ControlsProps) {
                 setPresetName("");
               }
             }}
-            className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-1 px-3 text-md text-ink placeholder:text-ink-3 hover:border-line-strong focus:border-ink"
+            className="h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-transparent px-3 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-ink focus:border-ink"
           />
           <Button
             variant="secondary"
@@ -2505,7 +2505,7 @@ export default function Controls(props: ControlsProps) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           aria-label={t("searchSettings")}
-          className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-ink cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
+          className="h-9 w-full rounded-md border border-line-strong bg-transparent pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-ink focus:border-ink cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
         />
         {search && (
           <button type="button" onClick={() => setSearch("")} aria-label={t("clearSearch")} className="absolute right-0.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">
@@ -2532,6 +2532,7 @@ export default function Controls(props: ControlsProps) {
 
   return (
     <UnlimitedProvider on={s.unlimited /* --- unlimited --- */}>
+      <TooltipName.Provider value={site("studio.aboutSetting")}>
       {/* --- studio-fit --- where the rail is a column on the left (from 1280 px) it comes first, so the Tab order follows the
           screen: rail, stage, panel; below that it heads the desk (the tab strip over the panel, or the sheet's peek). The
           open sheet of a phone no longer dims the stage behind a scrim: the stage stays in view and in use. */}
@@ -2578,6 +2579,7 @@ export default function Controls(props: ControlsProps) {
         </div>
       </div>
       {paletteOpen && <CommandPalette entries={paletteEntries} icons={railIcons} onChoose={choosePalette} onClose={() => setPaletteOpen(false)} />}
+      </TooltipName.Provider>
     </UnlimitedProvider>
   );
 }
