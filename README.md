@@ -232,6 +232,7 @@ SMOKE_ONLY=fight-league npm run smoke      # --- smoke-sharding --- single block
 npm run previews                           # regenerate public/modes/*.webp from the real simulator (build and `npm start` first); MODES=drop npm run previews renders one mode
 GALLERY=1 npm run previews                 # --- daily-gallery --- only the gallery cards (public/gallery/*.webp); GALLERY=neon-escape renders one
 MODES=drop SWEEP=2:14:1 npm run previews   # --- mode-thumbnails --- contact sheets for picking a hero moment (SEEDS, EXTRA, CAMERA, RAW=1, OUT_DIR)
+node scripts/generate-hero-stills.mjs      # --- plate-redesign --- the home hero's four stills (public/home/hero-*.webp) and their words (src/content/heroStills.json), drawn by the live preview's own code: run it after a change of its four hooks, its runs or the head block (no build needed)
 npm run bot -- --count 3 --platform reels   # --- viral-bot --- plan, render and caption today's clips (build and `npm start` first; --dry-run needs neither)
 python3 scripts/generate-midi.py           # regenerate the built-in melodies in public/notes
 python3 scripts/generate-sounds.py         # regenerate the wall-break and hit sound effects
@@ -2637,6 +2638,12 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
   encoded as WebP under `THUMB_MAX_BYTES` (60 KB): the quality steps down from 0.9 until it fits (`encodeUnderBudget()`). The
   same frame at `THUMB_LARGE_SIZE` (960 × 960, under 110 KB) goes to `public/modes/large/`: a mode page's plate is up to 480 px
   wide, so a dense screen takes that one (`srcSet`), and a mode without one shows its card picture.
+- **The mode pages' tall pictures** (--- plate-redesign ---) – `public/modes/tall/<en|pl|es>/<mode>.webp`, `THUMB_TALL_SIZE` 720 × 1280
+  under `THUMB_TALL_MAX_BYTES` (40 KB): the card's run at the card's second as its 9:16 clip shows it, counter and free watermark
+  included, in the page's language. `npm run previews` draws them last, in a browser without a licence
+  (`scripts/lib/clip-frames.mjs`); `TALL=1` draws them alone, `TALL=0` leaves them out, `TALL_LOCALE=pl,es` narrows the languages.
+  Build the export for the live address first (`NEXT_PUBLIC_SITE_DOMAIN=jumpingballslive.com`): the badge prints it. A mode's page
+  shows its square card picture until its tall one is there. `tests/lastPages.test.ts` wants every mode in all three, or none.
 - **The still camera** – `window.__jumpingBallsStill` (`src/components/simulator/useHeroStill.ts`, `src/lib/thumbnails/stillRender.ts`):
   the fast export's hidden offline canvas with its seeded `Math.random` and clock, stepped frame by frame to the hero second and
   drawn at 2–6 device px per world px (`heroRenderScale()`), then filtered down – an entry gives the same picture on any
