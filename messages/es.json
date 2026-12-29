@@ -2757,7 +2757,7 @@
     },
     "conveyor": {
       "name": "Cinta transportadora",
-      "description": "Una cinta deja caer una bola nueva en los anillos cada pocos segundos. Cada una tiene que encontrar su salida."
+      "description": "Una cinta deja caer una pelota nueva en los anillos cada pocos segundos. Cada una tiene que encontrar su salida."
     },
     "orbGrid": {
       "name": "Esferas saltarinas",
@@ -5251,7 +5251,7 @@
         "2": "Llena tres rectángulos con las doce formas de cinco cuadrados, o completa y limpia líneas de un pozo de Tetris."
       },
       "bullseye": {
-        "1": "Cuántas bolas vuelan hacia la diana, y la puntuación final suma todos los tiros.",
+        "1": "Cuántas pelotas vuelan hacia la diana, y la puntuación final suma todos los tiros.",
         "2": "Cuántos anillos que puntúan tiene la diana, y con menos anillos cada uno es más ancho.",
         "3": "La diana se desliza a izquierda y derecha y arrastra las pelotas clavadas en ella."
       },
