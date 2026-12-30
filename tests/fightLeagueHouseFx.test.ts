@@ -447,6 +447,60 @@ describe("the damage number", () => {
     expect(s.at(0, "drawNumbers")).toEqual([]);
   });
 
+  // --- heavy-rules --- (the merged look's review: one number in six read as the other fighter's)
+  it("goes with its victim, and ends early where it comes to stand nearer to somebody else", () => {
+    const s = stage();
+    const field = s.view.field!;
+    const [a, b] = s.view.fighters;
+    Object.assign(b, { x: field.cx, y: field.cy, vx: 0, vy: 0 });
+    Object.assign(a, { x: field.cx - 0.8 * field.half, y: field.cy + 0.8 * field.half, vx: 0, vy: 0 });
+    s.blow(0.2, { dx: 0, dy: -1 });
+    const place = (ms: number) => texts(s.at(ms, "drawNumbers")).map((d) => [...d.points[0], d.alpha]);
+    const [x, y] = place(200)[0];
+    Object.assign(b, { x: b.x + 9, y: b.y + 6 });
+    expect(place(216)[0]).toEqual([x + 9, y + 6, 1].map((v) => expect.closeTo(v, 6)));
+    // (its attacker comes past it, nearer than its victim and not into it: it says whose it was for a moment longer, and goes)
+    Object.assign(a, { x: x + 9, y: y + 6 - 0.37 * 1.2 * houseNumberPx(0.2, 2) * designPx(field) - 1.35 * a.r });
+    const left = [232, 248, 264, 280, 296, 312, 328, 344, 360, 420, 440].map((ms) => place(ms)[0]?.[2] ?? 0);
+    expect(left[0]).toBe(1);
+    expect(left).toEqual([...left].sort((p, q) => q - p));
+    expect(left.at(-1)).toBe(0);
+    a.y = field.cy + 0.8 * field.half;
+    expect(place(500)).toEqual([]);
+  });
+
+  it("is hardly ever nearer to another than to its victim for a fifth of a second, in real fights of every kind of pair", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    let numbers = 0;
+    let wrong = 0;
+    for (const pair of ["fl1=thor&fl2=loki", "fl1=hulk&fl2=ironman", "fl1=cloud&fl2=sephiroth", "fl1=godzilla&fl2=kingkong"])
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const engine = engineOf(`${HEAVY}&flHp=140&r=12&${pair}`, seed);
+        const view = engine.getFightLeagueView();
+        const inner = new FightLeagueLayer() as unknown as Inner;
+        const seen = new Map<number, number>();
+        while (!view.matchOver && view.timeMs < 40_000) {
+          step(engine);
+          beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
+          inner.begin(view, options());
+          const rec = recorder();
+          inner.houseFx.drawNumbers(rec.g, inner.fr, view, DEFAULT_FIGHT_LEAGUE_LABELS);
+          endHouse();
+          const [d] = texts(rec.drawn);
+          if (!d || d.alpha < 0.3) continue;
+          const n = (inner.houseFx as unknown as { number: { serial: number; w: number; h: number } }).number;
+          const victim = view.fighters[view.blows[n.serial % FL_BLOW_CAP].slot];
+          const gap = (f: { x: number; y: number; r: number }) => Math.hypot(Math.max(0, Math.abs(d.points[0][0] - f.x) - n.w / 2), Math.max(0, Math.abs(d.points[0][1] - f.y) - n.h / 2)) - f.r;
+          const near = victim.alive && view.fighters.some((f) => f !== victim && f.alive && gap(f) < gap(victim));
+          seen.set(n.serial, (seen.get(n.serial) ?? 0) + Number(near));
+        }
+        numbers += seen.size;
+        for (const frames of seen.values()) wrong += Number(frames >= 12);
+      }
+    expect(numbers).toBeGreaterThan(80);
+    expect(wrong / numbers).toBeLessThan(0.03);
+  });
+
   it("moves once to another free place when a body comes to it early, and later goes before the body reaches it", () => {
     for (const still of [false, true]) {
       const s = stage(HEAVY, still);

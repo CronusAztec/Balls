@@ -181,7 +181,7 @@ export function houseNumberText(share: number): string {
   return `\u2212${Math.min(100, Math.max(1, Math.round(100 * share)))}`;
 }
 
-/** The number on show: the blow it says, its words and size, its place, told from the arena's middle in half sides, whether that is its second, and since when a body is at it (Infinity: none has been). */
+/** The number on show: the blow it says, its words and size, its place, told from the arena's middle in half sides, where its victim was then, how long it has been nearer to somebody else, whether that is its second, and since when it goes (Infinity: it stays). */
 interface NumberOnShow {
   serial: number;
   moved: boolean;
@@ -194,6 +194,10 @@ interface NumberOnShow {
   h: number;
   x: number;
   y: number;
+  vx: number;
+  vy: number;
+  lost: number;
+  seen: number;
 }
 
 /** Where `keepInside()` answers: the nearest place to (x, y) that keeps a box inside the arena. */
@@ -262,6 +266,12 @@ const NUMBER_YIELD_MS = 90;
 const NUMBER_YIELD = [0.08, 0.32] as const;
 const NUMBER_MOVES_MS = 350;
 
+/** The number goes with its victim (not under reduced motion), and ends once somebody else has been nearer to it for so long, all in all (ms). */
+const LOST_MS = 80;
+/** Where the number will have gone with its victim, every 90 ms of its time (world px; `placeNumber()` fills it). */
+const AHEAD_MS = 90;
+const WENT = new Float64Array(2 * Math.ceil(HOUSE_NUMBER_MS / AHEAD_MS));
+
 /** How far a box round (x, y) is from the disc of `f`, `ms` on (below 0: over it). */
 function gapTo(fr: FlFrame, field: FlField, f: FlFighter, ms: number, x: number, y: number, hw: number, hh: number): number {
   const lim = Math.max(1, field.half - f.r);
@@ -298,7 +308,10 @@ function inTheWay(fr: FlFrame, view: FightLeagueView, field: FlField, victim: Fl
   let cost = 0;
   let come = 0;
   const own = victim?.alive ? gapTo(fr, field, victim, 0, x, y, hw, hh) : 0;
-  const later = victim?.alive ? gapTo(fr, field, victim, OWN_MS, x, y, hw, hh) : 0;
+  const far = 2 * Math.round(OWN_MS / AHEAD_MS);
+  const lx = x + WENT[far];
+  const ly = y + WENT[far + 1];
+  const later = victim?.alive ? gapTo(fr, field, victim, OWN_MS, lx, ly, hw, hh) : 0;
   if (own > NEAR * r) cost += ASTRAY * r;
   for (const f of view.fighters) {
     if (!f.alive) continue;
@@ -311,9 +324,9 @@ function inTheWay(fr: FlFrame, view: FightLeagueView, field: FlField, victim: Fl
       // (nearer to its victim than to anybody else, and plainly so)
       const lead = gapTo(fr, field, f, 0, x, y, hw, hh) - own;
       cost += (lead < 0.1 * r ? 1.5 * ASTRAY * r : 0) + OWN_K * Math.max(0, OWN_LEAD * r - lead);
-      come += OWN_LATER_K * Math.min(r, Math.max(0, later - gapTo(fr, field, f, OWN_MS, x, y, hw, hh)));
+      come += OWN_LATER_K * Math.min(r, Math.max(0, later - gapTo(fr, field, f, OWN_MS, lx, ly, hw, hh)));
     }
-    for (let ms = 90; ms < HOUSE_NUMBER_MS; ms += 90) come += AHEAD_K * (1 - ms / 900) * depth(x, y, hw, hh, ahead(fx, f.vx, ms, field.cx, lim), ahead(fy, f.vy, ms, field.cy, lim), CLEAR * f.r);
+    for (let ms = AHEAD_MS, i = 2; ms < HOUSE_NUMBER_MS; ms += AHEAD_MS, i += 2) come += AHEAD_K * (1 - ms / 900) * depth(x + WENT[i], y + WENT[i + 1], hw, hh, ahead(fx, f.vx, ms, field.cx, lim), ahead(fy, f.vy, ms, field.cy, lim), CLEAR * f.r);
     for (let under = 0; under < 2; under++) {
       const tag = tagReach(view, field, f, under === 0);
       if (tag > 0) cost += 6 * depth(x, y, hw, hh, fx, fy + (under ? tag - 0.35 : 0.35 - tag) * f.r, 0.6 * f.r);
@@ -343,6 +356,12 @@ function placeNumber(fr: FlFrame, view: FightLeagueView, field: FlField, b: FlBl
   const vy = victim?.alive ? fr.y(victim) : b.y;
   const a = Math.atan2(b.dy, b.dx);
   const full = fullShape(fr, view);
+  const lim = Math.max(1, field.half - r);
+  for (let i = 0; i < WENT.length; i += 2) {
+    const goes = victim?.alive && !fr.still;
+    WENT[i] = goes ? ahead(vx, victim.vx, (i / 2) * AHEAD_MS, field.cx, lim) - vx : 0;
+    WENT[i + 1] = goes ? ahead(vy, victim.vy, (i / 2) * AHEAD_MS, field.cy, lim) - vy : 0;
+  }
   let best = Infinity;
   for (let i = 0; i < AROUND + 2 * GRID * GRID; i++) {
     let wx: number;
@@ -379,6 +398,35 @@ function placeNumber(fr: FlFrame, view: FightLeagueView, field: FlField, b: FlBl
   n.half = field.fullHalf || field.half;
   n.x = (n.x - field.cx) / n.half;
   n.y = (n.y - field.cy) / n.half;
+  n.vx = (vx - field.cx) / n.half;
+  n.vy = (vy - field.cy) / n.half;
+  n.seen = fr.now;
+}
+
+/** The number goes with its victim, as far as the arena lets it: its place in this frame. */
+function followNumber(fr: FlFrame, field: FlField, victim: FlFighter | undefined, n: NumberOnShow, half: number, hw: number, hh: number, gap: number): typeof AT {
+  if (victim?.alive && !fr.still) {
+    const vx = (fr.x(victim) - field.cx) / half;
+    const vy = (fr.y(victim) - field.cy) / half;
+    n.x += vx - n.vx;
+    n.y += vy - n.vy;
+    n.vx = vx;
+    n.vy = vy;
+  }
+  return keepInView(fr, field, field.cx + n.x * half, field.cy + n.y * half, hw, hh, gap);
+}
+
+/** Lets the number go once it has stood nearer to somebody else than to its victim for `LOST_MS` in all: it would be read as theirs. */
+function letGo(fr: FlFrame, view: FightLeagueView, field: FlField, victim: FlFighter | undefined, n: NumberOnShow, x: number, y: number): void {
+  const since = Math.min(2 * STEP_MS, Math.max(0, fr.now - n.seen)); // (a gap in the frames says nothing about the time between)
+  n.seen = fr.now;
+  if (!victim?.alive) return;
+  const own = gapTo(fr, field, victim, 0, x, y, n.w / 2, n.h / 2);
+  let near = false;
+  for (const f of view.fighters) near ||= f.alive && f !== victim && gapTo(fr, field, f, 0, x, y, n.w / 2, n.h / 2) < own;
+  if (near) n.lost += since;
+  else if (n.lost >= LOST_MS && !(n.out <= fr.now)) n.lost = 0;
+  if (n.lost >= LOST_MS && !(n.out <= fr.now)) n.out = fr.now;
 }
 
 /** How deep a body stands in the number's box (radii). */
@@ -1165,7 +1213,7 @@ class Signs {
 export class HouseFx {
   private readonly cracks = new Cracks();
   private readonly bends = new Bends();
-  private readonly number: NumberOnShow = { serial: -1, moved: false, out: Infinity, half: 0, text: "", font: "", px: 0, w: 0, h: 0, x: 0, y: 0 };
+  private readonly number: NumberOnShow = { serial: -1, moved: false, out: Infinity, half: 0, text: "", font: "", px: 0, w: 0, h: 0, x: 0, y: 0, vx: 0, vy: 0, lost: 0, seen: 0 };
   private run = -1;
   private match = -1;
   /** The blows noted: a crack outlives the ring's entry. */
@@ -1289,7 +1337,7 @@ export class HouseFx {
 
   /**
    * The damage number, in the first free place beside its victim and inside the arena: from FL2_HEAVY on, the newest alone, none
-   * for the last blow and none once the fight is decided. It gives way to a body that comes to it: no health is ever covered.
+   * for the last blow and none once the fight is decided. It goes with its victim, and ends when it comes to stand at somebody else. It gives way to a body that comes to it: no health is ever covered.
    */
   drawNumbers(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, labels: FightLeagueLabels): void {
     void labels;
@@ -1314,6 +1362,7 @@ export class HouseFx {
       if (!placed) {
         n.out = Infinity;
         n.moved = false;
+        n.lost = 0;
       }
       n.serial = at;
       n.text = text;
@@ -1330,14 +1379,17 @@ export class HouseFx {
     const hw = (n.w / 2) * k;
     const hh = (n.h / 2) * k;
     const rim = 8 * designPx(field);
-    let p = keepInView(fr, field, field.cx + n.x * half, field.cy + n.y * half, hw, hh, rim);
+    const victim = view.fighters[b.slot];
+    let p = followNumber(fr, field, victim, n, half, hw, hh, rim);
     let deep = bodyIn(fr, view, p.x, p.y, hw, hh);
     if (deep > NUMBER_YIELD[0] && !n.moved && age < NUMBER_MOVES_MS) {
       n.moved = true;
       placeNumber(fr, view, field, b, n);
-      p = keepInView(fr, field, field.cx + n.x * half, field.cy + n.y * half, hw, hh, rim);
+      p = followNumber(fr, field, victim, n, half, hw, hh, rim);
+      n.lost = LOST_MS; // (a second place at somebody else is none)
       deep = bodyIn(fr, view, p.x, p.y, hw, hh);
     }
+    letGo(fr, view, field, victim, n, p.x, p.y);
     const left = Math.min(yieldOf(fr, n, deep), !fr.still && age > HOUSE_NUMBER_MS - NUMBER_OUT_MS ? (HOUSE_NUMBER_MS - age) / NUMBER_OUT_MS : 1);
     if (!(left > 0)) return;
     ctx.save();
