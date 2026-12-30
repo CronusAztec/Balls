@@ -1,22 +1,51 @@
 import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
+import type { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { PROMPT_HIDDEN, assistantSettings, validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
 import {
   DEFAULT_FIGHT_LEAGUE_SETTINGS,
   FIGHT_LEAGUE_RANGES,
   FIGHT_LEAGUE_URL_KEYS,
+  FB_COUNT,
+  FB_DRAW,
+  FB_FIGHT,
+  FB_GAME,
+  FB_TIME,
+  FB_VS,
+  FB_WIN,
+  FL_BANNER_CAP,
+  FL_INTRO_MS,
   FL_RULES,
   FightLeagueMode,
   defaultFightLeagueFields,
   fightLeagueSettingFields,
   fightLeagueSettingsOf,
+  flFinaleSecOf,
+  flHoldEndMs,
+  flLaunchMs,
+  flWinHoldMs,
+  flWinHoldSecOf,
   isFlRules,
   resolveFightLeagueFields,
   resolveFightLeagueSettings,
 } from "@/lib/physics/modes/fightLeague";
 import { flSettingsTableMarkdown, flUrlField } from "@/lib/physics/modes/fightLeagueDocs";
+import {
+  FL2_ABILITY_DAMAGE_K,
+  FL2_ATTACK_K,
+  FL2_CONTROL_K,
+  FL2_DAMAGE,
+  FL2_DAMAGE_K,
+  FL2_SHOT_K,
+  FL2_STEPS,
+  FL2_WEAPON_DAMAGE_K,
+  FL2_WIDTH_K,
+  fl2StepAt,
+  flRules2Damage,
+} from "@/lib/physics/modes/fightLeagueRules2";
 import { MODE_IDS } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
@@ -137,5 +166,150 @@ describe("heavy rules: the mode's settings object", () => {
     const s = read("mode=fightLeague&flRu=heavy");
     const engine = createEngineForSettings(physicsConfigOfSettings(s, { width: 450, height: 450 }), s.mode, modeSettingsOfSettings(s), 2);
     expect(engine.getFightLeagueView().settings.rules).toBe("heavy");
+  });
+});
+
+/** An engine that plays `query` (a Fight League link) with `seed`. */
+function play(query: string, seed = 2) {
+  const s = read(`mode=fightLeague&${query}`);
+  const engine = createEngineForSettings(physicsConfigOfSettings(s, { width: 450, height: 450 }), s.mode, modeSettingsOfSettings(s), seed);
+  return { engine, view: engine.getFightLeagueView() };
+}
+/** Steps until `done` (at most `sec`); every banner kind pushed on the way, with its times. */
+function runUntil(game: ReturnType<typeof play>, done: () => boolean, sec = 120) {
+  const { engine, view } = game;
+  const banners = new Map<number, number[]>();
+  let serial = 0;
+  const events: string[] = [];
+  for (let i = 0; i < 60 * sec && !done(); i++) {
+    engine.update(1000 / 60, 0);
+    for (const e of engine.consumeSoundEvents()) if (e.flRow) events.push(e.flRow);
+    for (; serial < view.bannerSerial; serial++) {
+      const b = view.banners[serial % FL_BANNER_CAP];
+      banners.set(b.kind, [...(banners.get(b.kind) ?? []), b.t]);
+    }
+  }
+  return { banners, events };
+}
+const STEP = 1000 / 60;
+
+describe("heavy rules: the constants", () => {
+  it("are the design's numbers", () => {
+    expect([FL2_ATTACK_K, FL2_WEAPON_DAMAGE_K, FL2_ABILITY_DAMAGE_K, FL2_DAMAGE_K, FL2_WIDTH_K, FL2_SHOT_K, FL2_CONTROL_K]).toEqual([0.5, 2, 1.5, 0.75, 1.3, 1.6, 0.6]);
+    expect(FL2_STEPS.map((s) => [s.weapon, s.ability, s.size, s.reach])).toEqual([
+      [1, 1, 1, 1],
+      [1.6, 1.5, 1.3, 1.15],
+      [2.2, 2, 1.6, 1.3],
+    ]);
+    expect([1, 0.67, 2 / 3, 0.5, 0.34, 1 / 3, 0.01, 0].map(fl2StepAt)).toEqual([0, 0, 1, 1, 1, 2, 2, 2]);
+  });
+
+  it("have no fighter's own factor yet", () => {
+    expect(Object.keys(FL2_DAMAGE)).toEqual([]);
+    for (const id of ["thor", "gerald", "nobody", "constructor", ""]) expect(flRules2Damage(id), id).toBe(1);
+  });
+
+  it("give the view its fields: the rules, form 1 and factors of 1 under either rules", () => {
+    for (const [query, rules] of [["", "classic"], ["flRu=heavy", "heavy"]] as const) {
+      const game = play(query);
+      expect(game.view.rules).toBe(rules);
+      for (const f of game.view.fighters) expect([f.form, f.formMs, f.reachK, f.sizeK, f.shotK]).toEqual([1, -Infinity, 1, 1, 1]);
+    }
+  });
+});
+
+describe("heavy rules: the timing", () => {
+  it("answers the launch, the hold and the finale by the rules; absent is classic", () => {
+    expect([flLaunchMs(), flLaunchMs("classic"), flLaunchMs("heavy")]).toEqual([FL_INTRO_MS, FL_INTRO_MS, 500]);
+    expect([flWinHoldMs({}), flWinHoldMs({ rules: "classic" }), flWinHoldMs({ rules: "heavy" })]).toEqual([3000, 3000, 1500]);
+    expect([flWinHoldSecOf({}), flWinHoldSecOf({ flRules: "classic" }), flWinHoldSecOf({ flRules: "heavy" })]).toEqual([3, 3, 1.5]);
+    expect([flFinaleSecOf({}), flFinaleSecOf({ flRules: "classic" }), flFinaleSecOf({ flRules: "heavy" })]).toEqual([1.2, 1.2, 0]);
+  });
+
+  it("launches at 500 ms with no card, count or word", () => {
+    const game = play("flRu=heavy");
+    expect(game.view.introMs).toBe(500);
+    const start = game.view.fighters.map((f) => [f.x, f.y]);
+    const { banners, events } = runUntil(game, () => game.view.timeMs >= 500 - STEP - 1e-6);
+    expect(game.view.fighters.map((f) => [f.x, f.y])).toEqual(start);
+    const more = runUntil(game, () => game.view.timeMs >= 2500);
+    expect(game.view.fighters.every((f, i) => Math.hypot(f.x - start[i][0], f.y - start[i][1]) > 1)).toBe(true);
+    for (const kind of [FB_VS, FB_COUNT, FB_FIGHT]) expect([kind, banners.has(kind) || more.banners.has(kind)]).toEqual([kind, false]);
+    for (const row of ["vs", "intro", "tick", "fight"]) expect([row, events.includes(row) || more.events.includes(row)]).toEqual([row, false]);
+    // the classic rules keep all of it
+    const classic = play("");
+    const old = runUntil(classic, () => classic.view.timeMs >= 2500);
+    expect(classic.view.introMs).toBe(FL_INTRO_MS);
+    expect([old.banners.get(FB_VS)?.length, old.banners.get(FB_COUNT)?.length, old.banners.get(FB_FIGHT)?.length]).toEqual([1, 3, 1]);
+  });
+
+  it("has no slow finale, whatever the switch says: the verdict stands in the last blow's step", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const game = play("flRu=heavy&flSm=1", seed);
+      const { view } = game;
+      const { banners } = runUntil(game, () => view.finished && view.timeMs > view.finishMs + 200);
+      expect([seed, view.finished, view.finale.from]).toEqual([seed, true, -1]);
+      expect(view.finishMs).toBe(Math.max(...view.fighters.map((f) => f.koMs)));
+      if (view.winnerTeam >= 0) expect(banners.get(FB_WIN)).toEqual([view.finishMs]);
+      expect(flHoldEndMs(view)).toBe(view.finishMs + 1500);
+    }
+  }, 60_000);
+
+  it("gives the verdict at the time cap itself", () => {
+    const game = play("flRu=heavy&flT=3&flSD=0&flHp=5000");
+    const { view } = game;
+    const { banners } = runUntil(game, () => view.finished && view.timeMs > view.finishMs + 200, 20);
+    expect([view.byTime, banners.has(FB_TIME)]).toEqual([true, false]);
+    expect(view.finishMs).toBeCloseTo(3500, -2);
+    expect(banners.get(view.winnerTeam >= 0 ? FB_WIN : FB_DRAW)).toEqual([view.finishMs]);
+  });
+
+  it("goes from game to game of a series in 0.7 s, with no card", () => {
+    const game = play("flRu=heavy&flBo=3&flHp=40");
+    const { view } = game;
+    const { banners } = runUntil(game, () => view.matchOver);
+    const end = view.finishMs;
+    expect(view.finished).toBe(false);
+    const more = runUntil(game, () => view.matchSerial > 1, 5);
+    expect(view.show.matchStartMs - end).toBeGreaterThanOrEqual(700 - 1e-6);
+    expect(view.show.matchStartMs - end).toBeLessThanOrEqual(700 + STEP + 1e-6);
+    expect(view.introMs - view.show.matchStartMs).toBe(500);
+    expect(banners.has(FB_GAME) || more.banners.has(FB_GAME)).toBe(false);
+  });
+});
+
+describe("the house painters' clocks (FlFrame)", () => {
+  type Inner = { begin(view: ReturnType<typeof play>["view"], o: FightLeagueRenderOptions): void; fr: FlFrame };
+  const options = (o: Partial<FightLeagueRenderOptions> = {}): FightLeagueRenderOptions => ({ dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS, ...o });
+  const finished = (query: string, seed: number) => {
+    const game = play(query, seed);
+    runUntil(game, () => game.view.finished && game.view.timeMs > game.view.finishMs + 100);
+    return game.view;
+  };
+
+  it("count from the match's start, and from the last blow: the stop's real time when the camera ran it, else the simulation's", () => {
+    const layer = new FightLeagueLayer() as unknown as Inner;
+    const game = play("flRu=heavy", 3);
+    layer.begin(game.view, options({ koStopMs: 9999 }));
+    expect([layer.fr.house, layer.fr.still, layer.fr.openMs, layer.fr.endMs, layer.fr.openerAge]).toEqual([false, false, 0, -1, Infinity]);
+    const view = finished("flRu=heavy", 3);
+    const sim = view.timeMs - view.finishMs;
+    expect(view.byTime).toBe(false);
+    const at = (o: Partial<FightLeagueRenderOptions>) => {
+      layer.begin(view, options(o));
+      return layer.fr.endMs;
+    };
+    expect(at({ koStopMs: 0 })).toBe(0);
+    expect(at({ koStopMs: 417 })).toBe(417); // (the same simulation step: the stop holds it)
+    expect(at({})).toBe(sim);
+    expect(at({ koStopMs: Infinity })).toBe(sim);
+    // reduced motion and Impact frames off have no stop: a value left over from an earlier run is not read
+    const still = new FightLeagueLayer() as unknown as Inner;
+    still.begin(view, options({ koStopMs: 90_000, reducedMotion: true }));
+    expect([still.fr.endMs, still.fr.still]).toEqual([sim, true]);
+    const flat = finished("flRu=heavy&flIf=0", 3);
+    const plain = new FightLeagueLayer() as unknown as Inner;
+    plain.begin(flat, options({ koStopMs: 90_000 }));
+    expect(plain.fr.endMs).toBe(flat.timeMs - flat.finishMs);
   });
 });

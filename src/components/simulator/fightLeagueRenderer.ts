@@ -420,7 +420,7 @@ export class FightLeagueLayer {
     }
     // --- fl-heavy --- the noir opener's clock: ms since the match's intro started, on noir and while the intro runs
     const introAge = now - (view.introMs - FL_INTRO_MS);
-    fr.openerAge = fr.pal.noir && introAge >= 0 && introAge < FL_INTRO_MS + 100 ? introAge : Infinity;
+    fr.openerAge = view.rules !== "heavy" /* --- heavy-rules --- (no opener: the fight starts at once) */ && fr.pal.noir && introAge >= 0 && introAge < FL_INTRO_MS + 100 ? introAge : Infinity;
     const slideIn = field && fr.openerAge < FL_OPENER_MS ? (1 - easeInOutCubic(fr.openerAge / FL_OPENER_MS)) * 1.3 * field.half : 0;
     for (const f of view.fighters) {
       if (f.slot >= FL_MAX_SLOTS) continue;
@@ -801,7 +801,7 @@ export class FightLeagueLayer {
       // --- fl-overhaul --- (Stage 5) a boss rush's boss bar across the top of the arena and its challengers' queue
       if (view.show.kind === "boss") this.shows.drawBossBar(ctx, fr, view, L, lay, ox, oy);
     }
-    this.cards.drawVs(ctx, fr, view, L, lay, ox, oy, this.bodies, this.weapons, view.settings.hud, this.shows);
+    if (view.rules !== "heavy") this.cards.drawVs(ctx, fr, view, L, lay, ox, oy, this.bodies, this.weapons, view.settings.hud, this.shows); // --- heavy-rules --- (no VS card, in any look)
     this.cards.drawKoFlash(ctx, fr, view, lay, ox, oy);
     if (!house) this.fx.drawSuperFlash(ctx, fr, view, ox + lay.arena.x, oy + lay.arena.y, lay.arena.w, lay.arena.h, ox, oy, side);
     const kind = this.cards.drawCentre(ctx, fr, view, L, lay, ox, oy);

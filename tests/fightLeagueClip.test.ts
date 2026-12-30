@@ -109,6 +109,9 @@ describe("Make a clip: the planner", () => {
     // Thor vs Loki at 100 HP: a median KO about 16 s in – the standard clip wants 21.25 s
     const hp = flPacedHp(100, 16, 21.25);
     expect(hp).toBe(Math.round((100 * (21.25 - FL_INTRO_MS / 1000)) / (16 - FL_INTRO_MS / 1000)));
+    // --- heavy-rules --- under the heavy rules the fight starts at 0.5 s: the pace counts from there
+    expect(flPacedHp(100, 16, 21.25, "classic")).toBe(flPacedHp(100, 16, 21.25));
+    expect(flPacedHp(100, 16, 21.25, "heavy")).toBe(Math.round((100 * (21.25 - 0.5)) / (16 - 0.5)));
     expect(flPacedHp(100, 21, 21.25)).toBe(100); // close enough: no restart for a nudge
     expect(flPacedHp(100, null, 21.25)).toBe(100);
     expect(flPacedHp(3, 400, 12.75)).toBe(1); // never below 1 (and uncapped above)

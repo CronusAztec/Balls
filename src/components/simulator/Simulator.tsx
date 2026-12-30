@@ -195,11 +195,10 @@ import { growthCapConfigOf, growthCapLivePatch } from "@/lib/physics/growthCaps"
 import { beatDropPlanKeyOf, beatDropSettingsOf, sameBeatDropPlan, type BeatDropPlanKey } from "@/lib/physics/modes/beatDrop"; // --- beat-drop ---
 import { territorySettingsOf } from "@/lib/physics/modes/territory"; // --- odd-territory ---
 import { mazeSettingsOf } from "@/lib/physics/modes/maze"; // --- odd-maze ---
-import { FL_WIN_HOLD_SEC, fightLeagueSettingsOf } from "@/lib/physics/modes/fightLeague"; // --- fight-league ---
+import { fightLeagueSettingsOf } from "@/lib/physics/modes/fightLeague"; // --- fight-league ---
 // --- fl-overhaul --- (Stage 3) the verdict's card comes in the KO finale or after TIME!: the holds count from the finale's end or the card
-import { flHoldEndMs, flHoldStartMs } from "@/lib/physics/modes/fightLeague";
+import { flFinaleSecOf, flHoldEndMs, flHoldStartMs, flWinHoldMs, flWinHoldSecOf } from "@/lib/physics/modes/fightLeague"; // (--- heavy-rules --- the hold and the finale by the fight's rules)
 import { flShowKind } from "@/lib/physics/modes/fightLeague"; // (Stage 5) the shows (--- page-finder-request --- their horizon: pageFinderRequest)
-import { FL_FINALE_SEC } from "@/lib/physics/modes/fightLeagueFx";
 // --- fl-overhaul --- (Stage 6) Make a clip
 import { flClipCaptions, flClipKoFraction, flClipNamesOf, flClipRecordingSec, flClipTopText, isFlClipCaption, planFlClip, type FlClipPlan } from "@/lib/physics/modes/fightLeagueClip";
 import { flShowClipEstimateSec } from "@/lib/physics/modes/fightLeagueShow";
@@ -279,8 +278,7 @@ const RACE_RUN_PREFIX = `${Date.now().toString(36)}${Math.floor(Math.random() * 
 const ARENA_WIN_HOLD_MS = 1000 * ARENA_WIN_HOLD_SEC;
 /** --- odd-territory --- How long Territory's verdict – the frame's flash, the winner banner (or DRAW) and its confetti – plays before the end screen covers it (a recording keeps it). */
 const TERRITORY_FINISH_HOLD_MS = 3000;
-/** --- fight-league --- How long Fight League's winner banner ("Thor wins!", DRAW, DOUBLE KO) and its confetti play before the end screen covers them (a recording keeps them). */
-const FIGHT_LEAGUE_WIN_HOLD_MS = 1000 * FL_WIN_HOLD_SEC;
+// --- fight-league --- (Fight League's verdict is held for `flWinHoldMs()`: 3 s, --- heavy-rules --- 1.5 s from the last blow under the heavy rules)
 /** --- land-claim --- How long Land Claim's verdict – DOMINATION / SUCH A CLOSE BATTLE / "[name] claims the most", the winner banner and its confetti – plays before the end screen covers it (a recording keeps it). */
 const LAND_CLAIM_FINISH_HOLD_MS = 3000;
 
@@ -306,7 +304,7 @@ function fastExportEndHolds(engine: PhysicsEngine, teamsPlay: boolean): EndHolds
           : isArenaGameMode(engine.getCurrentModeName())
             ? ARENA_WIN_HOLD_MS // --- jdm-arena-games --- the winner banner and its confetti, as the page holds them
           : engine.isFightLeagueMode()
-            ? Math.max(FIGHT_LEAGUE_WIN_HOLD_MS, flHoldEndMs(engine.getFightLeagueView()) - engine.getFightLeagueView().finishMs) // --- fight-league --- the winner banner and its confetti, as the page holds them (--- fl-overhaul --- from the finale's end, or the card's appearance after TIME!)
+            ? Math.max(flWinHoldMs(engine.getFightLeagueView()), flHoldEndMs(engine.getFightLeagueView()) - engine.getFightLeagueView().finishMs) // --- fight-league --- the winner banner and its confetti, as the page holds them (--- fl-overhaul --- from the finale's end, or the card's appearance after TIME!)
             : 0;
   // (--- end-hold --- (Lane E, E5 review) an end banner that came with the run's last step is held by the canvas itself,
   // holdsEndScreen(): no hold of its own here, so the two never add up)
@@ -2886,7 +2884,7 @@ export default function Simulator() {
           } else {
             // --- end fl-overhaul ---
             if (flWinAtRef.current === null) flWinAtRef.current = now;
-            if (now - flWinAtRef.current < FIGHT_LEAGUE_WIN_HOLD_MS) done = false;
+            if (now - flWinAtRef.current < flWinHoldMs(flv)) done = false;
           }
         } else flWinAtRef.current = null;
         // --- land-claim --- the verdict (DOMINATION / SUCH A CLOSE BATTLE / "[name] claims the most", the banner, the confetti) plays (and records) before the end screen
@@ -4352,7 +4350,7 @@ export default function Simulator() {
       // --- jdm-arena-games --- the found game plus the winner banner's hold (a capture-the-flag game that ended on time keeps its clip)
       if (isArenaGameMode(settings.mode)) update({ recordingDuration: arenaFoundClipSec(settings.mode, result.duration, ctfFinderSettings(ctfSettingsOf(settings), findDuration, findTolerance).clipSeconds) });
       // --- fight-league --- a found fight is recorded with its winner banner's hold
-      if (settings.mode === "fightLeague" && !(result.outcome && !result.finished)) update({ recordingDuration: Math.max(RANGES.recordingDuration.min, Math.ceil(result.duration + FL_FINALE_SEC + FL_WIN_HOLD_SEC)) }); // (--- fl-overhaul --- Stage 3: + the KO finale)
+      if (settings.mode === "fightLeague" && !(result.outcome && !result.finished)) update({ recordingDuration: Math.max(RANGES.recordingDuration.min, Math.ceil(result.duration + flFinaleSecOf(settings) + flWinHoldSecOf(settings))) }); // (--- fl-overhaul --- Stage 3: + the KO finale)
       // --- chord-stars --- the star set found and the drawing time that fits the clip in whole loops: the clip is the target, and
       // the run starts over with them (the restart effect's key is moved first, so the change keeps the result on the page)
       const foundStars = settings.mode === "starChords" && result.starChords ? { scStars: result.starChords.stars, scCycle: result.starChords.cycleSec } : null;
@@ -4399,7 +4397,7 @@ export default function Simulator() {
       // caption ("Who wins?" → "[winner] wins!"; a cliffhanger never answers) and the Top Text, named from the found run
       if (flClip && settings.mode === "fightLeague") {
         const view = engine.getFightLeagueView();
-        const recordingSec = flClipRecordingSec(flClip, result.duration, FL_FINALE_SEC, FL_WIN_HOLD_SEC);
+        const recordingSec = flClipRecordingSec(flClip, result.duration, flFinaleSecOf(settings), flWinHoldSecOf(settings));
         const question = t("Controls.flClipQuestion");
         const clipCaptions = flClipCaptions(flClip, { question, answer: t("Controls.flClipAnswer", { winner: CAPTION_WINNER_TOKEN }) });
         const topText = flClipTopText(view.show.kind, flClipNamesOf(view), {
@@ -4485,7 +4483,7 @@ export default function Simulator() {
         window.setTimeout(() => {
           const kind = flShowKind({ match: settings.flMatch, bestOf: settings.flBestOf });
           const base = kind === "single" ? measureFlKoSec(settings, { width: engine.config.width, height: engine.config.height }) : null;
-          const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec }) });
+          const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec }), rules: settings.flRules /* --- heavy-rules --- */ });
           if (plan.hp !== settings.flHp) update({ flHp: plan.hp });
           setFlClipPending(plan);
         }, 0);

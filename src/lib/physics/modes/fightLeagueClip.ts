@@ -1,8 +1,8 @@
 import { CAPTION_WINNER_TOKEN, defaultCaption, sanitizeCaptionText, type Caption } from "@/lib/captions";
 import type { FinderOutcome, FinderOutcomeKind } from "@/lib/simulation/outcomes";
-import type { FightLeagueView } from "./fightLeague";
+import type { FightLeagueView, FlRules } from "./fightLeague";
 import { FL_UNDERDOG, type FlShowKind } from "./fightLeagueShow";
-import { FL_INTRO_MS } from "./fightLeague";
+import { flLaunchMs } from "./fightLeague";
 
 /*
  * --- fl-overhaul --- (Stage 6) "Make a clip": the pure planning of a Fight League clip (no DOM, no clock, no random numbers).
@@ -49,9 +49,6 @@ export const FL_CLIP_CLIFF_PACE = 1.08;
 export const FL_CLIP_PACE_SEEDS: readonly number[] = [104729, 209459, 314189, 418919, 523649, 628379, 733109, 837839];
 /** A measured pace this close to the target keeps the HP as it is (no restart for a nudge). */
 export const FL_CLIP_PACE_SLACK = 0.04;
-/** The fight's KO is at least the VS card's intro into the run (s). */
-const INTRO_SEC = FL_INTRO_MS / 1000;
-
 export function isFlClipBucket(value: unknown): value is FlClipBucket {
   return typeof value === "string" && (FL_CLIP_BUCKETS as readonly string[]).includes(value);
 }
@@ -118,12 +115,14 @@ export function flMedianSec(values: readonly number[]): number | null {
 /**
  * The HP that paces a match so its median KO lands at `targetSec` (s into the run), from the median KO `baseSec` measured at
  * `hp`: the fight after the VS card scales with the HP. A whole number from 1 (the setting is uncapped above); `hp` itself when
- * the measured pace is within `FL_CLIP_PACE_SLACK` of the target, or when nothing was measured.
+ * the measured pace is within `FL_CLIP_PACE_SLACK` of the target, or when nothing was measured. --- heavy-rules --- `rules`: the
+ * fight's (absent: classic), since the KO is at least their launch (`flLaunchMs()`) into the run.
  */
-export function flPacedHp(hp: number, baseSec: number | null, targetSec: number): number {
-  if (baseSec === null || !(baseSec > INTRO_SEC + 0.05) || !(targetSec > INTRO_SEC)) return hp;
+export function flPacedHp(hp: number, baseSec: number | null, targetSec: number, rules?: FlRules): number {
+  const introSec = flLaunchMs(rules) / 1000;
+  if (baseSec === null || !(baseSec > introSec + 0.05) || !(targetSec > introSec)) return hp;
   if (Math.abs(baseSec - targetSec) <= FL_CLIP_PACE_SLACK * targetSec) return hp;
-  const k = (targetSec - INTRO_SEC) / (baseSec - INTRO_SEC);
+  const k = (targetSec - introSec) / (baseSec - introSec);
   return Math.max(1, Math.round(hp * k));
 }
 
@@ -138,6 +137,8 @@ export interface FlClipInput {
   bossWaves: number;
   /** The panel's estimate of a show's clip (s; `flShowClipEstimateSec()`). */
   showEstimateSec: number;
+  /** --- heavy-rules --- The rules the fight plays by (absent: classic). */
+  rules?: FlRules;
 }
 
 export interface FlClipPlan {
@@ -181,7 +182,7 @@ export function planFlClip(input: FlClipInput): FlClipPlan {
   }
   if (story === "cliffhanger") {
     // every side low within the clip's last second, the fight still on at its end – the clip is cut there
-    const hp = flPacedHp(input.hp, input.baseKoSec, FL_CLIP_CLIFF_PACE * clipSec);
+    const hp = flPacedHp(input.hp, input.baseKoSec, FL_CLIP_CLIFF_PACE * clipSec, input.rules);
     const outcome: FinderOutcome = { kind: "both-low-at", clipSec, atSec: clipSec - 0.5, toleranceSec: 0.5, cutWhileOn: true };
     return { bucket: input.bucket, story, kind, clipSec, window: null, hp, outcome, targetSec: clipSec, toleranceSec: 0.5, cliffhanger: true, crowned: false };
   }
@@ -189,7 +190,7 @@ export function planFlClip(input: FlClipInput): FlClipPlan {
   const toSec = round3(FL_CLIP_KO_WINDOW.to * clipSec);
   const targetSec = round3(FL_CLIP_KO_MID * clipSec);
   const toleranceSec = round3((toSec - fromSec) / 2);
-  const hp = flPacedHp(input.hp, input.baseKoSec, targetSec);
+  const hp = flPacedHp(input.hp, input.baseKoSec, targetSec, input.rules);
   const outcomeKind = flClipStoryOutcome(story);
   const outcome: FinderOutcome | null = outcomeKind === null || outcomeKind === "champion" || outcomeKind === "boss-falls-at" ? null : { kind: outcomeKind, clipSec, finishWithin: { fromSec, toSec } };
   return { bucket: input.bucket, story, kind, clipSec, window: { fromSec, toSec }, hp, outcome, targetSec, toleranceSec, cliffhanger: false, crowned: true };
@@ -200,7 +201,8 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
 /**
  * The clip a found run is recorded for (s, whole): the bucket for one match (its KO at 82–88 %, the finale and the start of the
  * winner's card after it) and for a cliffhanger (cut while every side is low); a show's whole run with its finale and the
- * winner's hold – ceil(duration + finale + hold) – when that is longer than the bucket.
+ * winner's hold – ceil(duration + finale + hold) – when that is longer than the bucket. (--- heavy-rules --- The page passes the
+ * rules' own: `flFinaleSecOf()`, `flWinHoldSecOf()`.)
  */
 export function flClipRecordingSec(plan: FlClipPlan, foundSec: number, finaleSec: number, holdSec: number): number {
   if (plan.kind === "single") return plan.clipSec;

@@ -24,6 +24,7 @@ import {
   type FlConference,
 } from "./fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the finale's time warp (pure visual maths; the rules never read it)
+import { FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAUNCH_MS, FL2_WIN_HOLD_MS } from "./fightLeagueRules2"; // --- heavy-rules ---
 import { FL_COMBO_MS, FL_DAMAGE_MERGE_MS, FL_FINALE_BANNER_MS, FL_FINALE_MS, FL_IMPACT_DAMAGE, FL_IMPACT_GAP_MS, flFinaleScale } from "./fightLeagueFx";
 // --- fl-heavy --- (Stop The World) the heavy hits' tiers and the lead turn's thresholds (visual only: EV_HEAVY, EV_TURN and the cues)
 import { FL_CRIT_FRAC, FL_TURN_FRAC, FL_TURN_GAP_MS } from "./fightLeagueFx";
@@ -920,6 +921,13 @@ export const FL_INTRO_MS = 1500;
 /** --- fl-overhaul --- (Stage 3) The VS card's cues (ms): VS, the count 3-2-1 and FIGHT! (FL_INTRO_MS stays 1500). */
 export const FL_INTRO_CUES_MS: readonly number[] = [0, 450, 800, 1150, FL_INTRO_MS];
 /**
+ * --- heavy-rules --- How long after a match's start the fighters launch, by the rules it plays (absent: classic): the VS card's
+ * FL_INTRO_MS, or FL2_LAUNCH_MS with no card, no count and no word. With a view in hand, read `view.introMs` instead.
+ */
+export function flLaunchMs(rules?: FlRules): number {
+  return rules === "heavy" ? FL2_LAUNCH_MS : FL_INTRO_MS;
+}
+/**
  * A source (a weapon of a fighter, or its abilities) cannot hit the same fighter again for this long (one touch = one hit;
  * the same volley's projectiles excepted) – the heavy kinds' window; the light kinds' is shorter (`flSourceWindowMs()`).
  */
@@ -998,6 +1006,23 @@ export const FL_LEAD = 0.5;
 export const FL_EVADE_BOOST = 0.15;
 /** The page holds the winner banner this long before the end screen (recordings keep it). */
 export const FL_WIN_HOLD_SEC = 3;
+/**
+ * --- heavy-rules --- The page's hold of the verdict (ms) by the rules the run plays: FL_WIN_HOLD_SEC, or FL2_WIN_HOLD_MS from the
+ * last blow itself (heavy rules have no slow finale). Everything that holds, counts or draws the verdict reads it here.
+ */
+export function flWinHoldMs(view: { rules?: FlRules }): number {
+  return view.rules === "heavy" ? FL2_WIN_HOLD_MS : 1000 * FL_WIN_HOLD_SEC;
+}
+/** --- heavy-rules --- The same (s) from the page's settings, for code that has no view. */
+export function flWinHoldSecOf(settings: { flRules?: FlRules }): number {
+  return flWinHoldMs({ rules: settings.flRules }) / 1000;
+}
+/** --- heavy-rules --- The KO finale a found fight's clip counts before the hold (s): FL_FINALE_SEC, 0 under the heavy rules. */
+export function flFinaleSecOf(settings: { flRules?: FlRules }): number {
+  return settings.flRules === "heavy" ? 0 : FL_FINALE_MS / 1000;
+}
+/** What the verdict's times are read from (`rules` absent: classic). */
+export type FlEndView = Pick<FightLeagueView, "finishMs" | "finale" | "byTime"> & { rules?: FlRules };
 /** --- end-sting --- (Lane E, E5 review) The root of the completion chord under the verdict's card: C3, as the win chord's key. */
 export const FL_END_CHORD_HZ = 130.8128;
 /** --- fl-overhaul --- (Stage 3) After a verdict at the time cap, TIME! plays this long before the winner's banner (or DRAW). */
@@ -1006,10 +1031,11 @@ export const FL_TIME_BANNER_MS = 900;
 /**
  * --- fl-overhaul --- (Stage 3) When the verdict's card – the winner, DRAW, DOUBLE KO – appears (simulation ms): 900 ms into a KO
  * finale, after TIME! at the cap, else at the verdict. The page holds it from flHoldStartMs() (recordings keep it).
+ * --- heavy-rules --- Under the heavy rules always at the verdict, also at the cap.
  */
-export function flWinnerShownMs(view: Pick<FightLeagueView, "finishMs" | "finale" | "byTime">): number {
+export function flWinnerShownMs(view: FlEndView): number {
   if (view.finale.from >= 0) return view.finishMs + Math.min(FL_FINALE_BANNER_MS, view.finale.until - view.finale.from); // (--- fl-overhaul --- Stage 5: an interlude's shorter finale)
-  if (view.byTime) return view.finishMs + FL_TIME_BANNER_MS;
+  if (view.byTime && view.rules !== "heavy") return view.finishMs + FL_TIME_BANNER_MS;
   return view.finishMs;
 }
 
@@ -1018,14 +1044,14 @@ export function flWinnerShownMs(view: Pick<FightLeagueView, "finishMs" | "finale
  * card is up from 900 ms into it), else when the card appears – so the card stays at least FL_WIN_HOLD_SEC in every recording,
  * and a recording of a found fight lasts its duration + FL_FINALE_SEC + FL_WIN_HOLD_SEC.
  */
-export function flHoldStartMs(view: Pick<FightLeagueView, "finishMs" | "finale" | "byTime">): number {
+export function flHoldStartMs(view: FlEndView): number {
   if (view.finale.from >= 0) return Math.max(view.finale.until, flWinnerShownMs(view));
   return flWinnerShownMs(view);
 }
 
-/** --- fl-overhaul --- (Stage 3) When the page's hold of the verdict's card ends (simulation ms): FL_WIN_HOLD_SEC after it starts. */
-export function flHoldEndMs(view: Pick<FightLeagueView, "finishMs" | "finale" | "byTime">): number {
-  return flHoldStartMs(view) + 1000 * FL_WIN_HOLD_SEC;
+/** --- fl-overhaul --- (Stage 3) When the page's hold of the verdict's card ends (simulation ms): FL_WIN_HOLD_SEC (--- heavy-rules --- `flWinHoldMs()`) after it starts. */
+export function flHoldEndMs(view: FlEndView): number {
+  return flHoldStartMs(view) + flWinHoldMs(view);
 }
 /** Most fight sounds one rendered frame plays (the strongest win; KOs and abilities always sound). --- fl-overhaul --- (Stage 4) now per 60 Hz simulation tick: `FL_TICK_CUES` (fightLeagueSound.ts). */
 export const FL_SOUNDS_PER_FRAME = FL_TICK_CUES;
@@ -3172,7 +3198,7 @@ export class FightLeagueMode implements GameMode {
       const ids = new Set(v.fighters.map((f) => f.ballId));
       ctx.setBalls(ctx.getBalls().filter((b) => !ids.has(b.id)));
     }
-    v.introMs = now + FL_INTRO_MS;
+    v.introMs = now + flLaunchMs(v.rules); // --- heavy-rules --- (500 ms under the heavy rules)
     v.slowTimeUntil = -Infinity;
     v.slowTimeTeam = -1;
     v.slowTimeFactor = 1;
@@ -3219,7 +3245,7 @@ export class FightLeagueMode implements GameMode {
     v.turnSlot = -1; // --- fl-heavy ---
     v.turnAmount = 0;
     v.turnTarget = -1;
-    v.introCue = 0;
+    v.introCue = v.rules === "heavy" ? FL_INTRO_CUES_MS.length : 0; // --- heavy-rules --- (no VS, no count, no "Fight.", in any look)
     v.winCue = false;
     this.koThisStep = false;
     this.graceUntil = -1;
@@ -3252,7 +3278,7 @@ export class FightLeagueMode implements GameMode {
     }
     this.snd.urgentCue(this.cue(null, "loopStop", { flLoop: -1 })); // --- fl-overhaul --- (Stage 4) the last fight's hums and holds stop
     this.stepIntroCues(now);
-    this.showIntroBanners(now);
+    if (v.rules !== "heavy") this.showIntroBanners(now); // --- heavy-rules --- (they stand on the VS card: the show's state is in the view)
   }
 
   /**
@@ -6952,7 +6978,7 @@ export class FightLeagueMode implements GameMode {
       return;
     }
     if (teamsAlive === 1) {
-      if (this.graceUntil < 0) this.graceUntil = now + FL_KO_GRACE_MS;
+      if (this.graceUntil < 0) this.graceUntil = now + (v.rules === "heavy" ? FL2_KO_GRACE_MS : FL_KO_GRACE_MS); // --- heavy-rules ---
       if (now >= this.graceUntil || !this.projectilesInAir(lastTeam)) this.finish(ctx, lastTeam, now, false, false);
       return;
     }
@@ -7051,7 +7077,7 @@ export class FightLeagueMode implements GameMode {
     const sh = v.show;
     if (!over) {
       sh.phase = "finale";
-      sh.phaseUntil = now + FL_INTERLUDE_FINALE_MS;
+      sh.phaseUntil = now + (this.shortInterlude() ? FL2_INTERLUDE_MS : FL_INTERLUDE_FINALE_MS); // --- heavy-rules ---
       sh.interludeMs = now;
       return;
     }
@@ -7236,6 +7262,11 @@ export class FightLeagueMode implements GameMode {
     return false;
   }
 
+  /** --- heavy-rules --- A series under the heavy rules goes from game to game with no card (FL2_INTERLUDE_MS); a bracket's and a boss rush's card stays. */
+  private shortInterlude(): boolean {
+    return this.view.rules === "heavy" && this.view.show.kind === "series";
+  }
+
   /**
    * The interlude between two matches of a show (once per 60 Hz step after a verdict that does not end it): the finale's
    * FL_INTERLUDE_FINALE_MS, then the card's `cardSec` (0: none), then the next match – the same pairing (a series' next game, a
@@ -7246,7 +7277,7 @@ export class FightLeagueMode implements GameMode {
     const sh = v.show;
     if (sh.phase === "finale" && now >= sh.phaseUntil - 1e-6) {
       sh.phase = "card";
-      sh.phaseUntil = now + 1000 * Math.max(0, this.settings.cardSec);
+      sh.phaseUntil = now + (this.shortInterlude() ? 0 : 1000 * Math.max(0, this.settings.cardSec)); // --- heavy-rules --- (no card)
       // a boss rush's boss heals `bossHeal` of its maximum HP in every interlude (shown on the card: the bar fills)
       if (sh.kind === "boss") {
         sh.healFrom = sh.bossHp;
@@ -7329,9 +7360,11 @@ export class FightLeagueMode implements GameMode {
    * --- slow-motion --- The KO finale's slow motion is on: its own switch (`flSm`) and the Slow motion switch
    * (`config.slowMotion`, link `smo=0`) both. With the master switch off the stored `flSm` is kept as it is, and the match
    * ends exactly as with `flSm=0`: the card at once, no time warp, no pitched-down sound (`cue()`'s `flSlow` follows the
-   * finale). The fighters' "slowTime" power is a rule of the fight and stays.
+   * finale). The fighters' "slowTime" power is a rule of the fight and stays. --- heavy-rules --- The heavy rules have no slow
+   * finale at all, whatever the switches say (`finale.from` stays −1).
    */
   private finaleSlowMo(): boolean {
+    if (this.view.rules === "heavy") return false;
     return this.view.settings.slowMo && this.ctxRef?.config.slowMotion !== false;
   }
 
@@ -7343,8 +7376,9 @@ export class FightLeagueMode implements GameMode {
     const v = this.view;
     if (doubleKo) this.pushBanner(FB_DOUBLE_KO, now);
     else if (byTime) {
-      this.pushBanner(FB_TIME, now);
-      if (winnerTeam < 0) this.pushBanner(FB_DRAW, now + FL_TIME_BANNER_MS);
+      const heavy = v.rules === "heavy"; // --- heavy-rules --- (the verdict stands at the cap: no word before it)
+      if (!heavy) this.pushBanner(FB_TIME, now);
+      if (winnerTeam < 0) this.pushBanner(FB_DRAW, heavy ? now : now + FL_TIME_BANNER_MS);
     } else if (winnerTeam < 0) this.pushBanner(FB_DRAW, now);
     else {
       // the last fighter to go down and where it fell

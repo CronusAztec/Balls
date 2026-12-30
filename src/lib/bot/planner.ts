@@ -17,11 +17,10 @@ import { actionSampleSec, actionTrackSteps, actionUnder, bannerUnder, stakeUnder
 import { askHookText, botRecipeById, simpleHookText, simpleLookPatch, simplePayoffText, SIMPLE_TEXT, stakeNumbersOf, TEMPLATE_LOOK, templateRecipeById, type BotLookId } from "./templates"; // --- templates ---
 import { atEndPayoffSec, FILL_OUTCOMES, outcomeRunOf, payoffWindow, strategyOutcome, type OutcomeRunFacts } from "./outcomeStrategy"; // --- templates --- (the outcome and atEnd strategies)
 // --- fl-overhaul --- (Stage 6) the Fight League recipes: the KO, the cliffhanger's both-low moment, the winner's name, the holds
-import { FL_WIN_HOLD_SEC, flBothLowNow, flRunSummary, flShowKind } from "@/lib/physics/modes/fightLeague";
+import { flBothLowNow, flFinaleSecOf, flRunSummary, flShowKind, flWinHoldSecOf } from "@/lib/physics/modes/fightLeague";
 import { CLEAR_HOLD_MS as SPIRAL_CLEAR_HOLD_MS } from "@/lib/physics/modes/spiralGlass"; // --- templates --- (AI studio step 3)
 import { END_HOLD_MS as SONG_RING_END_HOLD_MS } from "@/lib/physics/modes/songRing"; // --- song-ring ---
 import { resolveSandPlateSettings, sandPlateChordSec, sandPlateCycleSec } from "@/lib/physics/modes/sandPlate"; // --- sand-plate ---
-import { FL_FINALE_SEC } from "@/lib/physics/modes/fightLeagueFx";
 import { BANNER_WITH_PAYOFF_SEC, endBannersIn } from "@/lib/crew/hudFlags"; // --- templates --- (AI studio step 4) a mode's own ending
 import { endBannerHoldMs } from "@/lib/endHold"; // --- end-hold ---
 import { mazeBallName } from "@/lib/physics/modes/maze"; // --- templates --- (AI studio step 4) the maze's balls go by their colours
@@ -700,7 +699,7 @@ export function endHoldsSec(s: SimulatorSettings, captioned = s.captions.length 
   let pre = 0;
   if (s.mode === "stringBattle") pre = HOLD_SEC.stringBattle;
   else if (s.mode === "battle" || s.mode === "ctf") pre = HOLD_SEC.arena;
-  else if (s.mode === "fightLeague") pre = FL_FINALE_SEC + FL_WIN_HOLD_SEC; // --- fl-overhaul --- (Stage 6) the KO finale and the winner's card
+  else if (s.mode === "fightLeague") pre = flFinaleSecOf(s) + flWinHoldSecOf(s); // --- fl-overhaul --- (Stage 6) the KO finale and the winner's card (--- heavy-rules --- by the fight's rules)
   const teamsPlay = s.teams.length > 0 && ["classic", "multiply", "lines", "grow", "shatter", "colorMatch"].includes(s.mode);
   const post = Math.max(teamsPlay ? HOLD_SEC.teams : 0, s.mode === "multipliers" ? HOLD_SEC.multipliers : 0, banner);
   return pre + post + HOLD_SEC.stop;

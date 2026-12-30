@@ -110,6 +110,9 @@ describe("the end banner's hold", () => {
     // with a roster the longest hold plays: the teams' 3 s banner
     expect(endHoldsSec({ ...defaultSettings("shatter"), teams: [{ name: "A", color: "#fff" }] as unknown as SimulatorSettings["teams"] })).toBe(3.5);
     expect(endHoldsSec(defaultSettings("classic"))).toBe(0.5);
+    // --- heavy-rules --- Fight League: the slow finale, the card and the stop; under the heavy rules the clip ends 2.0 s after the last blow
+    expect(endHoldsSec(defaultSettings("fightLeague"))).toBeCloseTo(1.2 + 3 + 0.5, 9);
+    expect(endHoldsSec({ ...defaultSettings("fightLeague"), flRules: "heavy" })).toBe(2);
   });
 
   /**
