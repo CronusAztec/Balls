@@ -755,6 +755,14 @@ const CHEVRONS_H = 0.65;
 const OVER = 1.17;
 const OVER_CREST = 1.45;
 
+/** How far a name tag reaches from the body it stands under, or over at the arena's foot (radii; 0: no tag. Its places are `HouseBodies.drawTag()`'s). */
+function tagReach(view: FightLeagueView, field: FlField, f: FlFighter, over: boolean): number {
+  if (view.settings.tags !== "on" && (view.settings.tags === "off" || view.fighters.length < 3)) return 0;
+  const size = Math.max(0.5, (0.024 * field.sqSide) / Math.max(1e-6, field.dk || 1) / f.r);
+  if (f.y + (1.2 + size) * f.r > field.cy + field.half !== over) return 0;
+  return over ? 1.85 + 0.75 * size : 1.3 + size;
+}
+
 /** The room over `f` for a sign of `h` radii (px; below 0: the arena's top is too near). */
 function roomOver(fr: FlFrame, field: FlField, f: FlFighter, h: number): number {
   const dx = fr.x(f) - field.cx;
@@ -896,12 +904,12 @@ class Signs {
     if (slot >= 0 && slot < FL_MAX_SLOTS) this.healUntil[slot] = t + HEAL_MS;
   }
 
-  /** The foot of a sign of `h` radii at `f`: over the body, or under it where the arena's top is too near – until there is room and to spare, or it would jump at the wall. */
-  private footOf(fr: FlFrame, field: FlField, f: FlFighter, h: number): number {
+  /** The foot of a sign of `h` radii at `f`: over the body, or under it where the arena's top is too near – until there is room and to spare, or it would jump at the wall –, and beyond the name tag there. */
+  private footOf(fr: FlFrame, view: FightLeagueView, field: FlField, f: FlFighter, h: number): number {
     const room = roomOver(fr, field, f, h);
     if (room < 0) this.under[f.slot] = 1;
     else if (room > 0.5 * f.r) this.under[f.slot] = 0;
-    return fr.y(f) + (this.under[f.slot] ? OVER + h : -overOf(f)) * f.r;
+    return fr.y(f) + (this.under[f.slot] ? Math.max(OVER, tagReach(view, field, f, false)) + h : -Math.max(overOf(f), tagReach(view, field, f, true))) * f.r;
   }
 
   draw(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField): void {
@@ -921,7 +929,7 @@ class Signs {
       const healed = now < this.healUntil[f.slot];
       if (!strong && !healed) continue;
       // (both at once stand one over the other)
-      const foot = this.footOf(fr, field, f, (strong ? CHEVRONS_H : 0) + (healed ? PLUS_H + (strong ? 0.12 : 0) : 0));
+      const foot = this.footOf(fr, view, field, f, (strong ? CHEVRONS_H : 0) + (healed ? PLUS_H + (strong ? 0.12 : 0) : 0));
       if (strong) drawChevrons(ctx, x, foot, f.r);
       if (healed) drawPlus(ctx, x, foot - (strong ? CHEVRONS_H + 0.12 : 0) * f.r, f.r);
     }

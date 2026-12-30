@@ -755,6 +755,24 @@ describe("an ability", () => {
     }
   });
 
+  it("keeps the chevrons clear of a name tag, under a body at the top and over one at the foot of the arena", () => {
+    const s = quiet();
+    Object.assign(s.a, { dmgMulUntil: s.now + 1000, dmgMul: 1.5 });
+    const size = Math.max(0.5 * s.a.r, (0.024 * s.field.sqSide) / (s.field.dk || 1));
+    const at = (y: number, tags: "on" | "off") => {
+      s.a.y = y;
+      (s.view.settings as { tags: string }).tags = tags;
+      return span(fills(s.at(0, "drawSigns"))[0]);
+    };
+    const top = s.field.cy - s.field.half + 1.2 * s.a.r;
+    const foot = s.field.cy + s.field.half - 1.2 * s.a.r;
+    expect(at(top, "on").top).toBeGreaterThan(top + 1.2 * s.a.r + size);
+    expect(at(top, "off").top).toBeLessThan(top + 1.2 * s.a.r + size);
+    at(s.field.cy, "off");
+    expect(at(foot, "on").bottom).toBeLessThan(foot - 1.75 * s.a.r - 0.7 * size);
+    expect(at(foot, "off").bottom).toBeGreaterThan(foot - 1.75 * s.a.r);
+  });
+
   it("closes corner brackets round a fighter that is frozen, choked, trapped or pinned", () => {
     for (const how of [{ frozenUntil: Infinity }, { heldBy: 0 }, { pinUntil: Infinity }]) {
       const s = quiet();
