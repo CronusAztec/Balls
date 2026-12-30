@@ -10,11 +10,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import type { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HOUSE_BEND, HOUSE_CHIP_MS, HOUSE_CRACKS, HOUSE_NUMBER_MS, HOUSE_WEDGE_MS, designPx, houseNumberPx, houseNumberText, type HouseFx } from "@/components/simulator/fightLeague/houseFx";
+import type { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { CLIP, clipMix } from "@/lib/clipLook";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
-import { EV_BLOCK, EV_CLASH, EV_POP, EV_RIM, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, type FightLeagueView } from "@/lib/physics/modes/fightLeague";
+import { EV_BLOCK, EV_CLASH, EV_POP, EV_RIM, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, PK_ABILITY, PK_BOMB, PK_CARD, PK_HAMMER, PK_SHOT, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
+import { FL_SHAPES, FL_SUMMON_SHAPES, type FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { fakeCanvas, fakeDocument, type FakeContext } from "./fakeCanvas";
@@ -99,7 +101,7 @@ function recorder(): { ctx: FakeContext; g: CanvasRenderingContext2D; drawn: Dra
   return { ctx, g: ctx as unknown as CanvasRenderingContext2D, drawn };
 }
 
-type Inner = { begin(view: FightLeagueView, o: FightLeagueRenderOptions): void; fr: FlFrame; houseFx: HouseFx; frameKey: string };
+type Inner = { begin(view: FightLeagueView, o: FightLeagueRenderOptions): void; fr: FlFrame; houseFx: HouseFx; houseShots: HouseProjectiles; frameKey: string };
 const options = (o: Partial<FightLeagueRenderOptions> = {}): FightLeagueRenderOptions => ({ dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS, ...o });
 
 const engineOf = (query: string, seed: number): PhysicsEngine => {
@@ -434,10 +436,132 @@ describe("the damage number", () => {
   });
 });
 
+describe("the shots in the house look", () => {
+  /** A match a second old with an empty air, and one shot put into it by hand. */
+  function range(still = false) {
+    const s = stage(HEAVY, still);
+    for (const p of s.view.projectiles) p.active = false;
+    const [f] = s.view.fighters;
+    const fly = (p: Partial<FlProjectile>): FlProjectile => {
+      const q = s.view.projectiles[0];
+      Object.assign(q, { active: true, kind: PK_ABILITY, owner: 0, shape: "orb", x: 200, y: 210, vx: 200, vy: 0, r: 6, weapon: -1, spin: 0, ret: 0, giant: 0, born: s.view.timeMs - 500 }, p);
+      return q;
+    };
+    const drawn = (part: "drawShots" | "drawUnder" = "drawShots") => {
+      const rec = recorder();
+      const inner = s.layer as unknown as Inner;
+      beginHouse(450, "#e9e7e0", "#0b0b0d", s.view.timeMs);
+      inner.frameKey = "";
+      inner.begin(s.view, options({ reducedMotion: still }));
+      const n = inner.houseShots[part](rec.g, inner.fr, s.view);
+      endHouse();
+      expect(rec.ctx.calls.filter((c) => c.name === "save").length).toBe(rec.ctx.calls.filter((c) => c.name === "restore").length);
+      return { drawn: rec.drawn, n };
+    };
+    const shape = (name: FlShape, pr: number, form: 1 | 2 | 3, angle = 0, x = 0, y = 0) => {
+      const rec = recorder();
+      const inner = s.layer as unknown as Inner;
+      inner.fr.shot(rec.g, name, pr, "#123456", { ...f, slot: f.slot, r: f.r, form } as FlFighter, x, y, angle, 1);
+      return rec.drawn;
+    };
+    s.at(0, "drawFloor");
+    return { ...s, f, fly, drawn, shape };
+  }
+  const outline = (d: Drawn[]) => d.filter((q) => q.kind === "fill").map((q) => q.points.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]));
+  const extent = (d: Drawn[]) => Math.max(...d.filter((q) => q.kind === "fill").flatMap((q) => q.points.map(([x, y]) => Math.hypot(x, y))));
+
+  it("draws every shape at every form, flat, in the look's and its owner's colours, and grows it with its radius alone", () => {
+    const t = range();
+    const allowed = new Set<unknown>();
+    const main = (t.layer as unknown as Inner).fr.inks[0].main;
+    const second = (t.layer as unknown as Inner).fr.inks[0].second;
+    for (const c of [main, second, CLIP.bone, CLIP.ground, CLIP.amber]) allowed.add(c);
+    for (const [a, b, k] of [[main, CLIP.bone, 0.12], [main, CLIP.ground, 0.62], [second, CLIP.ground, 0.45]] as const) allowed.add(clipMix(a, b, k));
+    for (const name of FL_SHAPES) {
+      const forms = ([1, 2, 3] as const).map((form) => t.shape(name, 5, form));
+      for (const d of forms) {
+        expect(d.filter((q) => q.kind === "fill").length, name).toBeGreaterThan(0);
+        expect(d.every((q) => q.kind === "fill" || (q.kind === "stroke" && q.colour === CLIP.ground)), name).toBe(true);
+        for (const q of d) expect(allowed.has(q.colour), `${name} ${String(q.colour)}`).toBe(true);
+        expect(extent(d), name).toBeGreaterThan(4);
+      }
+      expect(extent(t.shape(name, 8, 1)) / extent(forms[0]), name).toBeCloseTo(1.6, 5);
+      if (FL_SUMMON_SHAPES.includes(name)) continue;
+      // a form shows in the outline, not only in the size
+      expect(outline(forms[1]), name).not.toEqual(outline(forms[0]));
+      expect(outline(forms[2]), name).not.toEqual(outline(forms[1]));
+    }
+  });
+
+  it("throws the very object that was in orbit, at the size the hit test has", () => {
+    const t = range();
+    for (const [name, r] of [["dagger", 5], ["dagger", 8], ["card", 5], ["shuriken", 5], ["batarang", 5]] as const) {
+      t.fly({ kind: PK_CARD, shape: name, r, spin: 0.7 });
+      const { drawn, n } = t.drawn();
+      expect(n).toBe(1);
+      const angle = name === "dagger" ? 0 : 0.7;
+      const held = t.shape(name, r, 1, angle, 200, 210);
+      expect(outline(drawn).slice(-outline(held).length), name).toEqual(outline(held));
+    }
+    // the weapon itself, turning, whatever the shot's own shape says; and 1.6 times its size when it carries a giant hit
+    t.fly({ kind: PK_HAMMER, shape: "hammer", weapon: 0, r: 12, spin: 1.1 });
+    expect(outline(t.drawn().drawn)).toEqual(expect.arrayContaining(outline(t.shape("hammer", 12, 1, 1.1, 200, 210))));
+    t.fly({ kind: PK_HAMMER, shape: "hammer", weapon: 0, r: 12, spin: 1.1, giant: 2 });
+    expect(outline(t.drawn().drawn)).toEqual(expect.arrayContaining(outline(t.shape("hammer", 19.2, 1, 1.1, 200, 210))));
+  });
+
+  it("keeps the light above: the halves of a thing swap when it turns over, and a car stays on its wheels", () => {
+    const t = range();
+    const lit = (d: Drawn[]) => d.filter((q) => q.kind === "fill" && q.colour === CLIP.bone).flatMap((q) => q.points.map((p) => p[1]));
+    for (const angle of [0, Math.PI]) expect(Math.min(...lit(t.shape("ice", 5, 1, angle)))).toBeLessThan(-3);
+    for (const angle of [0, Math.PI]) expect(Math.max(...lit(t.shape("ice", 5, 1, angle)))).toBeLessThan(0.01);
+    for (const angle of [0, Math.PI]) expect(Math.max(...lit(t.shape("car", 5, 1, angle)))).toBeGreaterThan(3);
+  });
+
+  it("puts one flat wedge behind a shot, no longer than the way it has flown, and none behind one that hangs in the air", () => {
+    const t = range();
+    const colour = clipMix((t.layer as unknown as Inner).fr.inks[0].main, CLIP.ground, 0.45);
+    const tail = (p: Partial<FlProjectile>) => {
+      t.fly(p);
+      return t.drawn().drawn.filter((q) => q.colour === colour && q.points.length === 3 && q.shapes === 1);
+    };
+    const [one, ...more] = tail({ kind: PK_SHOT, shape: "bullet", r: 3, vx: 300 });
+    expect(more).toEqual([]);
+    expect(one.points[1][0]).toBeCloseTo(200 - 7 * 3, 5);
+    expect(tail({ kind: PK_SHOT, shape: "bullet", r: 3, vx: 300, born: t.view.timeMs - 30 })[0].points[1][0]).toBeCloseTo(200 - 9, 5);
+    expect(tail({ kind: PK_SHOT, shape: "bullet", r: 3, vx: 5 })).toEqual([]);
+    expect(tail({ kind: PK_SHOT, shape: "bullet", r: 3, vx: 300, born: t.view.timeMs + 50 })).toEqual([]);
+  });
+
+  it("marks where a bomb comes down on the floor and lifts the bomb over its shadow, under reduced motion too", () => {
+    for (const still of [false, true]) {
+      const t = range(still);
+      const now = t.view.timeMs;
+      const p = t.fly({ kind: PK_BOMB, shape: "grenade", x1: 260, y1: 250, splash: 40, lift: 30, flyFrom: now - 200, flyUntil: now + 200, fuseMs: 500, fuseUntil: -1 });
+      const main = (t.layer as unknown as Inner).fr.inks[0].main;
+      const floor = t.drawn("drawUnder").drawn;
+      const rings = floor.filter((q) => q.kind === "stroke" && q.colour === main);
+      expect(rings.length).toBe(1);
+      expect(rings[0].points[1][0]).toBeCloseTo(300, 5);
+      expect(floor.filter((q) => q.kind === "fill" && q.colour === CLIP.hatch)[0].points[0][1]).toBeCloseTo(210, 5);
+      expect(flBombHeight(p, now)).toBeCloseTo(30, 5);
+      const { drawn, n } = t.drawn();
+      expect(n).toBe(1);
+      expect(outline(drawn)).toEqual(outline(t.shape("grenade", 6, 1, 0, 200, 180)));
+      // the fuse burns: a second ring closes on it
+      Object.assign(p, { flyFrom: now - 600, flyUntil: now - 250, fuseUntil: now + 250 });
+      const closing = t.drawn("drawUnder").drawn.filter((q) => q.kind === "stroke" && q.colour === main);
+      expect(closing.length).toBe(2);
+      expect(closing[1].points[1][0] - 260).toBeCloseTo((40 + 6) / 2, 5);
+    }
+  });
+});
+
 describe("a whole fight in the house look", () => {
   for (const [name, query, reducedMotion] of [
     ["a heavy duel", HEAVY, false],
     ["a classic duel", `${PLATE}&fl1=goku&fl2=naruto`, false],
+    ["bombs and a bow, reduced motion", `${PLATE}&flRu=heavy&fl1=peely&fl2=bugsbunny&fl3=legolas&fl4=joker&flM=ffa4&flHp=140&r=12`, true],
     ["four at once, reduced motion", `${HEAVY}&flM=ffa4&fl3=ironman&fl4=hulk`, true],
   ] as const) {
     it(`stays within the draw budgets, flat, and writes no word over the arena: ${name}`, { timeout: 120_000 }, () => {
