@@ -7,6 +7,28 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.23.0 · 2026-12-30
+
+A ball video guide with sources, and new tools for posting
+
+### New
+
+- The ball video guide is rewritten. It has six steps, each with its tool and its dated sources, and says what nobody knows.
+- Same run, other opening exports the run again with a second line at the top. The run stays the same, so you can compare the two openings.
+- Publish can save a cover picture from the finished clip. It is taken before the result is on screen.
+- A clip that stops before its run ends now says so on its result, with a link to Clip check.
+
+### Improved
+
+- In Publish, the title and caption of a clip start with the question it shows. The post gets no more than five hashtags unless you type more.
+- Publish shows a platform's rule when your clip meets it, such as a reel over 3 minutes. The notes never stop a post.
+- Make me a clip now looks for a run whose winner is not clear early, in modes where sides compete.
+- The Clip planner says that its posting times are a starting point, and tells you when all its clips share one template.
+
+### Fixed
+
+- The Clip editor no longer covers or crops out the question of a clip that already shows one.
+
 ## Website 1.22.0 · 2026-12-29
 
 A light site, a calmer studio and a new look for clips

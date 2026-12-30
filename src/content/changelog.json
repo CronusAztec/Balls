@@ -1,6 +1,91 @@
 {
   "releases": [
     {
+      "id": "site-1-23-0",
+      "product": "site",
+      "version": "1.23.0",
+      "date": "2026-12-30",
+      "headline": {
+        "en": "A ball video guide with sources, and new tools for posting",
+        "pl": "Poradnik o filmach z piłką i nowe narzędzia do publikacji",
+        "es": "Guía de vídeos de pelotas y nuevas opciones para publicar"
+      },
+      "items": [
+        {
+          "kind": "new",
+          "text": {
+            "en": "The ball video guide is rewritten. It has six steps, each with its tool and its dated sources, and says what nobody knows.",
+            "pl": "Poradnik o filmach z piłką jest napisany od nowa. Ma sześć kroków, każdy z narzędziem i źródłami z datą, i mówi też, czego nikt nie wie.",
+            "es": "La guía de vídeos de pelotas está reescrita. Tiene seis pasos, cada uno con su herramienta y sus fuentes con fecha, y dice también lo que nadie sabe."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Same run, other opening exports the run again with a second line at the top. The run stays the same, so you can compare the two openings.",
+            "pl": "Ten sam przebieg, inny początek eksportuje przebieg jeszcze raz, z drugim zdaniem na górze. Sam przebieg się nie zmienia, więc możesz porównać oba początki.",
+            "es": "La misma partida, otro comienzo exporta la partida otra vez con una segunda frase arriba. La partida no cambia, así que puedes comparar los dos comienzos."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Publish can save a cover picture from the finished clip. It is taken before the result is on screen.",
+            "pl": "Sekcja Publikuj zapisuje okładkę z gotowego klipu. To klatka sprzed pokazania wyniku.",
+            "es": "Publicar puede guardar una portada del clip terminado. Es un fotograma anterior al resultado."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "A clip that stops before its run ends now says so on its result, with a link to Clip check.",
+            "pl": "Jeśli klip urywa się przed końcem przebiegu, mówi o tym jego wynik, z linkiem do Sprawdzenia klipu.",
+            "es": "Si un clip se corta antes de que termine la partida, su resultado lo dice y enlaza con Revisión del clip."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "In Publish, the title and caption of a clip start with the question it shows. The post gets no more than five hashtags unless you type more.",
+            "pl": "W sekcji Publikuj tytuł i opis klipu zaczynają się od pytania, które w nim widać. Post ma najwyżej pięć hashtagów, chyba że wpiszesz więcej.",
+            "es": "En Publicar, el título y el texto de un clip empiezan con la pregunta que muestra. La publicación lleva cinco hashtags como máximo, salvo que escribas más."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Publish shows a platform's rule when your clip meets it, such as a reel over 3 minutes. The notes never stop a post.",
+            "pl": "Sekcja Publikuj podaje regułę platformy, gdy dotyczy ona twojego klipu, na przykład rolki dłuższej niż 3 minuty. Te uwagi niczego nie blokują.",
+            "es": "Publicar muestra la regla de una plataforma cuando afecta a tu clip, por ejemplo un reel de más de 3 minutos. Estas notas nunca impiden publicar."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Make me a clip now looks for a run whose winner is not clear early, in modes where sides compete.",
+            "pl": "Zrób mi klip szuka teraz przebiegu, w którym zwycięzca nie jest znany zbyt wcześnie. Dotyczy to trybów z rywalizacją.",
+            "es": "Hazme un clip busca ahora una partida cuyo ganador no se sepa pronto, en los modos donde hay rivales."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The Clip planner says that its posting times are a starting point, and tells you when all its clips share one template.",
+            "pl": "Planer klipów mówi, że podane godziny publikacji to tylko punkt wyjścia, i daje znać, gdy wszystkie klipy mają ten sam szablon.",
+            "es": "El Planificador de clips avisa de que sus horas de publicación son un punto de partida y de cuándo todos los clips comparten plantilla."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The Clip editor no longer covers or crops out the question of a clip that already shows one.",
+            "pl": "Edytor klipów nie zasłania już ani nie przycina pytania w klipie, który je pokazuje.",
+            "es": "El Editor de clips ya no tapa ni recorta la pregunta de un clip que la muestra."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-22-0",
       "product": "site",
       "version": "1.22.0",
