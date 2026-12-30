@@ -124,7 +124,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
     if (clean !== s.flEntrants) update({ flEntrants: clean });
   };
   const num = (field: "flBestOf" | "flBracketSize" | "flBossWaves" | "flBossHp" | "flBossHeal" | "flCardSec" | "flBoutCap" /* --- unlimited-sizes --- */) => (v: number) => update({ [field]: flPanelValue(field, v) } as Partial<SimulatorSettings>);
-  const estimate = kind === "single" ? 0 : flShowClipEstimateSec({ kind, bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec });
+  const estimate = kind === "single" ? 0 : flShowClipEstimateSec({ kind, bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, rules: s.flRules /* --- heavy-rules --- */ });
   return (
     <div className="space-y-3" data-testid="fl-shows" data-fl-show-kind={kind}>
       <Searchable search={search} matches={matches} labelKey="flShows">

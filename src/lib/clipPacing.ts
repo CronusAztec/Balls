@@ -465,10 +465,11 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   // Drop's), so another run keeps the page's 30 and a reload, a card, a theme or a glow keeps the look's.
   // Fight League's link base, which its start look, card and Thunder Duel play (the duel's 25 s clip and its stage and arena
   // style are the picture's): Thor against Loki, one bout, the KO finale's slow motion on – it is part of the run's length
+  // (--- heavy-rules --- measured under the classic rules, so the heavy ones, another run, keep the page's 30 until they are)
   fightLeague: [
     {
       look: "link",
-      run: { flFighterA: "thor", flFighterB: "loki", flMatch: "1v1", flBestOf: 1, flHp: 100, flTimeCap: 90, flBoutCap: 45, flArena: "square", flSeek: 1.1, flSuddenDeath: true, flSlowMo: true, slowMotion: true, flSpeedA: 1, flSpeedB: 1, flDamageA: 1, flDamageB: 1, flAttackA: 1, flAttackB: 1, flCastA: 1, flCastB: 1 },
+      run: { flFighterA: "thor", flFighterB: "loki", flMatch: "1v1", flBestOf: 1, flHp: 100, flTimeCap: 90, flBoutCap: 45, flArena: "square", flSeek: 1.1, flSuddenDeath: true, flSlowMo: true, slowMotion: true, flRules: "classic", flSpeedA: 1, flSpeedB: 1, flDamageA: 1, flDamageB: 1, flAttackA: 1, flAttackB: 1, flCastA: 1, flCastB: 1 },
       sec: 17,
     }, // (22 of 80, in Chromium 21; 30 s: 0) KO at 10.5–19.1 s, median 16.2 s
   ],

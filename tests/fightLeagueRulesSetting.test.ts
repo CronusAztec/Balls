@@ -14,7 +14,7 @@ import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_FL_HOUSE_LABELS } from "@/components/simulator/fightLeague/house";
 import { FL_SOUND_SETS, NO_FL_CLIPS, resolveFlSound, type FlClipLookup } from "@/lib/audio/flSoundResolve";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { clipPacingDefaults, clipStartSettings } from "@/lib/clipPacing";
+import { clipPacingDefaults, clipPacingFindSec, clipStartSettings } from "@/lib/clipPacing";
 import { PROMPT_HIDDEN, assistantSettings, validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
 import {
   DEFAULT_FIGHT_LEAGUE_SETTINGS,
@@ -51,6 +51,7 @@ import {
 } from "@/lib/physics/modes/fightLeague";
 import { flBannerSchedule } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER } from "@/lib/physics/modes/fightLeagueRoster";
+import { flShowClipEstimateSec, type FlShowKind } from "@/lib/physics/modes/fightLeagueShow";
 import { flSettingsTableMarkdown, flUrlField } from "@/lib/physics/modes/fightLeagueDocs";
 import {
   FL2_ABILITY_DAMAGE_K,
@@ -425,6 +426,34 @@ describe("the blows ring", () => {
       engine.initFightLeague();
       expect([view.blowSerial, view.blows.every((b) => b.slot === -1)]).toEqual([0, true]);
     }
+  });
+});
+
+describe("heavy rules: the lengths the page plans with", () => {
+  const show = (kind: FlShowKind, rules?: "classic" | "heavy", cardSec = 2.5) => flShowClipEstimateSec({ kind, bestOf: kind === "series" ? 3 : 1, bracketSize: 8, bossWaves: 5, cardSec, rules });
+
+  it("counts a show's launch, interludes and hold by its rules", () => {
+    // the classic numbers, as they always were
+    for (const rules of [undefined, "classic"] as const) {
+      expect(show("series", rules)).toBeCloseTo(2.5 * 18.5 + 1.5 * 3.3 + 4.2, 9);
+      expect(show("bracket", rules)).toBeCloseTo(7 * 18.5 + 6 * 3.3 + 4.2, 9);
+      expect(show("boss", rules)).toBeCloseTo(5 * 18.5 + 4 * 3.3 + 4.2, 9);
+    }
+    // a series has no card and 0.7 s from game to game, a bracket and a boss run keep the finale's time and their card
+    expect(show("series", "heavy")).toBeCloseTo(2.5 * 17.5 + 1.5 * 0.7 + 1.5, 9);
+    expect(show("series", "heavy", 9)).toBe(show("series", "heavy"));
+    expect(show("bracket", "heavy")).toBeCloseTo(7 * 17.5 + 6 * 3.3 + 1.5, 9);
+    expect(show("boss", "heavy")).toBeCloseTo(5 * 17.5 + 4 * 3.3 + 1.5, 9);
+    expect([show("single"), show("single", "heavy")]).toEqual([0, 0]);
+    // the panel and the page hand the rules over
+    for (const file of ["Simulator.tsx", "sections/FightLeagueShowsSection.tsx"]) {
+      const code = fs.readFileSync(path.join(process.cwd(), "src/components/simulator", file), "utf8");
+      expect(/flShowClipEstimateSec\(\{[^}]*rules: \w+\.flRules/.test(code), file).toBe(true);
+    }
+  });
+
+  it("keeps the Find length measured on classic fights to classic fights", () => {
+    expect(["mode=fightLeague", "mode=fightLeague&flRu=classic", PLATE, "mode=fightLeague&flRu=heavy", `${PLATE}&flRu=heavy`].map((query) => clipPacingFindSec(read(query)))).toEqual([17, 17, 17, 30, 30]);
   });
 });
 
