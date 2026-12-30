@@ -103,7 +103,7 @@ describe("the fighters of the panel", () => {
     expect(html).toContain("Hammer, Thunder Strike");
     expect(html).toContain('aria-label="Loki Daggers, Illusion. Choose fighter B"');
     expect(html).toContain('data-testid="fl-swap"');
-    expect((html.match(/<canvas/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((html.match(/data-fl-still="/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(panel(fight({ flMatch: "1v1" }), { locale: "pl" })).toContain("Młot, Thunder Strike");
     const six = panel(fight({ flMatch: "bracket" }));
     for (const slot of "ABCDEF") expect(six).toContain(`data-testid="fl-fighter-${slot}"`);

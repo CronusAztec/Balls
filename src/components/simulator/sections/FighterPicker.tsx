@@ -9,7 +9,7 @@ import { cx } from "@/components/ui/cx";
 import { FL_RANDOM, flRandomToken, isFlSlotValue, parseFlRandom } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_CONFERENCE_IDS, FL_ROSTER, customFightersVersion, subscribeCustomFighters, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { flTypeAhead, searchFighters } from "@/lib/physics/modes/fightLeagueSearch";
-import { drawFighterStill } from "../fightLeague/houseBodies";
+import { fighterPicture } from "../fightLeague/stillPicture";
 import { FL_GROUP_IDS, FL_GROUP_LABELS, flGroupFighters, flGroupOfValue, flGroupRandoms, flWeaponWords, type FlGroup } from "./fightLeaguePanel";
 
 /*
@@ -85,16 +85,9 @@ function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: number 
 
 /** A fighter drawn as the clip draws it, `size` px square (`flip`: its weapon to the left; `fluid`: as wide as its box, sharp up to `size`); a "?" for a random pick. */
 export function FighterStill({ row, size, flip = false, fluid = false }: { row: FlFighterRow | null; size: number; flip?: boolean; fluid?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const canvas = ref.current;
-    const ctx = row && canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(size * dpr);
-    canvas.height = Math.round(size * dpr);
-    ctx.setTransform(flip ? -dpr : dpr, 0, 0, dpr, flip ? canvas.width : 0, 0);
-    drawFighterStill(ctx, row, size);
+    if (row && ref.current) ref.current.style.backgroundImage = fighterPicture(row, Math.round(size * Math.min(window.devicePixelRatio || 1, 2)), flip);
   }, [row, size, flip]);
   const box = fluid ? { width: "100%", aspectRatio: "1" } : { width: size, height: size };
   if (!row) {
@@ -106,7 +99,7 @@ export function FighterStill({ row, size, flip = false, fluid = false }: { row: 
       </span>
     );
   }
-  return <canvas ref={ref} aria-hidden="true" className="block shrink-0" style={box} />;
+  return <span ref={ref} aria-hidden="true" className="block shrink-0 bg-[length:100%_100%] bg-no-repeat" style={box} data-fl-still={row.id} />;
 }
 
 /** The name of a random pick ("Random · Anime"), and the words for what a fighter carries. */
