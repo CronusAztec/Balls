@@ -2,10 +2,11 @@
  * --- heavy-rules --- The fighters' weapons in the house look (the theme "plate"): every kind in two flat tones and three forms.
  * Drawn in place of weapons.ts while `fr.house` is on, under either rules.
  *
- * Owner: lane `fighters`. The swung, thrust and worn weapons are drawn here; the held and the orbiting ones still hand over to
- * today's painter (`old`), and the last of them takes the constructor's argument out.
+ * Owner: lane `fighters`. The swung, thrust and worn weapons (`houseSwung()`) are as long as the rules reach; the held ones
+ * (`houseHeld()`) hit with what they shoot, so their size is the form's alone. What orbits or lies in the hand to be thrown is the
+ * shot itself (`fr.shot()`).
  *
- * How a weapon is drawn: a list of flat parts in the fighter's radii (`houseSwung()`), compiled once for its form, length and size and
+ * How a weapon is drawn: a list of flat parts in the fighter's radii, compiled once for its form, length and size and
  * replayed every frame – first an edge of the ground colour round all of them, which cuts the weapon out of what is behind it, then
  * each in one tone (`houseTones()`): the lit side bone, the far side the owner's colour, the grips its second colour.
  *
@@ -32,11 +33,10 @@
 import type { FightLeagueView, FlFighter, FlWeaponState } from "@/lib/physics/modes/fightLeague";
 import { EV_TRANSFORM, punchExtension, whipExtension } from "@/lib/physics/modes/fightLeague";
 import { FL_MAX_SLOTS } from "@/lib/physics/modes/fightLeagueFx";
-import type { FlWeaponKind } from "@/lib/physics/modes/fightLeagueRoster";
 import { CLIP } from "@/lib/clipLook";
 import type { FlFrame } from "./frame";
 import { colourGap, mixColour, type FlHouseInk } from "./houseColour";
-import { TWO_PI } from "./sprites";
+import { TWO_PI, hash } from "./sprites";
 import type { FlWeaponsPainter } from "./weapons";
 
 // --- the drawing kit: flat parts in the fighter's own radii (1 = its radius, the ball's middle at 0, the weapon along +x)
@@ -54,6 +54,8 @@ const T_ARM = 8;
 const T_LIGHT = 9;
 const T_BONE = 10;
 const T_GROUND = 11;
+const T_FIRE = 12;
+const T_EMBER = 13;
 
 /** A path compiled to moves, lines, quadratics, cubics and closes: `at` holds the points in order, so a frame replays it and makes nothing. */
 export interface HousePath {
@@ -204,7 +206,8 @@ export interface HouseTones {
 /** The tones of a fighter's weapons in `ink`, `fade` of the way (0 to 1) to the ground: the lit side bone, the far side the owner's own colour, the grips the second colour. */
 export function houseTones(ink: FlHouseInk, fade = 0): HouseTones {
   const { ground, bone } = CLIP;
-  const light = colourGap(ink.second, bone) < 0.13 ? ink.main : ink.second;
+  // (what glows – a light blade, an orb, a lens – is the second colour, unless that is lost beside the bone or on the ground)
+  const light = colourGap(ink.second, bone) < 0.13 || colourGap(ink.second, ground) < 0.36 ? ink.main : ink.second;
   const list = [
     bone,
     mixColour(ink.main, bone, 0.12),
@@ -218,6 +221,8 @@ export function houseTones(ink: FlHouseInk, fade = 0): HouseTones {
     light,
     bone,
     ground,
+    CLIP.vermilion,
+    CLIP.amber,
   ].map((c) => (fade > 0 ? mixColour(c, ground, fade) : c));
   const down = list.slice();
   [down[T_LIT], down[T_FAR]] = [list[T_FAR], list[T_LIT]];
@@ -345,9 +350,9 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
     const back = f >= 3 ? [e + w, -0.22 * k, e + w + 0.46 * k, 0] : [e + w, 0];
     return [
       ...haft(e - w + 0.06, 0.2 + 0.02 * f),
-      ...halves([e - w, 0, e - w, -h, ...face, e + w, -h, ...back], T_WOOD, T_WOOD_FAR),
-      [box(e - w, -h + 0.12 * k, 2 * w, 0.14 * k), T_LIT],
-      [box(e - w, h - 0.26 * k, 2 * w, 0.14 * k), T_FAR],
+      ...halves([e - w, 0, e - w, -h, ...face, e + w, -h, ...back]),
+      [box(e - w, -h + 0.08 * k, 2 * w, 0.26 * k), T_SECOND],
+      [box(e - w, h - 0.34 * k, 2 * w, 0.26 * k), T_WOOD_FAR],
     ];
   },
   pan(e, k, f) {
@@ -364,29 +369,33 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
   blade(e, k, f) {
     const w = 0.276 * k;
     const g = 1.36;
-    const tip = f >= 3 ? [e - 0.72, -w, e - 0.62, -0.64 * w, e - 0.4, -0.64 * w, e, 0] : [e - 0.42, -w, e, 0];
-    const barb = f >= 2 ? [e - 1.12, -w, e - 0.92, -w - 0.24 * k, e - 0.8, -w] : [];
-    const o: Shape[] = [...grip(0.84, g, 0.2), ...halves([g + 0.12, 0, g + 0.12, -w, ...barb, ...tip])];
+    // (from the second form on the blade is a leaf, broadest before the point; the third's guard sweeps forward)
+    const m = Math.max(g + 0.34, e - 0.62);
+    const edge = f >= 2 ? [g + 0.12, -0.94 * w, g + 0.24, -0.86 * w, m, -1.44 * w, e, 0] : [g + 0.12, -w, e - 0.42, -w, e, 0];
+    const o: Shape[] = [...grip(0.84, g, 0.2), ...halves([g + 0.12, 0, ...edge])];
     if (e - g > 1.2) o.push([box(g + 0.3, -0.035, e - g - 1, 0.07), T_DARK]);
-    o.push([P(g - 0.02, -0.38 * k, g + 0.2, -0.3 * k, g + 0.2, 0.3 * k, g - 0.02, 0.38 * k), T_SECOND]);
-    if (f >= 3) o.push([disc(g + 0.09, 0, 0.1), T_BONE]);
+    if (f >= 3) {
+      const horn = [g - 0.04, 0, g - 0.04, -0.4 * k, g + 0.42, -0.66 * k, g + 0.2, -0.28 * k, g + 0.2, 0];
+      o.push(...halves(horn, T_SECOND, T_SECOND), [disc(g + 0.08, 0, 0.1), T_BONE]);
+    } else o.push([P(g - 0.02, -0.38 * k, g + 0.2, -0.3 * k, g + 0.2, 0.3 * k, g - 0.02, 0.38 * k), T_SECOND]);
     return o;
   },
   greatsword(e, k, f) {
     const w = 0.36 * k;
     const g = 1.4;
     const at = (q: number) => g + 0.1 + q * (e - g - 0.1);
-    // the back edge, from the tip to the guard: one step out, then a second plate on the first
-    const steps: number[] = f >= 2 ? [at(0.62), w, at(0.56), w + 0.2 * k] : [at(0.15), w];
-    if (f >= 3) steps.push(at(0.36), w + 0.2 * k, at(0.3), w + 0.4 * k, at(0.08), w + 0.4 * k);
-    else if (f === 2) steps.push(at(0.08), w + 0.2 * k);
-    return [
-      ...grip(0.82, g, 0.22),
-      [P(g + 0.1, -0.82 * w, at(0.15), -w, e - 0.2, -w, e, -0.1 * w, e - 0.52, w, ...steps, g + 0.1, 0.82 * w), T_FAR],
+    // (a second plate lies along the back from the second form on, one along the edge at the third)
+    const h = 0.24 * k;
+    const o: Shape[] = [...grip(0.82, g, 0.22)];
+    if (f >= 2) o.push([P(at(0.12), w - 0.1, at(0.12), w + h, at(0.52), w + h, at(0.72), w - 0.1), T_WOOD_FAR]);
+    if (f >= 3) o.push([P(at(0.12), 0.1 - w, at(0.12), -w - h, at(0.66), -w - h, at(0.82), 0.1 - w), T_SECOND]);
+    o.push(
+      [P(g + 0.1, -0.82 * w, at(0.15), -w, e - 0.2, -w, e, -0.1 * w, e - 0.52, w, at(0.15), w, g + 0.1, 0.82 * w), T_FAR],
       [P(g + 0.1, -0.82 * w, at(0.15), -w, e - 0.2, -w, e, -0.1 * w, g + 0.1, 0), T_LIT],
       [box(g + 0.34, -0.09 * k, Math.min(0.9, 0.4 * (e - g)), 0.18 * k), T_DARK],
       [P(g - 0.06, -0.52 * k, g + 0.16, -0.44 * k, g + 0.16, 0.44 * k, g - 0.06, 0.52 * k), T_SECOND],
-    ];
+    );
+    return o;
   },
   katana(e, k, f) {
     const w = 0.2 * k;
@@ -435,7 +444,7 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
     ];
   },
   rapier(e, k, f) {
-    const w = 0.145 * k;
+    const w = 0.2 * k;
     const c = [0.42, 0.6, 0.6][f - 1];
     const cup = (x: number, h: number): Shape[] => [[`M${x},${-h}Q${x + 0.42},0 ${x},${h}Q${x + 0.1},0 ${x},${-h}Z`, T_FAR], [`M${x},${-h}Q${x + 0.21},${-0.5 * h} ${x + 0.21},0L${x + 0.05},0Q${x + 0.05},${-0.5 * h} ${x},${-h}Z`, T_LIT]];
     const o: Shape[] = [...grip(ROOT, 1.3, 0.17), ...halves([1.4, 0, 1.4, -w, e, 0])];
@@ -454,7 +463,7 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
       o.push([P(x, -w, x + 0.42 * step, -w - tooth, x + 0.84 * step, -w), T_LIT], [P(x, w, x + 0.42 * step, w + tooth, x + 0.84 * step, w), T_FAR]);
     }
     const bar = (y: number) => `M1.5,${-y}H${e - w}A${y},${y} 0 0 1 ${e - w},${y}H1.5Z`;
-    o.push([bar(w), T_DARK], [bar(0.5 * w), T_FAR], [P(0.82, -0.36, 1.55, -0.42, 1.62, 0, 1.55, 0.42, 0.82, 0.36), T_WOOD_FAR], [P(0.82, -0.36, 1.55, -0.42, 1.62, 0, 0.82, 0), T_WOOD], [P(0.98, -0.34, 0.98, -0.62, 1.44, -0.62, 1.44, -0.34, 1.3, -0.34, 1.3, -0.48, 1.12, -0.48, 1.12, -0.34), T_DARK]);
+    o.push([bar(w), T_DARK], [bar(0.5 * w), T_FAR], [P(0.82, -0.36, 1.55, -0.42, 1.62, 0, 1.55, 0.42, 0.82, 0.36), T_WOOD_FAR], [P(0.82, -0.36, 0.94, -0.37, 1, -0.7, 1.44, -0.7, 1.5, -0.41, 1.55, -0.42, 1.62, 0, 0.82, 0), T_WOOD], [box(1.1, -0.56, 0.26, 0.15), T_GROUND]);
     return o;
   },
   chain(e, k0, f) {
@@ -476,18 +485,18 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
     return o;
   },
   whip(e, k, f) {
-    const w = 0.13 * k;
+    const w = 0.17 * k;
     const u = (e - 1.3) / 1.9;
     const x = [1.3, 1.3 + 0.6 * u, 1.3 + u, e - 0.1];
-    const up = [-w, -0.85, 0.7, -0.1];
-    const low = [w, -0.5, 0.98, -0.1];
+    const up = [-w, -0.9, 0.64, -0.1];
+    const low = [w, -0.5, 1, -0.1];
     const o: Shape[] = [];
     const thorns = f >= 3 ? [0.22, 0.42, 0.6, 0.76] : f === 2 ? [0.36, 0.62] : [];
     thorns.forEach((t, i) => {
       const px = cubicAt(x[0], x[1], x[2], x[3], t);
       const py = cubicAt((up[0] + low[0]) / 2, (up[1] + low[1]) / 2, (up[2] + low[2]) / 2, (up[3] + low[3]) / 2, t);
       const s = i % 2 ? 1 : -1;
-      o.push([P(px - 0.12, py, px + 0.06, py + s * 0.36 * k, px + 0.16, py), T_SECOND]);
+      o.push([P(px - 0.17, py, px + 0.12, py + s * 0.46 * k, px + 0.24, py), T_SECOND]);
     });
     o.push([`M${x[0]},${up[0]}C${x[1]},${up[1]} ${x[2]},${up[2]} ${x[3]},${up[3]}C${x[2] + 0.05},${low[2]} ${x[1] + 0.05},${low[1]} ${x[0]},${low[0]}Z`, T_BONE]);
     const l = f >= 3 ? 0.62 : 0.36;
@@ -522,14 +531,15 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
     const r = 0.98 * s;
     const front = f >= 2 ? e - 0.34 * r : e;
     const x = front - r;
-    const o: Shape[] = [[P(ROOT, -0.2, x - 0.4 * r, -0.6 * r, x - 0.4 * r, 0.6 * r, ROOT, 0.2), T_SECOND]];
+    const o: Shape[] = [[P(ROOT, -0.2, x - 0.4 * r, -0.56 * r, x - 0.4 * r, 0.56 * r, ROOT, 0.2), T_SECOND]];
     if (f >= 2) for (const y of [-0.66, -0.22, 0.22, 0.66]) o.push([P(front - 0.14 * r, (y - 0.19) * r, e, y * r, front - 0.14 * r, (y + 0.19) * r), T_BONE]);
     o.push(
-      [`M${x - 0.7 * r},${-r}H${x + 0.45 * r}Q${front},${-r} ${front},${-0.4 * r}V${0.4 * r}Q${front},${r} ${x + 0.45 * r},${r}H${x - 0.7 * r}Z`, T_BODY_FAR],
-      [`M${x - 0.7 * r},${-r}H${x + 0.45 * r}Q${front},${-r} ${front},${-0.4 * r}V0H${x - 0.7 * r}Z`, T_BODY],
+      [`M${x - 0.7 * r},${-0.6 * r}L${x - 0.2 * r},${-r}H${x + 0.45 * r}Q${front},${-r} ${front},${-0.4 * r}V${0.4 * r}Q${front},${r} ${x + 0.45 * r},${r}H${x - 0.2 * r}L${x - 0.7 * r},${0.6 * r}Z`, T_BODY_FAR],
+      [`M${x - 0.7 * r},${-0.6 * r}L${x - 0.2 * r},${-r}H${x + 0.45 * r}Q${front},${-r} ${front},${-0.4 * r}V0H${x - 0.7 * r}Z`, T_BODY],
     );
     for (const y of [-0.45, 0, 0.45]) o.push([box(x + 0.4 * r, (y - 0.045) * r, 0.6 * r, 0.09 * r), T_GROUND]);
-    if (f >= 3) o.push([box(x - 0.98 * r, -1.16 * r, 0.42 * r, 2.32 * r), T_BONE]);
+    // (the third form's band is wider than the hand)
+    if (f >= 3) o.push(...halves([x - 0.4 * r, 0, x - 0.4 * r, -1.18 * r, x + 0.14 * r, -1.32 * r, x + 0.14 * r, 0], T_SECOND, T_WOOD_FAR));
     return o;
   },
   boot(e, k, f, s) {
@@ -539,11 +549,11 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
     const x = e - 0.78 * r;
     const o: Shape[] = [
       [P(ROOT, -0.2, x, -0.36 * r, x, 0.36 * r, ROOT, 0.2), T_ARM],
-      [box(x - 0.3 * r, -0.5 * r, 0.34 * r, r), T_SECOND],
+      [box(x - 0.3 * r, -0.6 * r, 0.34 * r, 1.1 * r), T_SECOND],
     ];
     if (f >= 3) o.push([P(e - 0.62 * r, heel + 0.12 * r, e - 0.86 * r, heel - 0.62 * r, e - 0.12 * r, heel + 0.06 * r), T_BONE]);
     o.push(
-      [`M${x},${heel}H${e - 0.1 * r}V${toe}H${e - 0.34 * r}Q${x + 0.1 * r},${0.75 * toe} ${x},${0.36 * r}Z`, T_BODY_FAR],
+      [`M${x},${heel}H${e - 0.1 * r}V${toe}H${e - 0.4 * r}Q${e - 0.66 * r},${toe} ${e - 0.6 * r},${toe - 0.42 * r}Q${x + 0.08 * r},${0.6 * r} ${x},${0.42 * r}Z`, T_BODY_FAR],
       [`M${x},${heel}H${e - 0.1 * r}V0H${x}Z`, T_BODY],
       [box(e - 0.2 * r, heel - 0.04 * r, 0.2 * r, toe - heel + 0.08 * r), T_BONE],
     );
@@ -564,14 +574,16 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
         [`M1.14,${y - b}Q${1.14 + 0.7 * l},${y - 1.6 * b} ${tip}Q${1.14 + 0.6 * l},${y} 1.14,${y + 0.1 * b}Z`, T_LIT],
       );
     }
-    const h = (ys[ys.length - 1] + 0.15) * q;
+    const h = (ys[ys.length - 1] + 0.08) * q;
     o.push([P(0.86, -0.88 * h, 1.2, -h, 1.2, h, 0.86, 0.88 * h), T_SECOND]);
     return o;
   },
   // (the ball itself is the weapon: a point ahead of it, as long as the ball at last)
   nose(e, k, f) {
     const tip = [1.6, 1.8, 2][f - 1];
-    return halves([0.5, 0, 0.5, -0.8, 0.62, -0.8, tip, 0], T_SECOND, T_ARM);
+    // (it swells to a ram at the second form, with two fins swept forward at the third)
+    const side = f >= 3 ? [0.8, -0.66, 1.42, -1.02, 1.36, -0.52] : f === 2 ? [1.26, -0.56] : [];
+    return halves([0.5, 0, 0.5, -0.72, 0.62, -0.72, ...side, tip, 0], T_SECOND, T_ARM);
   },
 };
 
@@ -606,6 +618,296 @@ export function houseSwung(kind: HouseSwung, form: number, len: number, size: nu
     if (press !== 1) for (let i = 0; i < p.at.length; i += 2) p.at[i] = ROOT + (p.at[i] - ROOT) * press;
     return { ...p, tone, line };
   });
+}
+
+// --- the held weapons: what they hit with is what they shoot, so a drawing depends on its form alone
+
+/** The weapons that are held toward the foe. A palm holds what it throws: a charge, a flame or a bolt, and between two bare hands it lies alone; a staff's head is an orb, a hoop or a balloon. */
+export type HouseHeld = "bow" | "nocked" | "pistol" | "rifle" | "minigun" | "shotgun" | "cannon" | "portal" | "palm" | "ember" | "bolt" | "charge" | "flare" | "lens" | "coil" | "spool" | "ice" | "wand" | "staff" | "hoop" | "balloon" | "book" | "maw" | "shield" | "cup";
+
+/** Which drawing a held weapon has (a bow without its arrow; a bomb's hand is the cup it lies in), or null for one that is swung or orbits. */
+export function houseHeldOf(spec: { kind: string; look?: string; shape?: string }): HouseHeld | null {
+  switch (spec.kind) {
+    case "bow":
+    case "shotgun":
+    case "ice":
+    case "wand":
+    case "book":
+    case "shield":
+      return spec.kind;
+    case "gun":
+      switch (spec.look ?? spec.shape) {
+        case "rifle":
+        case "blaster":
+          return "rifle";
+        case "minigun":
+        case "portal":
+        case "cannon":
+          return spec.look === undefined ? "palm" : (spec.look as HouseHeld);
+        case "launcher":
+        case "rocket":
+        case "cannonball":
+          return "cannon";
+        case "repulsor":
+        case "plasma":
+        case "charge":
+        case "ki":
+        case "hadouken":
+        case "orb":
+        case "megaorb":
+        case "aura":
+          return "palm";
+        case "fireball":
+        case "flamewave":
+        case "flames":
+          return "ember";
+        case "bolt":
+        case "spearbolt":
+          return "bolt";
+        default:
+          return "pistol";
+      }
+    case "beam":
+      return "lens";
+    case "spark":
+      return "coil";
+    case "web":
+      return "spool";
+    case "staff":
+      return spec.shape === "bubble" ? "hoop" : spec.shape === "balloon" ? "balloon" : "staff";
+    case "fire":
+      return "maw";
+    case "bomb":
+      return "cup";
+    default:
+      return null;
+  }
+}
+
+/** How much larger a form is than the first. */
+const GROWN = [1, 1.18, 1.36] as const;
+/** The same polygon on both sides of the axis, the upper one lit. */
+const pair = (at: number[], lit = T_LIT, far = T_FAR): Shape[] => [
+  [P(...at), lit],
+  [P(...at.map((v, i) => (i % 2 ? -v : v))), far],
+];
+/** The cuff a hand's weapon sits in: the second colour. */
+const cuff = (x1: number, h: number): Shape[] => halves([0.84, 0, 0.84, -0.7 * h, x1, -h, x1, 0], T_WOOD, T_WOOD_FAR);
+/** A plate round the ball from `r0` to `r1`, between two angles off the axis. */
+const plate = (r0: number, r1: number, a0: number, a1: number) => {
+  const at = (r: number, a: number) => `${(r * Math.cos(a)).toFixed(4)},${(r * Math.sin(a)).toFixed(4)}`;
+  return `M${at(r1, a0)}A${r1},${r1} 0 0 1 ${at(r1, a1)}L${at(r0, a1)}A${r0},${r0} 0 0 0 ${at(r0, a0)}Z`;
+};
+const bowOf = (k: number, f: number, arrow: boolean): Shape[] => {
+  const y = 1.05 * (f >= 2 ? 1.24 : 1);
+  const o: Shape[] = [];
+  // (the third form's limbs turn forward again at their ends)
+  if (f >= 3) o.push([`M1.2,${-y}Q1.02,${-y - 0.22} 1.36,${-y - 0.4}`, T_WOOD, 0.17], [`M1.2,${y}Q1.02,${y + 0.22} 1.36,${y + 0.4}`, T_WOOD_FAR, 0.17]);
+  o.push([`M1.2,${-y}Q1.98,${-0.62 * y} 1.88,0`, T_WOOD, 0.19], [`M1.2,${y}Q1.98,${0.62 * y} 1.88,0`, T_WOOD_FAR, 0.19]);
+  o.push([arrow ? `M1.2,${-y}L1.04,0L1.2,${y}` : `M1.2,${-y}V${y}`, T_BONE, 0.06]);
+  if (arrow) o.push([box(1.06, -0.05, 1.05 + 0.25 * k, 0.1), T_BONE], ...halves([1.98 + 0.25 * k, 0, 1.92 + 0.25 * k, -0.2 * k, 2.02 + 0.68 * k, 0]));
+  o.push([box(1.78, -0.21, 0.22, 0.42), T_DARK]);
+  return o;
+};
+/** An arm's barrel with a dark muzzle and what glows in it. */
+const cannonOf = (k: number, f: number, prongs: boolean): Shape[] => {
+  const x = 1.3 + (f >= 2 ? 0.86 : 0.66) * k;
+  const o: Shape[] = [];
+  if (prongs) o.push(...pair([x, -0.44 * k, x + 0.62 * k, -0.34 * k, x + 0.5 * k, -0.14 * k, x, -0.2 * k]));
+  o.push(...halves([0.85, 0, 0.85, -0.32 * k, 1.28, -0.46 * k, x, -0.38 * k, x, 0]), [box(1.36, -0.46 * k, 0.15, 0.92 * k), T_SECOND]);
+  if (f >= 3) o.push([box(x - 0.34 * k, -0.56 * k, 0.17 * k, 1.12 * k), T_SECOND]);
+  o.push([box(x, -0.48 * k, 0.42 * k, 0.96 * k), T_DARK], [box(x + 0.13 * k, -0.27 * k, 0.29 * k, 0.54 * k), T_LIGHT], [box(x + 0.26 * k, -0.13 * k, 0.16 * k, 0.26 * k), T_BONE]);
+  return o;
+};
+/** A flame to throw, its point forward. */
+const drop = (x: number, k: number, s: number) => `M${x - 0.3 * s * k},0Q${x - 0.3 * s * k},${-0.36 * s * k} ${x + 0.06 * k},${-0.34 * s * k}Q${x + 0.4 * s * k},${-0.3 * s * k} ${x + 1.05 * s * k},0Q${x + 0.4 * s * k},${0.3 * s * k} ${x + 0.06 * k},${0.34 * s * k}Q${x - 0.3 * s * k},${0.36 * s * k} ${x - 0.3 * s * k},0Z`;
+/** An open hand: the cuff, two fingers round what it holds, fins from the second form on. */
+const palmOf = (k: number, f: number, held: Shape[]): Shape[] => {
+  const fin = [1.02, -0.4 * k, 0.86, -0.86 * k, 1.42, -0.56 * k];
+  const o: Shape[] = f >= 3 ? pair(fin) : f === 2 ? [[P(...fin), T_LIT]] : [];
+  o.push(...held);
+  for (const s of [-1, 1]) o.push([`M1.14,${s * 0.1 * k}L1.14,${s * 0.44 * k}Q${1.2 + 0.42 * k},${s * 0.74 * k} ${1.2 + 0.98 * k},${s * 0.44 * k}Q${1.2 + 0.46 * k},${s * 0.46 * k} ${1.2 + 0.2 * k},${s * 0.1 * k}Z`, s < 0 ? T_LIT : T_FAR]);
+  o.push(...cuff(1.2, 0.4));
+  return o;
+};
+const staffOf = (k: number, f: number, head: Shape[]): Shape[] => {
+  const x = 2.14;
+  const o: Shape[] = [...haft(x, 0.19)];
+  if (f >= 3) o.push([`M${x + 0.36 * k},${-0.62 * k}A${0.62 * k},${0.62 * k} 0 0 1 ${x + 0.36 * k},${0.62 * k}`, T_LIGHT, 0.12]);
+  return [...o, ...head];
+};
+
+const HELD: Readonly<Record<HouseHeld, (k: number, f: number) => Shape[]>> = {
+  bow: (k, f) => bowOf(k, f, false),
+  nocked: (k, f) => bowOf(k, f, true),
+  pistol(k, f) {
+    const x = 0.92 + 1.1 * k;
+    const o: Shape[] = [[P(1, 0, 1.38, 0, 1.28, 0.62 * k, 0.92, 0.56 * k), T_SECOND]];
+    if (f >= 2) o.push([box(1.4, 0.04 * k, 0.52 * k, 0.17 * k), T_DARK]);
+    if (f >= 3) o.push([box(1.06, -0.5 * k, 0.74 * k, 0.18 * k), T_SECOND]);
+    const m = f >= 3 ? 0.36 : 0.26;
+    o.push([box(x, -0.13 * k - 0.5 * m * k, 0.17 * k, m * k), T_DARK], [box(0.92, -0.34 * k, 1.1 * k, 0.21 * k), T_LIT], [box(0.92, -0.13 * k, 1.1 * k, 0.21 * k), T_FAR]);
+    return o;
+  },
+  rifle(k, f) {
+    const x = 1.16 + 0.95 * k;
+    const o: Shape[] = [[P(1.46, 0.12, 1.8, 0.12, 1.72, 0.68 * k, 1.44, 0.64 * k), T_DARK], [box(1.32, -0.46 * k, 0.54 * k, 0.2 * k), T_DARK]];
+    if (f >= 2) o.push([box(x - 0.04, 0.02 * k, 0.5 * k, 0.2 * k), T_SECOND]);
+    if (f >= 3) o.push([box(x - 0.04, -0.38 * k, 0.5 * k, 0.2 * k), T_SECOND]);
+    const m = f >= 3 ? 0.44 : 0.3;
+    o.push([box(x, -0.17 * k, 0.6 * k, 0.17 * k), T_FAR], [box(x + 0.54 * k, -0.085 * k - 0.5 * m * k, 0.18 * k, m * k), T_DARK]);
+    o.push([box(1.16, -0.29 * k, 0.95 * k, 0.29 * k), T_LIT], [box(1.16, 0, 0.95 * k, 0.23 * k), T_FAR], [P(0.82, -0.14, 1.2, -0.24, 1.2, 0.2, 0.82, 0.4), T_SECOND]);
+    return o;
+  },
+  minigun(k, f) {
+    const e = 1.6 + 1.1 * k;
+    const o: Shape[] = [];
+    if (f >= 2) o.push([box(1.04, 0.42, 0.5, 0.42), T_DARK]);
+    if (f >= 3) o.push([box(1.4, -0.72 * k, 0.86 * k, 0.24 * k), T_SECOND]);
+    for (const [y, tone] of [[-0.42, T_LIT], [-0.11, T_LIT], [0.2, T_FAR]]) o.push([box(1.5, y * k, e - 1.5, 0.22 * k), tone]);
+    const m = f >= 3 ? 0.62 : 0.5;
+    o.push([box(1.66, -0.5 * k, 0.15, k), T_DARK], [box(e - 0.32, -m * k, 0.16, 2 * m * k), T_DARK], [P(0.84, -0.42, 1.5, -0.52, 1.5, 0.52, 0.84, 0.42), T_SECOND]);
+    return o;
+  },
+  shotgun(k, f) {
+    const e = 1.24 + 1.3 * k;
+    const o: Shape[] = [[box(1.7, 0.1 * k, 0.62 * k, 0.25 * k), T_WOOD]];
+    if (f >= 2) o.push([box(1.32, -0.46 * k, 0.8 * k, 0.24 * k), T_SECOND]);
+    o.push([box(1.24, -0.28 * k, e - 1.24, 0.24 * k), T_LIT], [box(1.24, -0.04 * k, e - 1.24, 0.22 * k), T_FAR]);
+    // (the third form's muzzle opens)
+    o.push([f >= 3 ? P(e - 0.06, -0.3 * k, e + 0.26 * k, -0.48 * k, e + 0.26 * k, 0.38 * k, e - 0.06, 0.2 * k) : box(e - 0.02, -0.33 * k, 0.13 * k, 0.56 * k), T_DARK]);
+    o.push([P(0.8, -0.1, 1.28, -0.28, 1.34, 0.2, 0.84, 0.46), T_SECOND]);
+    return o;
+  },
+  cannon: (k, f) => cannonOf(k, f, false),
+  portal: (k, f) => cannonOf(k, f, true),
+  palm(k, f) {
+    const x = 1.24 + 0.52 * k;
+    return palmOf(k, f, [[disc(x, 0, 0.33 * k), T_LIGHT], [disc(x, 0, 0.16 * k), T_BONE]]);
+  },
+  ember(k, f) {
+    const x = 1.24 + 0.4 * k;
+    return palmOf(k, f, [[drop(x, k, 1), T_FIRE], [drop(x, k, 0.56), T_EMBER]]);
+  },
+  bolt(k, f) {
+    const x = 1.22;
+    return palmOf(k, f, [[P(x, 0.06 * k, x + 0.66 * k, -0.34 * k, x + 0.58 * k, -0.08 * k, x + 1.34 * k, -0.1 * k, x + 0.44 * k, 0.34 * k, x + 0.54 * k, 0.09 * k), T_LIGHT]]);
+  },
+  charge(k, f) {
+    const x = 1.42 + 0.36 * k;
+    const [a, b] = [(f >= 2 ? 0.62 : 0.3) * k, (f >= 3 ? 0.62 : 0.3) * k];
+    const o: Shape[] = f >= 2 ? [[P(x - a, 0, x - 0.2 * k, -0.2 * k, x, -b, x + 0.2 * k, -0.2 * k, x + a, 0, x + 0.2 * k, 0.2 * k, x, b, x - 0.2 * k, 0.2 * k), T_LIGHT]] : [];
+    return [...o, [disc(x, 0, 0.34 * k), T_LIGHT], [disc(x, 0, 0.17 * k), T_BONE]];
+  },
+  flare(k, f) {
+    const x = 1.42 + 0.3 * k;
+    const o: Shape[] = f >= 3 ? pair([x, -0.2 * k, x + 0.12 * k, -0.62 * k, x + 0.5 * k, -0.12 * k], T_FIRE, T_FIRE) : [];
+    return [...o, [drop(x, k, f >= 2 ? 1.16 : 1), T_FIRE], [drop(x, k, 0.56), T_EMBER]];
+  },
+  lens(k, f) {
+    const fin = [1.24, -0.44 * k, 0.94, -0.92 * k, 1.5, -0.56 * k];
+    const o: Shape[] = f >= 3 ? pair(fin) : f === 2 ? [[P(...fin), T_LIT]] : [];
+    o.push([`M1.4,${-0.46 * k}H1.5Q${1.5 + 0.62 * k},${-0.4 * k} ${1.5 + 0.62 * k},0Q${1.5 + 0.62 * k},${0.4 * k} 1.5,${0.46 * k}H1.4Z`, T_LIGHT], [disc(1.5 + 0.28 * k, 0, 0.16 * k), T_BONE]);
+    o.push(...halves([0.86, 0, 0.86, -0.28, 1.3, -0.5 * k, 1.3, 0]), [box(1.28, -0.6 * k, 0.22, 1.2 * k), T_DARK]);
+    return o;
+  },
+  coil(k, f) {
+    const x = 1.1;
+    const e = x + 0.78 * k;
+    const o: Shape[] = [];
+    // (the points the spark jumps from: none, one, two)
+    const horn = [e - 0.12, -0.16 * k, e - 0.02 * k, -0.62 * k, e + 0.78 * k, -0.5 * k, e + 0.2 * k, -0.34 * k, e + 0.16 * k, -0.12 * k];
+    if (f >= 3) o.push(...pair(horn));
+    else if (f === 2) o.push([P(...horn), T_LIT]);
+    o.push(...halves([0.84, 0, 0.84, -0.34 * k, e, -0.22 * k, e, 0]));
+    for (let i = 0; i < 2; i++) o.push([box(x + 0.32 * i * k, -(0.5 - 0.07 * i) * k, 0.15 * k, 2 * (0.5 - 0.07 * i) * k), T_SECOND]);
+    o.push([disc(e + 0.2 * k, 0, 0.3 * k), T_LIGHT], [disc(e + 0.2 * k, 0, 0.13 * k), T_BONE]);
+    return o;
+  },
+  spool(k, f) {
+    const R = [0.4, 0.52, 0.6][f - 1];
+    const x = 1.36 + R;
+    const l = f >= 3 ? 0.82 : 0.45;
+    return [
+      [box(x, -0.06, R + l - 0.2, 0.12), T_BONE],
+      ...halves([x + R + l - 0.3, 0, x + R + l - 0.34, -0.15, x + R + l, 0]),
+      ...cuff(1.42, 0.36),
+      [disc(x, 0, R), T_FAR],
+      [`M${x - R},0A${R},${R} 0 0 1 ${x + R},0Z`, T_LIT],
+      [disc(x, 0, 0.68 * R), T_DARK],
+      [disc(x, 0, 0.42 * R), T_SECOND],
+    ];
+  },
+  ice(k, f) {
+    const shard = (y: number, l: number, t: number, w: number): Shape[] => [[P(1, y - w, 1 + l, t, 1, y), T_LIT], [P(1, y, 1 + l, t, 1, y + w), T_FAR]];
+    const side = [0.92, 1.02, 1.66][f - 1];
+    const w = 0.2 * k;
+    return [...shard(-0.36 * k, side, -0.36 * k - 0.34 * side, w), ...shard(0.36 * k, side, 0.36 * k + 0.34 * side, w), ...shard(0, [1.55, 2.1, 2.25][f - 1], 0, 0.27 * k), [P(0.84, -0.42, 1.1, -0.6 * k, 1.1, 0.6 * k, 0.84, 0.42), T_SECOND]];
+  },
+  wand(k, f) {
+    const x = 1.9 + 0.12 * k;
+    const o: Shape[] = halves([0.84, 0, 0.84, -0.15, x, -0.085, x, 0], T_WOOD, T_WOOD_FAR);
+    if (f >= 3) o.push(...pair([x - 0.26, -0.04, x + 0.12 * k, -0.52 * k, x + 0.5 * k, -0.46 * k, x + 0.12 * k, -0.18 * k]));
+    else if (f === 2) o.push(...pair([x - 0.24, -0.04, x - 0.12, -0.44 * k, x + 0.2 * k, -0.24 * k]));
+    o.push([box(0.96, -0.2, 0.15, 0.4), T_DARK], [P(x - 0.1, 0, x + 0.18 * k, -0.3 * k, x + 0.66 * k, 0, x + 0.18 * k, 0.3 * k), T_LIGHT], [P(x + 0.06, 0, x + 0.2 * k, -0.13 * k, x + 0.42 * k, 0, x + 0.2 * k, 0.13 * k), T_BONE]);
+    return o;
+  },
+  staff(k, f) {
+    const x = 2.14;
+    const arm = (s: number) => `M${x - 0.12},0Q${x - 0.2},${s * 0.56 * k} ${x + 0.42 * k},${s * 0.6 * k}Q${x + 0.1 * k},${s * 0.4 * k} ${x + 0.1 * k},0Z`;
+    return staffOf(k, f, [[disc(x + 0.36 * k, 0, 0.33 * k), T_LIGHT], [disc(x + 0.36 * k, 0, 0.15 * k), T_BONE], [arm(-1), T_WOOD], [arm(1), T_WOOD_FAR]]);
+  },
+  hoop(k, f) {
+    const x = 2.14 + 0.4 * k;
+    const r = 0.38 * k;
+    return staffOf(k, f, [[`M${x - r},0a${r},${r} 0 1 0 ${2 * r},0a${r},${r} 0 1 0 ${-2 * r},0Z`, T_LIGHT, 0.17 * k], [disc(x + 0.02, 0, 0.13 * k), T_BONE]]);
+  },
+  balloon(k, f) {
+    const x = 2.2 + 0.46 * k;
+    const r = 0.46 * k;
+    return staffOf(k, f, [[P(2.06, -0.16, x - 0.8 * r, 0, 2.06, 0.16), T_DARK], [disc(x, 0, r), T_LIGHT], [disc(x + 0.16 * k, -0.18 * k, 0.1 * k), T_BONE]]);
+  },
+  book(k, f) {
+    const x = 1.16 + 0.68 * k;
+    const w = 0.7 * k;
+    const o: Shape[] = [
+      [P(x - w, -0.46 * k, x, -0.34 * k, x, 0.54 * k, x - w, 0.42 * k), T_SECOND],
+      [P(x, -0.34 * k, x + w, -0.46 * k, x + w, 0.42 * k, x, 0.54 * k), T_WOOD_FAR],
+      [P(x - 0.62 * k, -0.54 * k, x, -0.4 * k, x, 0.4 * k, x - 0.62 * k, 0.28 * k), T_BONE],
+      [P(x, -0.4 * k, x + 0.62 * k, -0.54 * k, x + 0.62 * k, 0.28 * k, x, 0.4 * k), T_FAR],
+    ];
+    for (const y of [-0.3, -0.04]) o.push([P(x - 0.5 * k, y * k, x - 0.12 * k, (y + 0.085) * k, x - 0.12 * k, (y + 0.185) * k, x - 0.5 * k, (y + 0.1) * k), T_DARK]);
+    const m = f >= 3 ? 0.24 : 0.17;
+    if (f >= 2) o.push([P(x + 0.31 * k, (-0.08 - 1.2 * m) * k, x + (0.31 + m) * k, -0.08 * k, x + 0.31 * k, (-0.08 + 1.2 * m) * k, x + (0.31 - m) * k, -0.08 * k), T_LIGHT]);
+    if (f >= 3) o.push([P(x - 0.13 * k, -0.5 * k, x + 0.13 * k, -0.5 * k, x + 0.13 * k, 0.94 * k, x, 0.76 * k, x - 0.13 * k, 0.94 * k), T_SECOND]);
+    return o;
+  },
+  maw(k, f) {
+    // (the third form's jaws stand further open)
+    const open = f >= 3 ? 0.16 : 0;
+    const tooth = f >= 2 ? 0.34 : 0.24;
+    const y = (v: number, x: number) => (v - open * Math.max(0, x)) * k;
+    const o: Shape[] = [];
+    for (const q of [0.22, 0.48, 0.74]) o.push(...pair([1.26 + (q - 0.1) * k, y(-0.34, q), 1.26 + (q + 0.1) * k, y(-0.36, q), 1.26 + (q - 0.02) * k, y(-0.34 + tooth, q)], T_BONE, T_BONE));
+    o.push(...pair([0.84, 0, 0.84, -0.36, 1.26, y(-0.62, 0), 1.26 + 0.6 * k, y(-0.6, 0.6), 1.26 + 0.98 * k, y(-0.4, 0.98), 1.26 + 0.86 * k, y(-0.27, 0.86), 1.26 + 0.2 * k, y(-0.24, 0.2), 1.16, 0], T_SECOND, T_WOOD_FAR));
+    return o;
+  },
+  shield(k, f) {
+    // (as wide as the block's own 40 degrees each side, a little over at the last form)
+    const h = f >= 3 ? 0.82 : 0.72;
+    const [r0, r1] = [1.2, 1.2 + 0.36 * k];
+    const o: Shape[] = [];
+    if (f >= 2) o.push(...halves([r1 - 0.06, 0, r1 - 0.06, -0.24 * k, r1 + (f >= 3 ? 0.82 : 0.5), 0]));
+    o.push([plate(r0, r1, -h, 0), T_LIT], [plate(r0, r1, 0, h), T_FAR], [plate(r0 + 0.12 * k, r1 - 0.12 * k, -h, h), T_SECOND], [plate(r0, r1, -0.19, 0.19), T_DARK]);
+    return o;
+  },
+  cup: (k) => [...cuff(1.14, 0.34), [`M1.1,${-0.44 * k}Q1.62,0 1.1,${0.44 * k}L1.1,0.2Q1.24,0 1.1,-0.2Z`, T_SECOND]],
+};
+
+/** A held weapon's drawing at `form` 1 to 3. A builder: a painter keeps what it returns. */
+export function houseHeld(kind: HouseHeld, form: number): HousePart[] {
+  const f = Math.max(1, Math.min(3, Math.round(form) || 1));
+  return HELD[kind](GROWN[f - 1], f).map(([d, tone, line = 0]) => ({ ...housePath(d), tone, line }));
 }
 
 // --- what the look's painters keep of a frame's fighters: their colours of the moment, their drawn radius
@@ -799,24 +1101,40 @@ function tonesOf(fr: FlFrame, f: FlFighter, faint: boolean): HouseTones {
 
 /** What a weapon's drawing was made for, kept until one of them changes. */
 interface Kit {
-  kind: HouseSwung;
+  kind: HouseSwung | HouseHeld;
   form: number;
   len: number;
   size: number;
   parts: HousePart[];
+  /** It is drawn turned over, so that a grip hangs down: kept, for a weapon that points straight up not to flicker. */
+  over: boolean;
 }
 
 /** How far a hand or a foot at rest stands off the ball beyond the place the hit test starts from (radii): it is seen whole, and out at full stretch it is where it hits. */
 const HAND_REST = 0.28;
 /** Two hands' or feet's angles from the aim (radians). */
 const HAND_ASIDE = 0.62;
+/** Claws at rest leave the aim to what else the fighter holds (radians). */
+const CLAWS_ASIDE = 1.05;
+/** A gun's kick back: how far (radii) and how long (s). */
+const KICK = 0.14;
+const KICK_SEC = 0.12;
+/** A bomb in the hand is at most this large (radii). */
+const BOMB_MOST = [0.5, 0.58, 0.66] as const;
+/** A zap's life (ms), as the rules' own cue. */
+const ZAP_MS = 140;
+/** A breath takes this long to its full length, and to go out (ms). */
+const FLAME_MS = 110;
 
 export class HouseWeapons {
   private readonly kits: (Kit | undefined)[] = [];
 
-  constructor(private readonly old: FlWeaponsPainter) {}
+  /** (The old painter is still the renderer's to begin; nothing here asks it any more.) */
+  constructor(old: FlWeaponsPainter) {
+    void old;
+  }
 
-  /** Once a drawn frame, before anything else (the old painter has begun its own): sprites of another size or run are dropped here. */
+  /** Once a drawn frame, before anything else (the old painter has begun its own). A drawing is kept until its form, its length or its size changes. */
   begin(fr: FlFrame, view: FightLeagueView): void {
     void fr;
     void view;
@@ -824,26 +1142,178 @@ export class HouseWeapons {
 
   /** Every weapon `f` carries but its shield; the number of weapons drawn (`data-fl-weapons`, the smoke test). */
   drawWeapons(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, x: number, y: number): number {
-    // (the held and the orbiting weapons are still the old painter's)
-    let n = this.old.drawWeapons(ctx, fr, view, f, x, y, isHeld);
     const r = houseRadius(fr, view, f);
     const tones = tonesOf(fr, f, fr.now < f.disarmedUntil);
+    let n = 0;
     for (const w of f.weapons) {
-      const kind = houseSwungOf(w.spec);
-      if (kind) n += drawSwung(ctx, fr, view, f, w, kind, x, y, r, tones, this.kits);
+      const swung = houseSwungOf(w.spec);
+      if (swung) n += drawSwung(ctx, fr, view, f, w, swung, x, y, r, tones, this.kits);
+      else if (w.spec.kind === "cards") n += drawOrbit(ctx, fr, view, f, w, x, y, r);
+      else if (w.spec.kind !== "shield") n += drawHeld(ctx, fr, view, f, w, x, y, r, tones, this.kits);
     }
     return n;
   }
 
-  /** The shield `f` holds in front of it; the number drawn. */
+  /** The shield `f` holds in front of it, faint while its guard is spent; the number drawn. */
   drawShields(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, x: number, y: number): number {
-    void view;
-    return this.old.drawShields(ctx, fr, f, x, y);
+    let n = 0;
+    for (const w of f.weapons) {
+      if (w.spec.kind !== "shield" || w.thrown >= 0) continue;
+      const kit = kitOf(this.kits, f, w, "shield", 0, 0);
+      put(ctx, kit, tonesOf(fr, f, fr.now < f.disarmedUntil || fr.now < w.guardUntil), x, y, angleOf(fr, view, f, w), houseRadius(fr, view, f) * giantOf(f), 0, 1, false);
+      n++;
+    }
+    return n;
   }
 }
 
-/** The kinds the old painter still draws. */
-const isHeld = (kind: FlWeaponKind) => houseSwungOf({ kind }) === null;
+const giantOf = (f: FlFighter) => (f.giantLeft > 0 ? GIANT : 1);
+
+/** Seconds since `w` last fired, by its cooldown and the fighter's rate. */
+function sinceShot(f: FlFighter, w: FlWeaponState): number {
+  const rate = Math.max(0.05, f.attack * (f.atkMulUntil > 0 ? Math.max(1, f.atkMul) : 1));
+  return w.cd > 0 ? (w.spec.cooldown - w.cd) / rate : Infinity;
+}
+
+/** The blades still loaded on their orbit, each the thing it will be in the air (`fr.shot()`); after the last blow all of them are back. 1 when one was drawn. */
+function drawOrbit(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState, x: number, y: number, r: number): number {
+  const s = w.spec;
+  const n = fr.endMs >= 0 ? s.count : Math.min(w.loaded, s.count);
+  if (n <= 0) return 0;
+  const posed = fr.pose[f.slot];
+  const from = Number.isNaN(posed) ? w.orbit + (view.finale.from >= 0 && fr.now >= view.finale.from ? f.finSpin : 0) : posed;
+  const way = s.reach * f.reachK * r;
+  // (a blade in orbit cuts with a small disc round its middle: it grows less than that disc, and by its form's outline)
+  const size = s.size * f.sizeK ** 0.25 * giantOf(f) * r;
+  const color = f.row.weapons[w.index]?.color ?? f.row.accent;
+  const alpha = fr.now < f.disarmedUntil ? 0.35 : 1;
+  for (let k = 0; k < n; k++) {
+    const a = from + (TWO_PI * k) / s.count;
+    fr.shot(ctx, s.shape, size, color, f, x + Math.cos(a) * way, y + Math.sin(a) * way, s.shape === "dagger" ? a : a + Math.PI / 2, alpha);
+  }
+  return 1;
+}
+
+const barehanded = (w: FlWeaponState) => w.spec.kind === "fists";
+const isHeld = (w: FlWeaponState) => houseHeldOf(w.spec) !== null && w.spec.kind !== "shield";
+
+/** One held weapon, with what is a part of it while it shoots: a breath, a spark's zap, a beam's aim. */
+function drawHeld(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState, x: number, y: number, r0: number, tones: HouseTones, kits: (Kit | undefined)[]): number {
+  const s = w.spec;
+  let kind = houseHeldOf(s);
+  if (!kind) return 0;
+  const r = r0 * giantOf(f);
+  const angle = angleOf(fr, view, f, w);
+  const since = sinceShot(f, w);
+  // (the next arrow, the next bomb is in the hand half-way through the wait)
+  const ready = !(w.cd > 0.55 * s.cooldown) || fr.endMs >= 0;
+  if (kind === "bow" && ready) kind = "nocked";
+  if ((kind === "palm" || kind === "ember") && f.weapons.some(barehanded)) kind = kind === "palm" ? "charge" : "flare";
+  if (kind === "maw") drawFlame(ctx, fr, f, w, x, y, r0, angle);
+  else if (kind === "coil") {
+    ctx.fillStyle = tones.up[T_LIGHT];
+    const from = 1.9 * r;
+    if (fr.now - w.zapMs < ZAP_MS) drawZap(ctx, x + Math.cos(w.zapAngle) * from, y + Math.sin(w.zapAngle) * from, w.zapX, w.zapY, r0, fr.now, w.zapMs);
+    if (fr.now - w.zap2Ms < ZAP_MS) drawZap(ctx, w.zapX, w.zapY, w.zap2X, w.zap2Y, r0, fr.now, w.zap2Ms);
+  } else if (kind === "lens" && w.glintUntil >= 0 && fr.now < w.glintUntil) drawAim(ctx, tones.up[T_DARK], x, y, w.glintX, w.glintY, r0);
+  const kit = kitOf(kits, f, w, kind, 0, 0);
+  const kick = !fr.still && (s.kind === "gun" || s.kind === "shotgun") && since >= 0 && since < KICK_SEC ? -KICK * (1 - since / KICK_SEC) ** 2 : 0;
+  // (a thing with an upper side keeps it up)
+  const side = Math.cos(angle);
+  if (Math.abs(side) > 0.12) kit.over = side < 0;
+  if (kind !== "cup" || !ready) put(ctx, kit, tones, x, y, angle, r, kick, 1, kit.over && (s.kind === "gun" || s.kind === "shotgun" || s.kind === "book" || s.kind === "staff"));
+  if (kind === "cup" && ready) {
+    // (a bomb larger than this half hides who holds it)
+    const size = Math.min(BOMB_MOST[Math.max(1, Math.min(3, f.form)) - 1], s.size * f.shotK) * r;
+    const d = 1.2 * r + size;
+    fr.shot(ctx, s.shape, size, f.row.weapons[w.index]?.color ?? f.row.accent, f, x + Math.cos(angle) * d, y + Math.sin(angle) * d, 0, fr.now < f.disarmedUntil ? 0.35 : 1);
+  }
+  return 1;
+}
+
+/** The three lengths a tongue of fire flickers between. */
+const TONGUES = [0.66, 0.58, 0.74] as const;
+
+/** A breath: one flat flame of three tongues and a lighter one in it, from the jaws to the end of the rules' reach and inside their cone. */
+function drawFlame(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, w: FlWeaponState, x: number, y: number, r: number, angle: number): void {
+  if (!(fr.now >= w.inhaleUntil && fr.now < w.onUntil) || fr.now < f.disarmedUntil) return;
+  const range = (1 + w.spec.reach * f.reachK) * r;
+  const half = (0.5 * w.spec.spread * Math.PI) / 180;
+  const live = Math.min(1, (fr.now - w.inhaleUntil) / FLAME_MS, (w.onUntil - fr.now) / FLAME_MS);
+  const beat = fr.still ? 0 : Math.floor(fr.now / 80) % 3;
+  const mouth = 1.3 * r;
+  const long = (k: number) => mouth + (range - mouth) * live * k;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  // (a short breath is one tongue: the ones beside it would come out behind the jaws)
+  const wide = range > 4.1 * r ? 0.66 * half : 0;
+  ctx.fillStyle = CLIP.vermilion;
+  tongues(ctx, mouth, long(0.97), long(TONGUES[beat]), long(TONGUES[(beat + 1) % 3]), wide);
+  ctx.fillStyle = CLIP.amber;
+  tongues(ctx, mouth, long(0.62), long(0.62 * TONGUES[(beat + 2) % 3]), long(0.62 * TONGUES[beat]), 0.6 * wide);
+  ctx.restore();
+}
+
+/** A flame along +x from `at`: its middle tongue `mid` long, one on each side `up`, `down` long at the angle `a` (0: the middle one alone). */
+function tongues(ctx: CanvasRenderingContext2D, at: number, mid: number, up: number, down: number, a: number): void {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  ctx.beginPath();
+  ctx.moveTo(at, -0.12 * at);
+  if (a === 0) {
+    ctx.quadraticCurveTo(0.7 * at + 0.3 * mid, -0.17 * mid, mid, 0);
+    ctx.quadraticCurveTo(0.7 * at + 0.3 * mid, 0.17 * mid, at, 0.12 * at);
+    ctx.fill();
+    return;
+  }
+  ctx.quadraticCurveTo(at + 0.4 * (up - at), -s * up * 0.95, up * c, -up * s);
+  ctx.quadraticCurveTo(0.5 * (at + up) + 0.12 * up, -0.62 * s * up, 0.5 * (at + mid), -0.34 * s * mid);
+  ctx.quadraticCurveTo(0.72 * mid, -0.24 * s * mid, mid, 0);
+  ctx.quadraticCurveTo(0.72 * mid, 0.24 * s * mid, 0.5 * (at + mid), 0.34 * s * mid);
+  ctx.quadraticCurveTo(0.5 * (at + down) + 0.12 * down, 0.62 * s * down, down * c, down * s);
+  ctx.quadraticCurveTo(at + 0.4 * (down - at), s * down * 0.95, at, 0.12 * at);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** The corners of a zap: a zigzag of five strokes, broad at the hand and a point where it lands. */
+const ZAP = 5;
+/** A spark's zap from one point to another, one flat zigzag that thins away (the caller's fill). */
+function drawZap(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, r: number, now: number, born: number): void {
+  const long = Math.hypot(x1 - x0, y1 - y0);
+  if (!(long > 0)) return;
+  const nx = -(y1 - y0) / long;
+  const ny = (x1 - x0) / long;
+  const seed = Math.floor(born);
+  const w = 0.2 * r * (1 - 0.7 * Math.max(0, Math.min(1, (now - born) / ZAP_MS)) ** 2);
+  ctx.beginPath();
+  for (let side = 1; side >= -1; side -= 2)
+    for (let q = 0; q <= ZAP; q++) {
+      const k = side > 0 ? q : ZAP - q;
+      const t = k / ZAP;
+      const aside = k === 0 || k === ZAP ? 0 : (k % 2 ? 1 : -1) * (0.05 + 0.05 * hash(k, seed)) * long;
+      const at = aside + side * w * (1 - 0.85 * t);
+      const px = x0 + (x1 - x0) * t + nx * at;
+      const py = y0 + (y1 - y0) * t + ny * at;
+      if (side > 0 && q === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** A beam's aim before it fires: a flat line from the hand to the point it took. */
+function drawAim(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, tx: number, ty: number, r: number): void {
+  const long = Math.hypot(tx - x, ty - y);
+  if (long <= 1.6 * r) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(ty - y, tx - x));
+  ctx.fillStyle = color;
+  ctx.fillRect(1.6 * r, -0.05 * r, long - 1.6 * r, 0.1 * r);
+  ctx.restore();
+}
 
 /** One swung weapon; 1 when it was drawn (a thrown hammer leaves the hand empty). */
 function drawSwung(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState, kind: HouseSwung, x: number, y: number, r: number, tones: HouseTones, kits: (Kit | undefined)[]): number {
@@ -871,9 +1341,11 @@ function drawSwung(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
     const claws = kind === "claws";
     const hands = claws || s.count < 2 ? 1 : 2;
     const ext = out ? (claws ? Math.min(1, w.punchT / 0.06) : punchExtension(w.punchT)) : 0;
+    // (large hands rest further apart)
+    const aside = Math.max(HAND_ASIDE, Math.min(0.95, 0.3 + 0.62 * size));
     for (let h = 0; h < hands; h++) {
       const act = out && (hands === 1 || h === w.punchSide);
-      const a = act ? w.punchAngle : (out ? w.punchAngle : angle) + (hands === 1 ? 0 : h ? HAND_ASIDE : -HAND_ASIDE);
+      const a = act ? w.punchAngle : (out ? w.punchAngle : angle) + (hands === 2 ? (h ? aside : -aside) : claws && f.weapons.some(isHeld) ? CLAWS_ASIDE : 0);
       const e = act ? ext : 0;
       put(ctx, kit, tones, x, y, a, r, e * reach + HAND_REST * (1 - e), 1, hands === 2 && h === 0, e * reach);
     }
@@ -890,12 +1362,12 @@ function drawSwung(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
   return 1;
 }
 
-/** The kept drawing of `f`'s weapon `w`, made anew when its form, its length or its size changed. */
-function kitOf(kits: (Kit | undefined)[], f: FlFighter, w: FlWeaponState, kind: HouseSwung, len: number, size: number): Kit {
-  const i = f.slot * 8 + w.index;
+/** The kept drawing of `f`'s weapon `w`, made anew when its form, its length or its size changed (a bow has two: with its arrow and without; a held weapon has no length and no size). */
+function kitOf(kits: (Kit | undefined)[], f: FlFighter, w: FlWeaponState, kind: HouseSwung | HouseHeld, len: number, size: number): Kit {
+  const i = 2 * (f.slot * 8 + w.index) + (kind === "nocked" ? 1 : 0);
   const k = kits[i];
   if (k && k.kind === kind && k.form === f.form && k.len === len && k.size === size) return k;
-  return (kits[i] = { kind, form: f.form, len, size, parts: houseSwung(kind, f.form, len, size) });
+  return (kits[i] = { kind, form: f.form, len, size, parts: kind in SHAPES ? houseSwung(kind as HouseSwung, f.form, len, size) : houseHeld(kind as HouseHeld, f.form), over: false });
 }
 
 /** Draws a kit at the ball's middle along `angle`, moved `out` radii along it, its length × `long`, turned over (`flip`), on an `arm` that long. */

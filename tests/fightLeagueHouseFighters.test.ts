@@ -8,7 +8,7 @@ import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
-import { EV_TRANSFORM, fistShape, headShape, bladeShape, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
+import { EV_TRANSFORM, FL_SHIELD_ARC_DEG, fistShape, headShape, bladeShape, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_LOOK_CRESTS, FL_LOOK_PATTERNS, FL_ROSTER, weaponOf, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL2_STEPS, FL2_WIDTH_K } from "@/lib/physics/modes/fightLeagueRules2";
 import { settingsFromSearchParams, defaultSettings } from "@/lib/settings";
@@ -16,7 +16,7 @@ import { createEngineForSettings } from "@/lib/simulation/finder";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simulator/fightLeagueRenderer";
 import { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
-import { HouseWeapons, drawHouseSwings, housePath, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
+import { HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
 import type { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
 import { FL_INK_GAP, colourGap, fillHouseInks, matchColours, mixColour, pigment, secondColour, type FlHouseInk, type FlHouseRow } from "@/components/simulator/fightLeague/houseColour";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -368,11 +368,150 @@ const points = (p: HousePath) => record((ctx) => {
   }
   ctx.fill();
 }).drawn[0].points;
+/** A drawing's outline as a print 64 cells wide: the furthest point up and down in every column of the first four radii. */
+const printOf = (parts: readonly HousePart[]) => {
+  const up = new Array<number>(64).fill(0);
+  const down = new Array<number>(64).fill(0);
+  for (const p of parts) {
+    const q = points(p);
+    for (let i = 0; i < q.length; i++) {
+      const [x0, y0] = q[i];
+      const [x1, y1] = q[(i + 1) % q.length];
+      for (let s = 0; s <= 24; s++) {
+        const c = Math.max(0, Math.min(63, Math.floor((64 * (x0 + ((x1 - x0) * s) / 24)) / 4)));
+        const y = y0 + ((y1 - y0) * s) / 24;
+        up[c] = Math.min(up[c], y);
+        down[c] = Math.max(down[c], y);
+      }
+    }
+  }
+  return [...up, ...down];
+};
+/** In how many columns two prints differ (a tenth of a radius is 10 px on a 1080 clip). */
+const cells = (p: number[], q: number[]) => p.filter((v, i) => Math.abs(v - q[i]) > 0.1).length;
 /** Every weapon of the roster that is swung, with the row it is from. */
 const SWUNG = FL_ROSTER.flatMap((r) => r.weapons.map((w) => ({ id: r.id, spec: weaponOf(w), kind: houseSwungOf(weaponOf(w))! })).filter((w) => w.kind));
 const KINDS = [...new Set(SWUNG.map((w) => w.kind))];
 const HEADS: readonly HouseSwung[] = ["hammer", "mallet", "pan", "chain", "hookchain"];
 const HANDS: readonly HouseSwung[] = ["fist", "boot", "claws"];
+
+/** Every held weapon of the roster, and what the painter makes of it at some moment. */
+const HELD_ROWS = FL_ROSTER.flatMap((r) => r.weapons.map((w) => ({ id: r.id, spec: weaponOf(w), kind: houseHeldOf(weaponOf(w))! })).filter((w) => w.kind));
+const HELD_KINDS: HouseHeld[] = [...new Set<HouseHeld>([...HELD_ROWS.map((w) => w.kind), "nocked", "charge", "flare"])];
+
+describe("a fighter's held weapon (houseWeapons.ts)", () => {
+  it("is swung, held or in orbit: every weapon of the roster is one of the three", () => {
+    for (const r of FL_ROSTER)
+      for (const w of r.weapons) {
+        const spec = weaponOf(w);
+        expect([houseSwungOf(spec) !== null, houseHeldOf(spec) !== null, spec.kind === "cards"].filter(Boolean), `${r.id} ${spec.kind}`).toHaveLength(1);
+      }
+    expect([...HELD_KINDS].sort()).toEqual(["balloon", "bolt", "book", "bow", "cannon", "charge", "coil", "cup", "ember", "flare", "hoop", "ice", "lens", "maw", "minigun", "nocked", "palm", "pistol", "portal", "rifle", "shield", "shotgun", "spool", "staff", "wand"]);
+    expect([houseHeldOf({ kind: "sword" }), houseHeldOf({ kind: "cards" }), houseHeldOf({ kind: "gun" })]).toEqual([null, null, "pistol"]);
+  });
+
+  it("has three outlines too, leaves the ball at its rim and is as large as the hand of a clip can show", () => {
+    for (const kind of HELD_KINDS) {
+      // (the hand a bomb lies in is the one without forms: the bomb has them)
+      if (kind === "cup") continue;
+      const [a, b, c] = [1, 2, 3].map((form) => printOf(houseHeld(kind, form)));
+      expect(Math.min(cells(a, b), cells(b, c), cells(a, c)), kind).toBeGreaterThanOrEqual(4);
+      for (const form of [1, 2, 3]) {
+        const at = houseHeld(kind, form).flatMap((p) => points(p));
+        const far = Math.max(...at.map((p) => p[0]));
+        expect([far > 1.9 || kind === "shield", far < 3.5], `${kind} ${form} ${far}`).toEqual([true, true]);
+        for (const [x, y] of at) expect(Math.hypot(x, y), `${kind} ${form}`).toBeGreaterThan(0.6);
+      }
+    }
+  });
+
+  it("covers the arc a shield blocks, with its edge past the ball", () => {
+    for (const form of [1, 2, 3]) {
+      const face = houseHeld("shield", form).flatMap((p) => points(p)).filter(([x, y]) => Math.hypot(x, y) < 1.9);
+      expect(Math.max(...face.map(([x, y]) => Math.atan2(y, x)))).toBeGreaterThan((FL_SHIELD_ARC_DEG * Math.PI) / 180);
+      expect(Math.min(...face.map(([x, y]) => Math.hypot(x, y)))).toBeGreaterThan(1.1);
+    }
+  });
+
+  const held = (id: string, set?: (f: FlFighter, fr: FlFrame) => void) => {
+    const { view } = play(`fl1=${id}&fl2=${id === "loki" ? "thor" : "loki"}`);
+    const f = view.fighters[0];
+    const fr = frameOf(view);
+    const shots: { shape: string; pr: number; d: number; alpha: number }[] = [];
+    fr.shot = (_ctx, shape, pr, _color, _f, x, y, _angle, alpha) => void shots.push({ shape, pr: pr / f.r, d: Math.hypot(x - f.x, y - f.y) / f.r, alpha });
+    f.weapons[0].cd = 0;
+    set?.(f, fr);
+    const w = weapons();
+    const { drawn } = record((ctx) => {
+      w.drawWeapons(ctx, fr, view, f, f.x, f.y);
+      w.drawShields(ctx, fr, view, f, f.x, f.y);
+    });
+    const at = fills(drawn).flatMap((d) => d.points.map(([x, y]) => [(x - f.x) / f.r, (y - f.y) / f.r]));
+    return { f, drawn, at, shots, colors: new Set(fills(drawn).map((d) => d.color)) };
+  };
+
+  it("in orbit is the very shot it will be, at the distance the rules cut at, as many as are loaded, and all of them on the last frame", () => {
+    const orbit = held("loki", (f) => Object.assign(f, { form: 3, reachK: 1.3, sizeK: 2.08 }));
+    const s = orbit.f.weapons[0].spec;
+    expect(orbit.shots).toHaveLength(orbit.f.weapons[0].loaded);
+    for (const shot of orbit.shots) {
+      expect([shot.shape, shot.alpha]).toEqual(["dagger", 1]);
+      expect(shot.d).toBeCloseTo(s.reach * 1.3, 6);
+      // (it stays inside the disc it cuts with)
+      expect(shot.pr).toBeLessThanOrEqual(s.size * 2.08);
+      expect(shot.pr).toBeGreaterThan(s.size);
+    }
+    expect(held("loki", (f) => (f.weapons[0].loaded = 1)).shots).toHaveLength(1);
+    expect(held("loki", (f) => (f.weapons[0].loaded = 0)).shots).toEqual([]);
+    expect(held("loki", (f, fr) => ((f.weapons[0].loaded = 1), (fr.endMs = 900))).shots).toHaveLength(s.count);
+    expect(held("loki", (f, fr) => (f.disarmedUntil = fr.now + 500)).shots[0].alpha).toBe(0.35);
+  });
+
+  it("breathes a flat flame inside the rules' reach and their cone, and none between two breaths", () => {
+    for (const id of ["bowser", "zuko", "daenerys", "charizard", "bakugo"])
+      for (const [form, reachK] of [[1, 1], [2, 1.15], [3, 1.3]]) {
+        const on = held(id, (f, fr) => {
+          Object.assign(f, { form, reachK, sizeK: 1.3 });
+          Object.assign(f.weapons[0], { angle: 0, inhaleUntil: fr.now - 200, onUntil: fr.now + 200 });
+        });
+        const s = on.f.weapons[0].spec;
+        const flame = fills(on.drawn).filter((d) => d.color === CLIP.vermilion || d.color === CLIP.amber);
+        expect(flame, id).toHaveLength(2);
+        let far = 0;
+        for (const [x, y] of flame.flatMap((d) => d.points)) {
+          const [dx, dy] = [(x - on.f.x) / on.f.r, (y - on.f.y) / on.f.r];
+          far = Math.max(far, Math.hypot(dx, dy));
+          expect(Math.abs(Math.atan2(dy, dx)), `${id} ${form}`).toBeLessThan((0.5 * s.spread * Math.PI) / 180);
+        }
+        expect(far, `${id} ${form}`).toBeLessThanOrEqual(1 + s.reach * reachK);
+        expect(far, `${id} ${form}`).toBeGreaterThan(0.9 * (1 + s.reach * reachK));
+        expect(held(id).colors.has(CLIP.vermilion), id).toBe(false);
+      }
+  });
+
+  it("shows what it does: a bomb gone from the hand, a bow without its arrow, a zap to where it lands, a beam's aim, a shield spent or thrown", () => {
+    expect(held("peely").shots.map((s) => s.shape)).toEqual(["grenade"]);
+    expect(held("peely", (f) => (f.weapons[0].cd = f.weapons[0].spec.cooldown)).shots).toEqual([]);
+    // (a bomb of the last form is still smaller than the ball)
+    expect(held("peely", (f) => Object.assign(f, { form: 3, shotK: 2.56 })).shots[0].pr).toBeLessThan(0.7);
+    const arrow = held("legolas").drawn.length;
+    expect(held("legolas", (f) => (f.weapons[0].cd = f.weapons[0].spec.cooldown)).drawn.length).toBeLessThan(arrow);
+    const zap = held("raiden", (f, fr) => Object.assign(f.weapons[0], { zapMs: fr.now - 40, zapAngle: 0, zapX: f.x + 5 * f.r, zapY: f.y }));
+    expect(Math.max(...zap.at.map((p) => p[0]))).toBeCloseTo(5, 6);
+    const aim = held("superman", (f, fr) => Object.assign(f.weapons[0], { glintUntil: fr.now + 50, glintX: f.x, glintY: f.y + 7 * f.r }));
+    expect(Math.max(...aim.at.map((p) => p[1]))).toBeCloseTo(7, 6);
+    expect(held("captainamerica").colors.has(CLIP.bone)).toBe(true);
+    expect(held("captainamerica", (f, fr) => (f.weapons[0].guardUntil = fr.now + 500)).colors.has(CLIP.bone)).toBe(false);
+    expect(held("captainamerica", (f) => (f.weapons[0].thrown = 0)).drawn).toEqual([]);
+  });
+
+  it("keeps two weapons apart: a charge between bare hands has no hand of its own, claws leave the aim to a cannon", () => {
+    const parts = (id: string) => held(id).drawn.length;
+    expect(parts("toothless")).toBeGreaterThan(0);
+    const predator = held("predator", (f) => f.weapons.forEach((w) => (w.angle = 0)));
+    expect(Math.max(...predator.at.map((p) => p[1]))).toBeGreaterThan(1.2);
+  });
+});
 
 describe("a fighter's swung weapon (houseWeapons.ts)", () => {
   afterEach(() => endHouse());
@@ -415,28 +554,8 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
 
   it("has three outlines, not one in three sizes: each form differs from the others at the same length and size", () => {
     for (const kind of KINDS) {
-      // the outline as a print 64 cells wide: the furthest point up and down in every column
-      const print = (form: number) => {
-        const up = new Array<number>(64).fill(0);
-        const down = new Array<number>(64).fill(0);
-        for (const p of houseSwung(kind, form, 3, 0.5)) {
-          const q = points(p);
-          for (let i = 0; i < q.length; i++) {
-            const [x0, y0] = q[i];
-            const [x1, y1] = q[(i + 1) % q.length];
-            for (let s = 0; s <= 24; s++) {
-              const c = Math.max(0, Math.min(63, Math.floor((64 * (x0 + ((x1 - x0) * s) / 24)) / 4)));
-              const y = y0 + ((y1 - y0) * s) / 24;
-              up[c] = Math.min(up[c], y);
-              down[c] = Math.max(down[c], y);
-            }
-          }
-        }
-        return [...up, ...down];
-      };
+      const print = (form: number) => printOf(houseSwung(kind, form, 3, 0.5));
       const [a, b, c] = [print(1), print(2), print(3)];
-      // (a tenth of a radius is 10 px on a 1080 clip)
-      const cells = (p: number[], q: number[]) => p.filter((v, i) => Math.abs(v - q[i]) > 0.1).length;
       expect(Math.min(cells(a, b), cells(b, c), cells(a, c)), kind).toBeGreaterThanOrEqual(4);
     }
   });
@@ -516,9 +635,8 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
       layer.drawStage(g, view, o);
       layer.drawBodies(g, view, o);
       endHouse();
-      const own = houseSwungOf(weaponOf(r.weapons[0]));
-      // (the held kinds are drawn from sprites, which Node cannot make: those are the browser's to show)
-      if (own) expect(layer.weaponsDrawn, r.id).toBeGreaterThanOrEqual(1);
+      // (what orbits is drawn by the shots' painter, which has sprites here that Node cannot make: `drawOrbit()` counts it all the same)
+      expect(layer.weaponsDrawn, r.id).toBeGreaterThanOrEqual(r.weapons.length);
       expect(ctx.calls.filter((c) => /gradient|pattern/i.test(c.name)), r.id).toEqual([]);
       expect(ctx.shadowBlur, r.id).toBe(0);
     }

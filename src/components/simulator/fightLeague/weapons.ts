@@ -1,5 +1,5 @@
 import { punchExtension, whipExtension, type FightLeagueView, type FlFighter, type FlWeaponState } from "@/lib/physics/modes/fightLeague";
-import type { FlShape, FlWeaponKind } from "@/lib/physics/modes/fightLeagueRoster";
+import type { FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import type { FlFrame } from "./frame";
 import { INK, luminance, shade } from "./palette";
 import { DEG, TWO_PI, hash, makeSprite, roundRectPath, starPath, type Box, type Sprite } from "./sprites";
@@ -1060,8 +1060,8 @@ export class FlWeaponsPainter {
     ctx.restore();
   }
 
-  /** The weapons of `f` drawn at (x, y) – shields go in front later. Returns how many were drawn. (--- heavy-rules --- `only`: the kinds the house look still leaves to this painter.) */
-  drawWeapons(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, x: number, y: number, only: ((kind: FlWeaponKind) => boolean) | null = null): number {
+  /** The weapons of `f` drawn at (x, y) – shields go in front later. Returns how many were drawn. */
+  drawWeapons(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, x: number, y: number): number {
     const now = fr.now;
     const disarmed = now < f.disarmedUntil;
     const alpha = (now < f.untargetableUntil ? 0.35 : 1) * (disarmed ? 0.35 : 1);
@@ -1069,7 +1069,7 @@ export class FlWeaponsPainter {
     let n = 0;
     for (const w of f.weapons) {
       const s = w.spec;
-      if (s.kind === "shield" || (only && !only(s.kind))) continue;
+      if (s.kind === "shield") continue;
       switch (s.kind) {
         case "fists":
         case "claws":
