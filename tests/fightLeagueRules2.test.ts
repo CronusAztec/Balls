@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { FightLeagueMode, type FightLeagueSettings, type FightLeagueView, type FlFighter, fightLeagueSettingsOf, resolveFightLeagueSettings } from "@/lib/physics/modes/fightLeague";
-import { FL2_STEPS } from "@/lib/physics/modes/fightLeagueRules2";
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K } from "@/lib/physics/modes/fightLeagueRules2";
 import type { PhysicsConfig } from "@/lib/physics/types";
 import { defaultSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
@@ -48,7 +48,7 @@ const hurt = (engine: PhysicsEngine, a: FlFighter, b: FlFighter, share: number) 
   const probe = strike(engine, a, b, 1e-6);
   strike(engine, a, b, (share * b.maxHp * 1e-6) / probe);
 };
-const formOf = (f: FlFighter) => [f.form, f.reachK, f.sizeK / FL2_STEPS[0].size, f.shotK / FL2_STEPS[0].size];
+const formOf = (f: FlFighter) => [f.form, f.reachK, f.sizeK, f.shotK];
 
 describe("heavy rules: the weapon grows", () => {
   it("steps up at two thirds and at one third of the health, on the blow, and never goes back", () => {
@@ -166,5 +166,99 @@ describe("heavy rules: the weapon grows", () => {
     while (!view.finished && view.timeMs < 70_000) step(engine);
     expect([view.rules, view.finished]).toEqual(["classic", true]);
     for (const f of view.fighters) expect([f.form, f.formMs, f.reachK, f.sizeK, f.shotK]).toEqual([1, -Infinity, 1, 1, 1]);
+  });
+});
+
+describe("heavy rules: fewer, heavier blows", () => {
+  /** The same fighters under both rules, stepped to just before the launch. */
+  const both = (fl: Partial<FightLeagueSettings> = {}) => [false, true].map((classic) => {
+    const game = fight({ ...fl, classic });
+    step(game.engine, 6);
+    return game;
+  });
+
+  it("halves the attack rate and doubles a weapon's hit, with half as much again for an ability, all of it x 0.75", () => {
+    const [heavy, classic] = both({ hp: 100_000 });
+    const [a, b] = heavy.view.fighters;
+    const [c, d] = classic.view.fighters;
+    expect([a.attack / c.attack, b.attack / d.attack]).toEqual([FL2_ATTACK_K, FL2_ATTACK_K]);
+    // (the fighter's own factor is apart: `damage`)
+    const own = a.damage / c.damage;
+    expect(strike(heavy.engine, a, b, 1, 0) / own / strike(classic.engine, c, d, 1, 0)).toBeCloseTo(FL2_DAMAGE_K * FL2_WEAPON_DAMAGE_K, 6);
+    expect(strike(heavy.engine, a, b, 1) / own / strike(classic.engine, c, d, 1)).toBeCloseTo(FL2_DAMAGE_K * FL2_ABILITY_DAMAGE_K, 6);
+  });
+
+  it("swings wider and throws bigger from the start: sizeK 1.3 and shotK 1.6, on the shot itself too", { timeout: 60_000 }, () => {
+    const [heavy, classic] = both({ fighters: ["arthurmorgan", "thor", "random", "random"], timeCap: 0 });
+    expect(heavy.view.fighters.map(formOf)).toEqual([[1, 1, FL2_WIDTH_K, FL2_SHOT_K], [1, 1, FL2_WIDTH_K, FL2_SHOT_K]]);
+    expect(classic.view.fighters.map(formOf)).toEqual([[1, 1, 1, 1], [1, 1, 1, 1]]);
+    for (const { engine, view } of [heavy, classic]) {
+      const [gun, thor] = view.fighters;
+      for (const f of [gun, thor]) f.invulnUntil = Infinity; // (nobody is hurt: form 1 to the end)
+      const radius = (slot: number) => view.projectiles.find((p) => p.active && p.owner === slot && p.weapon === 0)?.r ?? 0;
+      const seen = [0, 0];
+      for (let i = 0; i < 1200 && !(seen[0] > 0 && seen[1] > 0); i++) {
+        step(engine);
+        for (const slot of [0, 1]) seen[slot] ||= radius(slot);
+      }
+      expect(seen[0]).toBeCloseTo(Math.max(1.5, gun.weapons[0].spec.size * gun.r * gun.shotK), 6);
+      // the thrown hammer is as big in the air as in the hand (0.9 of its head, as it always was)
+      expect(seen[1]).toBeCloseTo(0.9 * thor.weapons[0].spec.size * thor.r * thor.sizeK, 6);
+    }
+  });
+
+  it("holds a fighter for six tenths of the time: a freeze, a choke and a trap", () => {
+    type Control = Rules & { castEffect(ctx: unknown, f: FlFighter, e: Record<string, unknown>, now: number): void };
+    const held = both({ hp: 100_000 }).map(({ engine, view }) => {
+      const mode = rulesOf(engine) as Control;
+      const [a, b] = view.fighters;
+      const cast = (e: Record<string, unknown>) => {
+        b.ccImmuneUntil = -Infinity;
+        mode.castEffect(mode.ctxRef, a, e, view.timeMs);
+      };
+      cast({ p: "freezeAll", dur: 1.5 });
+      const freeze = b.frozenUntil - view.timeMs;
+      cast({ p: "choke", dur: 1, damage: 1, at: "start" });
+      const choke = b.heldUntil - view.timeMs;
+      // a trap snaps on whoever stands on it once the fight runs
+      b.frozenUntil = -Infinity;
+      b.heldBy = -1;
+      b.heldUntil = -Infinity;
+      cast({ p: "trap", n: 1, damage: 1, hold: 2, dur: 8 });
+      const trap = view.minions.find((m) => m.active && m.trap);
+      if (!trap) throw new Error("no trap");
+      a.cast = b.cast = 0;
+      for (let i = 0; i < 240 && b.heldBy < 0; i++) {
+        trap.x = b.x;
+        trap.y = b.y;
+        b.ccImmuneUntil = -Infinity;
+        step(engine);
+      }
+      return [freeze, choke, Math.round((b.heldUntil - view.timeMs) / 10) / 100];
+    });
+    expect(held[1]).toEqual([1500, 1000, 2]);
+    expect(held[0][0]).toBeCloseTo(1500 * FL2_CONTROL_K, 6);
+    expect(held[0][1]).toBeCloseTo(1000 * FL2_CONTROL_K, 6);
+    expect(held[0][2]).toBeCloseTo(2 * FL2_CONTROL_K, 1);
+  });
+
+  it("keeps a chain's momentum at the slower rate: its blow is the weapon's, not the floor of the scale", () => {
+    // Kratos' chain swings at half the rate; the head at its own speed deals its plain damage under either rules
+    const factors: number[] = [];
+    for (const { engine, view } of both({ fighters: ["kratos", "gerald", "random", "random"], hp: 5000, cast: [0.05, 0.05, 1, 1] })) {
+      const mode = rulesOf(engine) as unknown as { queueMelee(...args: unknown[]): void };
+      const chain = view.fighters[0].weapons.find((w) => w.spec.kind === "chain");
+      if (!chain) throw new Error("no chain");
+      const queue = mode.queueMelee.bind(mode);
+      let factor = 0;
+      mode.queueMelee = (...args: unknown[]) => {
+        if (args[3] === chain) factor ||= (args[4] as number) / chain.spec.damage;
+        queue(...args);
+      };
+      for (let i = 0; i < 1800 && factor === 0; i++) step(engine);
+      factors.push(factor);
+    }
+    expect(factors[1]).toBeGreaterThan(0);
+    expect(factors[0]).toBeCloseTo(factors[1], 6);
   });
 });

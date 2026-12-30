@@ -233,11 +233,11 @@ describe("heavy rules: the constants", () => {
     for (const id of ["thor", "gerald", "nobody", "constructor", ""]) expect(flRules2Damage(id), id).toBe(1);
   });
 
-  it("give the view its fields: the rules, form 1 and factors of 1 under either rules", () => {
-    for (const [query, rules] of [["", "classic"], ["flRu=heavy", "heavy"]] as const) {
+  it("give the view its fields: the rules, form 1 and the factors of the first form (1 under the classic rules)", () => {
+    for (const [query, rules, size, shot] of [["", "classic", 1, 1], ["flRu=heavy", "heavy", FL2_WIDTH_K, FL2_SHOT_K]] as const) {
       const game = play(query);
       expect(game.view.rules).toBe(rules);
-      for (const f of game.view.fighters) expect([f.form, f.formMs, f.reachK, f.sizeK, f.shotK]).toEqual([1, -Infinity, 1, 1, 1]);
+      for (const f of game.view.fighters) expect([f.form, f.formMs, f.reachK, f.sizeK, f.shotK]).toEqual([1, -Infinity, 1, size, shot]);
     }
   });
 });
@@ -368,7 +368,8 @@ describe("the blows ring", () => {
       for (let i = 0; i < 6; i++) engine.update(STEP, 0);
       const mode = modeOf(engine);
       const [a, b] = view.fighters;
-      const strike = (amount: number) => mode.hit(mode.ctxRef, a, b, amount / a.damage, 1, 0, 0, "blunt", { ignoreIframes: true });
+      const k = a.damage * (view.rules === "heavy" ? FL2_DAMAGE_K * FL2_ABILITY_DAMAGE_K : 1); // (what the rules make of a hit without a weapon)
+      const strike = (amount: number) => mode.hit(mode.ctxRef, a, b, amount / k, 1, 0, 0, "blunt", { ignoreIframes: true });
       const share = (amount: number) => amount / b.maxHp;
       expect([view.blowSerial, view.eventSerial]).toEqual([0, 0]);
       strike(0.176 * b.maxHp);
