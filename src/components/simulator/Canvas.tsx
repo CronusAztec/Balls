@@ -4323,8 +4323,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // The mode's own banner in the middle – an escape, or --- gerald-multipliers --- OUTGREW THE ARENA – moves the winner's lower.
           modeBanner: (engine.isShatterMode() && engine.hasShatterEscaped() && collapseDone(engine.getShatterView())) /* --- shatter-demolition --- */ || (isColorMatch && engine.hasColorMatchEscaped()) || multView.outgrown || (!!lcView && lcView.finished) /* --- land-claim --- (its verdict in the middle) */ || endBannerMid /* --- end-banner --- (any mode's end banner there) */,
           holdBanner: cam.holdsEndScreen(), // --- camera --- the winner banner waits for the escape replay
-          modeVerdict: !!lcView && landClaimVerdictShows(lcView), // --- verdict-plate --- (Land Claim's plate names the winner: no second card)
-          ownCounter: !!loopHudRef.current, // --- plate-redesign --- (the loop HUD's counter is handed below: it stands before the leading team's)
+          modeVerdict: (!!lcView && landClaimVerdictShows(lcView)) /* --- verdict-plate --- (Land Claim's plate names the winner: no second card) */ || (!!flView && house), // --- heavy-rules --- (the fight's own verdict in the house look, when its finish says so)
+          ownCounter: !!loopHudRef.current || (!!flView && house) /* --- heavy-rules --- (a fight counts no team's walls) */, // --- plate-redesign --- (the loop HUD's counter is handed below: it stands before the leading team's)
         });
       }
 

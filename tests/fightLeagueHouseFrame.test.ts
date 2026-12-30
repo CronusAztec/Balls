@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FightLeagueLayer, DEFAULT_FIGHT_LEAGUE_LABELS, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
-import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE_FAN, FL_HOUSE_LOST_MS, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide } from "@/components/simulator/fightLeague/house";
+import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE_FAN, FL_HOUSE_LOST_MS, flHouseBout, flHouseCounter, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide, flHouseWinner } from "@/components/simulator/fightLeague/house";
 import { FL_HOUSE_CUT, FL_HOUSE_FINISH, FL_HOUSE_OPENING, FL_HOUSE_STILL, HouseFinish, flHouseCleared, flHouseCutReach, flHouseExtent, flHouseOpeningAngle, flHouseOpeningZoom, flHouseSwing } from "@/components/simulator/fightLeague/houseFinish";
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
@@ -19,7 +19,7 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import { FL_BLOW_CAP, flWinnerShownMs, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_HITSTOP_FACTOR } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
-import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, headStage, type HeadFrame } from "@/lib/recording/headBlock";
+import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, headStage, headSubLines, type HeadFrame } from "@/lib/recording/headBlock";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { BADGE_SWITCH_MS, badgeMetrics } from "@/lib/watermark/layout";
@@ -100,6 +100,11 @@ function inClip(width: number, height: number) {
   const S = (v: number) => v * square.side;
   return { at, square, X, Y, S };
 }
+/** The three languages, and a match as the head's words read it. */
+const LOCALES = { en, pl, es } as const;
+type View = Parameters<typeof flHouseHook>[0];
+const viewOf = (match: string, rows: FlFighterRow[], kind = "single"): View => ({ match, fighters: rows.map((row, slot) => ({ row, slot, team: match === "2v2" ? slot >> 1 : match === "3v3" ? Math.floor(slot / 3) : slot, boss: kind === "boss" && slot === 0, alive: true, hp: 1 })), show: { kind, entrants: [], score: [0, 0], wave: 1, champion: -1 } }) as unknown as View;
+const row = (id: string) => FL_ROSTER.find((r) => r.id === id)!;
 
 describe("where the fight lies in a clip", () => {
   it("has the arena, its bars and its words at the places of the design, in 9:16, 1:1 and 16:9", () => {
@@ -261,15 +266,11 @@ describe("the health bars", () => {
 });
 
 describe("the question", () => {
-  const LOCALES = { en, pl, es } as const;
   const wordsOf = (locale: keyof typeof LOCALES): FlHouseLabels => {
     const m = LOCALES[locale].FightLeague as unknown as Record<string, string>;
     return { ...DEFAULT_FL_HOUSE_LABELS, hook2: m.canvasFlHook2, hook3: m.canvasFlHook3, hook4: m.canvasFlHook4, hookBracket: m.canvasFlHookBracket, hookBoss: m.canvasFlHookBoss, bossWins: m.canvasFlBossWins };
   };
   const inks = Array.from({ length: 6 }, (_, i) => ({ main: `#00000${i}`, second: "#ffffff" }));
-  type View = Parameters<typeof flHouseHook>[0];
-  const viewOf = (match: string, rows: FlFighterRow[], kind = "single"): View => ({ match, fighters: rows.map((row, slot) => ({ row, slot, team: match === "2v2" ? slot >> 1 : match === "3v3" ? Math.floor(slot / 3) : slot, boss: kind === "boss" && slot === 0, alive: true, hp: 1 })), show: { kind, entrants: [], score: [0, 0], wave: 1, champion: -1 } }) as unknown as View;
-  const row = (id: string) => FL_ROSTER.find((r) => r.id === id)!;
   const textOf = (view: View, locale: keyof typeof LOCALES) => flHouseHook(view, wordsOf(locale), inks).map((p) => `${p.swatch ? "■" : ""}${p.text}`).join("");
 
   it("names the sides, each behind its square, in the language's own order and marks", () => {
@@ -315,7 +316,7 @@ describe("the question", () => {
       for (const shape of ["tall", "square", "wide"] as const) {
         const [width, height] = FRAMES[shape];
         const g = headPlace(width, height).geometry;
-        for (const [match, n] of [["1v1", 2], ["2v2", 4], ["ffa3", 3], ["ffa4", 4]] as const) {
+        for (const [match, n] of [["1v1", 2], ["2v2", 4], ["3v3", 6], ["ffa3", 3], ["ffa4", 4]] as const) {
           const view = viewOf(match, byLength.slice(0, n));
           const head = beginHead(emptyHead());
           handHookParts(flHouseHook(view, wordsOf(locale), inks));
@@ -540,11 +541,12 @@ describe("the stops of the heavy rules", () => {
   });
 });
 
+/** The layer's own frame and finish: what the poses are read from. */
+type Inside = { fr: { endMs: number; zoomK: number; zoomX: number; zoomY: number; dx: Float64Array; dy: Float64Array; pose: Float64Array; grey: Float64Array; now: number }; houseFinish: HouseFinish };
+const inside = (layer: FightLeagueLayer) => layer as unknown as Inside;
+
 // --- heavy-rules --- the finish (spec section 6)
 describe("the last two seconds", () => {
-  /** The layer's own frame and finish: what the poses are read from. */
-  type Inside = { fr: { endMs: number; zoomK: number; zoomX: number; zoomY: number; dx: Float64Array; dy: Float64Array; pose: Float64Array; grey: Float64Array; now: number }; houseFinish: HouseFinish };
-  const inside = (layer: FightLeagueLayer) => layer as unknown as Inside;
   const standing = (view: FightLeagueView) => view.fighters.filter((f) => f.alive);
 
   /** The shapes a finish filled in world px, each with its colour: a canvas that knows its own transform. */
@@ -792,6 +794,94 @@ describe("the last two seconds", () => {
     expect(at(100, { rules: "classic", show: { kind: "series", phase: "card", phaseUntil: 1100 } })).toBe(0.5);
     expect(at(0, { finished: true })).toBe(0);
     expect(at(0, { matchOver: false })).toBe(0);
+  });
+});
+
+// --- heavy-rules --- the other formats (spec section 10)
+describe("a series, a bracket and a boss run", () => {
+  const show = (kind: string, over: object = {}) => ({ kind, a: 0, b: 1, champion: -1, winnerSide: -1, round: 0, pair: 0, rematchNext: false, score: [0, 0], wave: 1, waves: 4, rounds: [[{ a: 0, b: 1, winner: -1 }, { a: 2, b: 3, winner: -1 }], [{ a: -2, b: -2, winner: -1 }]], ...over });
+  const labelsOf = (locale: "en" | "pl" | "es") => {
+    const m = LOCALES[locale].FightLeague as unknown as Record<string, string>;
+    return { vs: m.canvasVs, draw: m.canvasDraw, wins: (name: string) => m.canvasWins.replace("[name]", name), shows: { round: (code: string) => m[`canvasRound_${code}`] } } as never;
+  };
+
+  it("names the show's own winner, also after a level last match", () => {
+    const side = (winnerTeam: number, s: object, finished = true) => flHouseWinner({ winnerTeam, finished, show: s } as never);
+    expect(side(1, show("single", { champion: 1 }))).toBe(1);
+    expect(side(-1, show("single"))).toBe(-1);
+    expect(side(-1, show("series", { champion: 1 }))).toBe(1);
+    expect([side(-1, show("bracket", { a: 3, b: 0, champion: 3 })), side(-1, show("bracket", { a: 3, b: 0, champion: 0 }))]).toEqual([0, 1]);
+    expect(side(-1, show("boss", { champion: 1 }))).toBe(1);
+    expect(side(0, show("series"), false)).toBe(0); // (a match between: its own winner)
+  });
+
+  it("says over a question that names no bout who fights, and who won the last one, in three languages, on a line that fits", () => {
+    const ctx = fakeCanvas(1920, 1920).ctx as unknown as CanvasRenderingContext2D;
+    const pair = viewOf("1v1", [row("thor"), row("loki")]);
+    const bout = (locale: "en" | "pl" | "es", s: object, over: object = {}, view = pair) => flHouseBout({ ...view, matchOver: false, finished: false, show: s, ...over } as never, labelsOf(locale));
+    const between = { matchOver: true };
+    expect(bout("en", show("bracket"))).toBe("Semi-final · Thor vs Loki");
+    expect(bout("pl", show("bracket", { round: 1 }))).toBe("Finał · Thor vs Loki");
+    const won = show("bracket", { rounds: [[{ a: 0, b: 1, winner: 1 }, { a: 2, b: 3, winner: -1 }], [{ a: 1, b: -2, winner: -1 }]] });
+    expect(bout("es", won, between)).toBe("Semifinal · Gana Loki.");
+    expect(bout("en", show("bracket", { rematchNext: true }), between)).toBe("Semi-final · Draw.");
+    expect(bout("en", show("bracket"), { ...between, finished: true })).toBe("Semi-final · Thor vs Loki"); // (the end is the verdict's)
+    expect([bout("en", show("boss")), bout("en", show("boss"), between)]).toEqual(["Thor vs Loki", "Thor wins."]);
+    expect([bout("en", show("single")), bout("en", show("series"))]).toEqual(["", ""]);
+    const long = viewOf("1v1", [...FL_ROSTER].sort((a, b) => flHouseShortName(b).length - flHouseShortName(a).length).slice(0, 2));
+    for (const locale of ["en", "pl", "es"] as const) {
+      const words = bout(locale, show("bracket", { rounds: [Array.from({ length: 4 }, () => ({ a: 0, b: 1, winner: -1 }))] }), {}, long);
+      const g = headPlace(...FRAMES.tall).geometry;
+      expect(headSubLines(ctx, words, g.x1 - g.x0, g.k), words).toHaveLength(1);
+    }
+  });
+
+  it("counts from the first win of a series and from nought beaten by a boss, and answers the boss's question", { timeout: 60_000 }, () => {
+    const at = (s: object) => flHouseCounter({ fighters: [], match: "1v1", show: s } as never, { won: "won" });
+    expect([at(show("series")), at(show("series", { score: [0, 1] }))]).toEqual([null, { value: "0 : 1", label: "won" }]);
+    expect([at(show("boss")), at(show("boss", { wave: 3 })), at(show("boss", { wave: 4, champion: 0 }))]).toEqual([{ value: "0" }, { value: "2" }, { value: "4" }]);
+    vi.stubGlobal("document", fakeDocument());
+    const seen = new Set<string>();
+    for (const [format, hp] of [["flM=boss&flBw=2", 40], ["flM=bracket&flBr=4", 40], ["flBo=3", 60]] as const) {
+      for (let seed = 1; seed <= 3; seed++) {
+        const engine = engineOf(`${HEAVY}&${format}&flHp=${hp}`, seed);
+        const view = engine.getFightLeagueView();
+        const layer = new FightLeagueLayer();
+        for (let i = 0; i < 200 && !view.finished; i++) {
+          const { head } = frameOf(engine, layer);
+          expect(head.verdict).toBeNull();
+          if (view.matchOver) expect(inside(layer).fr.zoomK).toBe(1); // (the full finish is the last match's)
+          run(engine, 0.7, () => view.finished);
+        }
+        expect(view.finished, `${format} ${seed}`).toBe(true);
+        run(engine, 1.3);
+        const { head } = frameOf(engine, layer);
+        const words = head.verdict!.text;
+        const beaten = view.show.champion === 0 ? view.show.wave : view.show.wave - 1;
+        const winner = view.fighters.find((f) => f.team === flHouseWinner(view))!;
+        expect(words).toBe(view.show.kind === "boss" && beaten > 0 ? `${flHouseName(view, view.fighters.find((f) => f.boss)!)} beats ${beaten}.` : `${flHouseName(view, winner)} wins.`);
+        expect(layer.verdictTitle).toBe(words);
+        seen.add(view.show.kind);
+      }
+    }
+    expect([...seen].sort()).toEqual(["boss", "bracket", "series"]);
+  });
+
+  it("shows the last ten seconds of a clock as the number, then the verdict at the cap", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(`${HEAVY}&flHp=5000&flT=15`);
+    const view = engine.getFightLeagueView();
+    run(engine, 12);
+    const { head } = frameOf(engine);
+    expect(head.counter).toMatchObject({ unit: "s" });
+    run(engine, 60, () => view.finished);
+    expect(view.byTime).toBe(true);
+    const now = frameOf(engine).head;
+    expect(now.verdict!.alpha).toBeGreaterThan(0);
+    run(engine, 0.3);
+    const { head: end, layer } = frameOf(engine);
+    expect(end.verdict).toMatchObject({ alpha: 1, text: view.winnerTeam < 0 ? "Draw." : expect.stringMatching(/ wins\.$/) });
+    if (view.winnerTeam < 0) expect([end.counter, inside(layer).fr.zoomK]).toEqual([null, 1]);
   });
 });
 

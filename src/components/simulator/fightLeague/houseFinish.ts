@@ -107,7 +107,7 @@ export function flHouseVerdictIn(fr: Pick<FlFrame, "now" | "still">, view: Pick<
   const said = fr.now - flWinnerShownMs(view);
   const from = view.byTime || fr.still ? 0 : FL_HOUSE_FINISH.verdict;
   if (!view.finished || !(said >= -1e-6) || !(ms >= from)) return -1;
-  return fr.still ? 1 : settle(Math.min(ms - from, said) / FL_HOUSE_FINISH.slide); // (from the later of the two on)
+  return fr.still ? 1 : settle((Math.min(ms - from, said) + 1000 / 60) / FL_HOUSE_FINISH.slide); // (from the later of the two on, begun already in its first frame)
 }
 
 /** How far the arena has cleared for the next match of a show, 0–1: its last FL_HOUSE_FINISH.clear ms before that match begins. */
@@ -136,15 +136,15 @@ export function flHouseExtent(f: Pick<FlFighter, "weapons" | "reachK" | "sizeK" 
     const s = w.spec;
     const reach = s.reach * f.reachK;
     const size = s.size * f.sizeK;
-    let l = 1 + 1.35 * grown;
+    let l = 1.5 + 1.5 * grown; // (what is held: a staff, a bow, a book)
     switch (s.kind) {
       case "sword":
       case "tail":
-        l = 1 + reach;
+        l = 1.3 + reach;
         break;
       case "hammer":
       case "chain":
-        l = 1 + reach + 1.1 * size;
+        l = 1.2 + reach + 1.1 * size;
         half = Math.max(half, 1.1 * size);
         break;
       case "whip":
@@ -152,18 +152,18 @@ export function flHouseExtent(f: Pick<FlFighter, "weapons" | "reachK" | "sizeK" 
         break;
       case "gun":
       case "shotgun":
-        l = 1 + 1.7 * grown;
+        l = 1.1 + 1.8 * grown;
         break;
       case "fists":
       case "claws":
-        l = 1.2 + 1.8 * Math.max(size, 0.4);
-        half = Math.max(half, 0.9);
+        l = 1.3 + 1.8 * Math.max(size, 0.4);
+        half = Math.max(half, 0.75 * l); // (a hand to each side of the aim)
         break;
       case "cards":
         l = reach + 1.2 * size + 0.4;
         break;
       case "shield":
-        l = 1.7;
+        l = 1.8;
         break;
     }
     if (s.kind === "cards" || s.kind === "shield" || s.style === "double") round = true;
@@ -272,7 +272,7 @@ export class HouseFinish {
     const p = settle((t - close[0]) / (close[1] - close[0]));
     const q = settle((t - swing[0]) / (swing[1] - swing[0]));
     // what the picture has to hold, in radii: up and to the right of the ball, and down and to its left (a ball with its crest)
-    const room = 2 * (field.fullHalf > 0 ? field.fullHalf : field.half) * (field.kind === "circle" ? (round && n === 1 ? 0.86 : 0.68) : 0.88);
+    const room = 2 * field.half /* (as the walls stand: sudden death has moved them in) */ * (field.kind === "circle" ? (round && n === 1 ? 0.86 : 0.68) : 0.88);
     const low = round ? Math.max(1.6, long) : 1.5;
     if (n === 1) {
       const high = round ? low : Math.max(1.5, Math.SQRT1_2 * (long + 0.6 * half));

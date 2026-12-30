@@ -11,10 +11,11 @@
  */
 import type { FightLeagueView, FlFighter, FlShow } from "@/lib/physics/modes/fightLeague";
 import { FL_BLOW_CAP } from "@/lib/physics/modes/fightLeague";
+import { flRoundCode } from "@/lib/physics/modes/fightLeagueShow";
 import { FL2_STEP_AT } from "@/lib/physics/modes/fightLeagueRules2";
 import { CLIP, CLIP_LINE, CLIP_UNIT } from "@/lib/clipLook";
 import type { HeadCounter, HeadHookPart } from "@/lib/recording/headBlock";
-import type { FlHouseLabels } from "./frame";
+import { DEFAULT_FL_SHOW_LABELS, type FightLeagueLabels, type FlHouseLabels } from "./frame";
 import { houseTeams, type FlHouseInk } from "./houseColour";
 import { STAGE_PALETTES, type FlStagePalette } from "./palette";
 
@@ -211,16 +212,36 @@ export function flHouseHook(view: HeadView, words: FlHouseLabels, inks: readonly
 
 /**
  * The number at the right while the fight is on, or null: a series' games won, from the first win on; how many the boss has
- * beaten, from the first on. A duel has none: its health is in the bodies and the bars.
+ * beaten, from 0 on (its question asks for that number). A duel has none: its health is in the bodies and the bars.
  */
 export function flHouseCounter(view: HeadView, words: Pick<FlHouseLabels, "won">): HeadCounter | null {
   const { show } = view;
   if (show.kind === "series" && (show.score[0] > 0 || show.score[1] > 0)) return { value: `${show.score[0]} : ${show.score[1]}`, label: words.won };
   if (show.kind === "boss") {
-    const beaten = flHouseBeaten(show);
-    return beaten > 0 ? { value: String(beaten) } : null;
+    return { value: String(flHouseBeaten(show)) };
   }
   return null;
+}
+
+/**
+ * The quiet line over the question of a bracket or a boss run, whose own question names no bout: who fights now ("Semi-final · Thor
+ * vs Loki"), and between two bouts who won the last one ("Semi-final · Thor wins."); the run's own end is the verdict's to tell. "" for any other
+ * match.
+ */
+export function flHouseBout(view: Pick<FightLeagueView, "fighters" | "match" | "matchOver" | "finished"> & { show: Pick<FlShow, "kind" | "rounds" | "round" | "pair" | "a" | "rematchNext"> }, L: Pick<FightLeagueLabels, "vs" | "wins" | "draw" | "shows">): string {
+  const { show } = view;
+  const bracket = show.kind === "bracket" && show.round >= 0;
+  if (!bracket && show.kind !== "boss") return "";
+  let said = "";
+  if (!view.matchOver || view.finished) said = flHouseMatchup(view, L.vs);
+  else if (show.rematchNext) said = L.draw;
+  else {
+    // (a boss run goes on only when the boss has won)
+    const side = bracket && show.rounds[show.round][show.pair].winner !== show.a ? 1 : 0;
+    const winner = view.fighters.find((f) => f.team === side);
+    if (winner) said = L.wins(flHouseName(view, winner));
+  }
+  return bracket ? `${(L.shows ?? DEFAULT_FL_SHOW_LABELS).round(flRoundCode(show.rounds, show.round))} · ${said}` : said;
 }
 
 /** How many challengers the boss of a run has beaten so far (all of them when it stands at the end). */
