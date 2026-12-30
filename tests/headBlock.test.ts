@@ -31,6 +31,7 @@ import {
   headStage,
   headSubLines,
   headTick,
+  keepHeadColumn,
   keepCounterRoom,
   localDecimals,
   headRightWidth,
@@ -1029,6 +1030,18 @@ describe("a hook in parts", () => {
     expect(at(given(duel), square).squares[0][0]).toBeCloseTo(64, 6);
     const live = headStage(850, 477, 477, 238.5)!.geometry;
     expect(at(given(duel), live).squares[0][0]).toBeCloseTo(live.x0, 6);
+    // --- heavy-rules --- (a frame that asks for that column has it whatever its hook says, for that frame alone; a live strip is it already)
+    const asked = beginHead(emptyHead());
+    keepHeadColumn();
+    handHook("Who wins?", 1);
+    endHead();
+    expect(asked.column).toBe(true);
+    expect(at(asked).words[0].x).toBeCloseTo(484, 6);
+    expect(at(asked, live).words[0].x).toBeCloseTo(live.x0, 6);
+    expect(at(asked, square).words[0].x).toBeCloseTo(64, 6);
+    expect(beginHead(asked).column).toBeUndefined();
+    endHead();
+    keepHeadColumn(); // (no frame open: nothing)
     // (and without parts the block keeps the column headPlace() gives)
     expect(at(head({ hook: "Who wins?" })).words[0].x).toBeCloseTo(wide.x0, 6);
   });

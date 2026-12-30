@@ -64,6 +64,8 @@ export interface HeadContent {
   hook: string;
   /** --- heavy-rules --- The hook in parts (`handHookParts()`), beside the same words in `hook`. Missing: the hook is drawn as one text. */
   hookParts?: readonly HeadHookPart[];
+  /** --- heavy-rules --- In a wide frame the block keeps to a column over the world, whatever its hook says (`keepHeadColumn()`); a hook in parts does so of itself. */
+  column?: boolean;
   /** 0 to 1 (missing: 1). */
   hookAlpha?: number;
   /** The quiet line over the hook: a typed subtitle, else a line the mode hands for the run (the rule at the top of the file). */
@@ -116,6 +118,7 @@ export function beginHead(frame: HeadFrame, ink: ClipInk = CLIP_INK_DARK, locale
   frame.tick = 0;
   frame.hook = "";
   frame.hookParts = undefined; // --- heavy-rules ---
+  frame.column = undefined;
   frame.hookAlpha = 1;
   frame.sub = "";
   frame.counter = null;
@@ -179,6 +182,11 @@ export function handHookParts(parts: readonly HeadHookPart[], alpha = 1): boolea
     open.hookAlpha = alpha;
   }
   return true;
+}
+
+/** Keeps the whole block of this frame (hook, quiet line, number, verdict) to the column over the world in a wide frame. */
+export function keepHeadColumn(): void {
+  if (open) open.column = true;
 }
 
 /**
@@ -559,10 +567,10 @@ function hookPartsOf(head: HeadContent): readonly HeadHookPart[] | null {
   return parts && parts.length > 0 && head.hook === partsText(parts) ? parts : null;
 }
 
-/** The block of a hook in parts (its verdict and its number too) in a frame wider than it needs: a column over the world. The live stage's strip is that column already. */
+/** The block of a hook in parts (its verdict and its number too), or of a frame that asked for it, in a frame wider than it needs: a column over the world. The live stage's strip is that column already. */
 function partsColumn(head: HeadContent, g: HeadGeometry): HeadGeometry {
   const spare = g.x1 - g.x0 - HEAD_PARTS.column * g.k;
-  if (!(spare > 1e-6) || g.top !== undefined || !hookPartsOf(head)) return g;
+  if (!(spare > 1e-6) || g.top !== undefined || !(head.column || hookPartsOf(head))) return g;
   return { ...g, x0: g.x0 + spare / 2, x1: g.x1 - spare / 2 };
 }
 
