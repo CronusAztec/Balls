@@ -583,6 +583,8 @@ const GLASS_WITH_SERIES_TAGS = [3393907217, 512740862] as const;
 // one in two steps, each by its own test: the recorded copy with only the tone sweep's lines put back is the plain words'
 // copy (BEFORE_SWEEP_COPY: the plain-words test, against the digests' plans), and the copy as it is differs from that one
 // in the post's hashtags, caption and note alone (the tone-sweep test).
+// --- sourced-guide --- The note's line on replies joined the tone sweep's when it stopped naming a first hour (a week, as Instagram's
+// FAQ says): put back the same way, so the digests stand as they were recorded.
 const TONE_SWEEP_LINES: readonly string[] = (RECORDED_COPY_LINES as unknown as { toneSweep: string[] }).toneSweep;
 /** The copy as it is with the recorded lines put back: all of them (the copy the digests were recorded on), or those named. */
 function recordedCopy(locale: "en" | "pl", only?: readonly string[]): BotCopy {

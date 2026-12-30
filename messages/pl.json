@@ -2860,8 +2860,8 @@
     "tipFindSimulationBody": "Ustaw długość klipu, a Znajdź symulację przeszuka ziarna i znajdzie przebieg, który trwa dokładnie tyle. Potem go nagraj.",
     "tipTextHooksTitle": "Dodaj haczyk",
     "tipTextHooksBody": "Napis u góry w stylu „Czy ucieknie?” mówi, na co patrzeć. Zadbaj, by był czytelny na telefonie.",
-    "tipClipLengthTitle": "Niech będzie krótko",
-    "tipClipLengthBody": "Krótkie klipy po 15–30 sekund to dobry początek. Ustaw długość w sekcji Nagrywanie i wybierz 1080×1920.",
+    "tipClipLengthTitle": "Niech pomysł wyznaczy długość",
+    "tipClipLengthBody": "Daj klipowi tyle czasu, ile potrzebuje przebieg, i zakończ go zaraz po wyniku. Długość ustawisz w sekcji Nagrywanie. Wybierz 1080×1920.",
     "tipSpeedTitle": "Szybki podgląd, nagrywanie przy 1×",
     "tipSpeedBody": "Przy ustawianiu przewijaj długi przebieg z prędkością od 2× do 8×. Przed nagraniem wróć do 1×.",
     "troubleTitle": "Rozwiązywanie problemów",
@@ -3329,7 +3329,7 @@
     "tweakTitle": "Stworzony do majstrowania",
     "tweakP": "Dodaj pierścienie, by dłużej budować napięcie, albo usuń je dla szybkiego finału. Zmień wielkość szczeliny, prędkość piłki i wygląd. Daj piłce własny obrazek, napisz haczyk u góry i wgraj melodię.",
     "exportTitle": "Nagraj, wyeksportuj, opublikuj",
-    "exportP": "Gdy przebieg wygląda dobrze, nagraj go w przeglądarce i wyeksportuj pionowy film. Bez nagrywania ekranu i ponownego kodowania. Zapisz konfigurację jako preset i publikuj nowy film codziennie."
+    "exportP": "Gdy przebieg wygląda dobrze, nagraj go w przeglądarce i wyeksportuj pionowy film. Bez nagrywania ekranu i ponownego kodowania. Zapisz konfigurację jako preset na kolejny film."
   },
   "Rigged": {
     "outcome": "Wynik",
@@ -4059,7 +4059,7 @@
       "noteResolved": "Zakończenie rozstrzygnięte: klip się zapętla – obserwuj ponowne obejrzenia i udostępnienia.",
       "noteCliff": "Zakończenie cliffhanger: po godzinie przypnij komentarz z odpowiedzią i odpowiadaj na typy.",
       "noteAnswer": "Odpowiedź do przypięcia później: {answer}.",
-      "noteReplies": "Odpowiadaj na komentarze w pierwszej godzinie.",
+      "noteReplies": "Odpowiadaj na komentarze w pierwszym tygodniu.",
       "noteLength": "Długość: {bucket}.",
       "noteTrial": "Nowy hook? Opublikuj go najpierw jako próbną rolkę."
     },
@@ -4071,7 +4071,7 @@
     },
     "manual": {
       "title": "Publikowanie ręczne",
-      "steps": "1. Otwórz Instagram i stuknij + → Rolka. 2. Wybierz film. 3. Wklej opis z pliku .txt. 4. Jako okładkę ustaw klatkę wskazaną w pliku .txt, czyli moment rozstrzygnięcia. 5. Udostępnij o proponowanej godzinie i odpowiadaj na komentarze przez pierwszą godzinę."
+      "steps": "1. Otwórz Instagram i stuknij + → Rolka. 2. Wybierz film. 3. Wklej opis z pliku .txt. 4. Jako okładkę ustaw klatkę wskazaną w pliku .txt, czyli moment rozstrzygnięcia. 5. Udostępnij o proponowanej godzinie i odpowiadaj na komentarze w pierwszym tygodniu."
     },
     "schedule": {
       "title": "Harmonogram publikacji",

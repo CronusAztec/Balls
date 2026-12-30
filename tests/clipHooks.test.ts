@@ -256,7 +256,7 @@ describe("the second opening lines (ClipHooksAlt)", () => {
     expect(startSettings("box")).toMatchObject({ boxSpeedRatio: "4:5:6" }); // Which one hits zero first?
     expect(startSettings("box").boxCountdown).toBeGreaterThan(0);
     expect(startSettings("illusion").ilType).toBe("lines"); // Every ball moves in a straight line
-    expect(startSettings("beatMachine").bmSource).toBe("tune"); // How many notes until you know it?
+    expect(startSettings("beatMachine").bmSource).toBe("tune"); // How soon do you know the tune?
   });
 });
 // --- end second-opening ---

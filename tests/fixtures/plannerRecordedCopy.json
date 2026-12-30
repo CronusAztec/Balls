@@ -1,8 +1,9 @@
 {
-  "about": "--- plain-planned-words --- --- tone-sweep --- The planner's lines under ViralBot as they read before round five (messages/*.json at 4c5ac48e), by their key under ViralBot: every line that took its emoji out (round five M2.1), and the two lines the tone sweep rewrote (round five M1.1: the post's common hashtags and its posting-time line, listed in toneSweep). tests/botTemplates.test.ts puts them back to plan the clips its digests were recorded on, so a digest still proves the planner plans byte for byte as before; its tests then hold the copy as it is to the same clips: in plain words with the tone sweep's lines put back, and with the copy as it is but for the post's hashtags, caption and note. Not read by the site or the toolbox.",
+  "about": "--- plain-planned-words --- --- tone-sweep --- The planner's lines under ViralBot as they read before round five (messages/*.json at 4c5ac48e), by their key under ViralBot: every line that took its emoji out (round five M2.1), and the two lines the tone sweep rewrote (round five M1.1: the post's common hashtags and its posting-time line, listed in toneSweep), and with them since 30 December 2026 the note's line on replies (it named a first hour that no source supports). tests/botTemplates.test.ts puts them back to plan the clips its digests were recorded on, so a digest still proves the planner plans byte for byte as before; its tests then hold the copy as it is to the same clips: in plain words with the tone sweep's lines put back, and with the copy as it is but for the post's hashtags, caption and note. Not read by the site or the toolbox.",
   "toneSweep": [
     "hashtags.common",
-    "post.noteTime"
+    "post.noteTime",
+    "post.noteReplies"
   ],
   "en": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -87,7 +88,8 @@
     "formats.labGame.cliffQuestion": "How does it end? 👇",
     "ownPayoffs.journey": "Home! 🏠",
     "hashtags.common": "#bouncingball #physicssimulation #satisfying #oddlysatisfying #simulation #asmr #satisfyingvideos",
-    "post.noteTime": "Post at {time} on {platform}, when your audience is online."
+    "post.noteTime": "Post at {time} on {platform}, when your audience is online.",
+    "post.noteReplies": "Reply to comments in the first hour."
   },
   "pl": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -173,7 +175,8 @@
     "formats.labGame.cliffQuestion": "Jak się skończy? 👇",
     "ownPayoffs.journey": "W domu! 🏠",
     "hashtags.common": "#bouncingball #symulacja #fizyka #satysfakcjonujace #oddlysatisfying #asmr #physicssimulation",
-    "post.noteTime": "Opublikuj o {time} na {platform}, gdy twoi widzowie są online."
+    "post.noteTime": "Opublikuj o {time} na {platform}, gdy twoi widzowie są online.",
+    "post.noteReplies": "Odpowiadaj na komentarze w pierwszej godzinie."
   },
   "es": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -258,6 +261,7 @@
     "formats.labGame.cliffQuestion": "¿Cómo acaba? 👇",
     "ownPayoffs.journey": "¡En casa! 🏠",
     "hashtags.common": "#bouncingball #simulacion #fisica #satisfactorio #oddlysatisfying #asmr #physicssimulation",
-    "post.noteTime": "Publica a las {time} en {platform}, cuando tu público está conectado."
+    "post.noteTime": "Publica a las {time} en {platform}, cuando tu público está conectado.",
+    "post.noteReplies": "Responde a los comentarios durante la primera hora."
   }
 }

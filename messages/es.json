@@ -2860,8 +2860,8 @@
     "tipFindSimulationBody": "Fija la duración del clip y deja que Buscar simulación pruebe semillas hasta dar con una partida que dure justo eso. Luego grábala.",
     "tipTextHooksTitle": "Añade un gancho",
     "tipTextHooksBody": "Una frase arriba como «¿Escapará?» dice qué hay que mirar. Que se lea bien en el móvil.",
-    "tipClipLengthTitle": "Que sea corto",
-    "tipClipLengthBody": "Los clips cortos de 15 a 30 segundos son un buen punto de partida. Fija la duración en Grabación y elige 1080×1920.",
+    "tipClipLengthTitle": "Que la idea marque la duración",
+    "tipClipLengthBody": "Usa la duración que pida la partida y termina poco después del resultado. Fíjala en Grabación y elige 1080×1920.",
     "tipSpeedTitle": "Previsualiza rápido, graba a 1×",
     "tipSpeedBody": "Usa de 2× a 8× para avanzar rápido una partida larga mientras la preparas. Vuelve a 1× antes de grabar.",
     "troubleTitle": "Solución de problemas",
@@ -3329,7 +3329,7 @@
     "tweakTitle": "Hecho para trastear",
     "tweakP": "Añade anillos para alargar la tensión o quítalos para un final rápido. Cambia el tamaño del hueco, la velocidad de la pelota y el aspecto. Pon tu imagen en la pelota, escribe un gancho arriba y carga una melodía.",
     "exportTitle": "Graba, exporta, publica",
-    "exportP": "Cuando la partida se vea bien, grábala en el navegador y exporta un vídeo vertical. Sin capturar la pantalla ni recodificar. Guarda la configuración como preset y publica uno nuevo cada día."
+    "exportP": "Cuando la partida se vea bien, grábala en el navegador y exporta un vídeo vertical. Sin capturar la pantalla ni recodificar. Guarda la configuración como preset para el próximo."
   },
   "Rigged": {
     "outcome": "Resultado",
@@ -4059,7 +4059,7 @@
       "noteResolved": "Final resuelto: se repite en bucle – mira las reproducciones repetidas y los envíos.",
       "noteCliff": "Final cliffhanger: pasada una hora, fija un comentario con la respuesta y contesta a las apuestas.",
       "noteAnswer": "Respuesta para fijar después: {answer}.",
-      "noteReplies": "Responde a los comentarios durante la primera hora.",
+      "noteReplies": "Responde a los comentarios durante la primera semana.",
       "noteLength": "Duración: {bucket}.",
       "noteTrial": "¿Gancho nuevo? Publícalo primero como reel de prueba."
     },
@@ -4071,7 +4071,7 @@
     },
     "manual": {
       "title": "Publicar a mano",
-      "steps": "1. Abre Instagram y toca + → Reel. 2. Elige el vídeo. 3. Pega el texto del archivo .txt. 4. Pon como portada el fotograma que indica el archivo .txt, el desenlace en pantalla. 5. Compártelo a la hora sugerida y responde a los comentarios durante la primera hora."
+      "steps": "1. Abre Instagram y toca + → Reel. 2. Elige el vídeo. 3. Pega el texto del archivo .txt. 4. Pon como portada el fotograma que indica el archivo .txt, el desenlace en pantalla. 5. Compártelo a la hora sugerida y responde a los comentarios durante la primera semana."
     },
     "schedule": {
       "title": "Calendario de publicación",
@@ -7992,13 +7992,13 @@
     "starChords": "Cada pelota dibuja su estrella",
     "hoops": "Los aros se aceleran",
     "ellipseFoci": "Todas salen del mismo punto",
-    "battle": "El más rápido pega más",
+    "battle": "El más rápido pega más fuerte",
     "territory": "Un rebote puede cambiarlo todo",
     "stringBattle": "Sin hilos, quedas fuera",
     "landClaim": "Cada bloque derribado cuenta",
     "ctf": "Un golpe tira la bandera",
     "maze": "Solo hay una salida",
-    "paddle": "Fallar mucho es perder",
+    "paddle": "Si falla demasiado, pierde",
     "race": "Gana el primero que cruce la meta",
     "journey": "Cada etapa tiene sus reglas",
     "blueprint": "Las reglas deciden el final",
