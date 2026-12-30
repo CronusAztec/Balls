@@ -69,6 +69,8 @@ import { HouseFinish } from "./fightLeague/houseFinish";
 import { HouseFx } from "./fightLeague/houseFx";
 import { HouseProjectiles } from "./fightLeague/houseProjectiles";
 import { HouseWeapons } from "./fightLeague/houseWeapons";
+import { FL_BLOW_CAP } from "@/lib/physics/modes/fightLeague";
+import { FL2_HEAVY, FL2_MEDIUM, FL2_STOP_MS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flRoundShort } from "@/lib/physics/modes/fightLeagueShow";
 
 /**
@@ -150,6 +152,9 @@ export const DEFAULT_FIGHT_LEAGUE_LABELS: FightLeagueLabels = {
 
 /** The arena unit's share of the field (the effects' size), as the mode uses it. */
 const UNIT_FRAC = 0.065;
+
+/** --- heavy-rules --- A share at a threshold counts as reaching it (a sum of a step's hits carries rounding). */
+const SHARE_EPS = 1e-9;
 
 /** --- heavy-rules --- A knock-out this close to a lethal heavy hit (ms, two steps) is that hit's: the page's camera stopped on it. A burn's or a poison's has none. */
 const BLOW_KO_MS = 34;
@@ -268,6 +273,9 @@ export class FightLeagueLayer {
   hitstops = 0;
   private heavySerial = 0;
   private cueGeneration = -1;
+  // --- heavy-rules --- the blow serial `blowCue()` has read up to, and when the last blow it stopped the camera on landed (NaN: none this run)
+  private stopBlow = 0;
+  private stopT = NaN;
   private readonly cue: FlCameraCue = { dipMs: FL_HITSTOP_MS, factor: FL_HITSTOP_FACTOR, rampInMs: 0, lethal: false };
   /** --- fl-heavy --- The newest lethal EV_HEAVY's time this frame (NaN: none, not noir, or Impact Frames off): the ink flip's event. */
   private lethalT = NaN;
@@ -330,13 +338,20 @@ export class FightLeagueLayer {
    * motion or with Impact Frames off (`view.settings.impact === false`). The serial it has read up to starts over with a new
    * generation and follows a rewind (like the particles' `seen`). Counted in `hitstops` (data-fl-hitstops). Never called by
    * the headless tests' engine loop: the engine's clock, fingerprints and replays never see the dip.
+   *
+   * --- heavy-rules --- Under the heavy rules a stop answers to the share of its health a fighter lost in one step (the view's blows
+   * ring), in every look: `blowCue()`. `sinceMs`: real ms since the last cue; `slowMotion`: the page's switch. The classic
+   * rules read neither.
    */
-  cameraCue(view: FightLeagueView, reducedMotion: boolean): FlCameraCue | null {
+  cameraCue(view: FightLeagueView, reducedMotion: boolean, sinceMs = Infinity, slowMotion = true): FlCameraCue | null {
     if (view.generation !== this.cueGeneration) {
       this.cueGeneration = view.generation;
       this.heavySerial = 0;
       this.hitstops = 0;
+      this.stopBlow = 0;
+      this.stopT = NaN;
     }
+    if (view.rules === "heavy") return this.blowCue(view, reducedMotion || !slowMotion || view.settings.impact === false, sinceMs);
     if (view.eventSerial < this.heavySerial) this.heavySerial = view.eventSerial;
     let dip = 0;
     for (let s = Math.max(this.heavySerial, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
@@ -351,6 +366,33 @@ export class FightLeagueLayer {
     this.cue.factor = FL_HITSTOP_FACTOR;
     this.cue.rampInMs = 0;
     this.cue.lethal = dip === FL_HITSTOP_KO_MS;
+    return this.cue;
+  }
+
+  /**
+   * --- heavy-rules --- The heavy rules' stop: of the blows since the last call the strongest counts, none under FL2_MEDIUM, 50 ms from
+   * there, 100 from FL2_HEAVY, 200 for the last blow of a match. A stop inside FL2_STOP_MS.gap of the one before is left
+   * out, not put off – so none starts another again – but the last blow's always runs. `off`: no stop at all; what landed is still read.
+   */
+  private blowCue(view: FightLeagueView, off: boolean, sinceMs: number): FlCameraCue | null {
+    const to = view.blowSerial;
+    if (to < this.stopBlow) this.stopBlow = to; // (a rewind)
+    let dip = 0;
+    let lastT = NaN;
+    for (let s = Math.max(this.stopBlow, to - FL_BLOW_CAP); s < to; s++) {
+      const b = view.blows[s % FL_BLOW_CAP];
+      if (b.ko === 2) lastT = b.t;
+      dip = Math.max(dip, b.ko === 2 ? FL2_STOP_MS.last : b.share >= FL2_HEAVY - SHARE_EPS ? FL2_STOP_MS.heavy : b.share >= FL2_MEDIUM - SHARE_EPS ? FL2_STOP_MS.medium : 0);
+    }
+    this.stopBlow = to;
+    const last = lastT === lastT;
+    if (!(dip > 0) || off || (!last && sinceMs < FL2_STOP_MS.gap)) return null;
+    if (last) this.stopT = lastT;
+    this.hitstops++;
+    this.cue.dipMs = dip;
+    this.cue.factor = FL_HITSTOP_FACTOR;
+    this.cue.rampInMs = 0;
+    this.cue.lethal = last;
     return this.cue;
   }
 
@@ -496,7 +538,7 @@ export class FightLeagueLayer {
       for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
         const e = view.events[s % FL_EVENT_CAP];
         if (e.kind !== EV_HEAVY) continue;
-        if (e.aux === 2 && impactOn && e.t <= now && e.t >= view.show.matchStartMs && !(e.t < this.lastBlowT)) this.lastBlowT = e.t; // --- heavy-rules ---
+        if (e.aux === 2 && view.rules !== "heavy" && impactOn && e.t <= now && e.t >= view.show.matchStartMs && !(e.t < this.lastBlowT)) this.lastBlowT = e.t; // --- heavy-rules ---
         if (e.aux === 2 && fr.pal.noir && !house /* --- plate-redesign --- (no ink flip in the house look: a whole-arena flash) */ && impactOn && e.t <= now && !(e.t < this.lethalT)) this.lethalT = e.t;
         // the newest heavy hit (the camera's latest cue) and each victim's newest (its white flash is capped)
         if (e.t <= now && !(e.t < fr.heavyT)) fr.heavyT = e.t;
@@ -511,6 +553,7 @@ export class FightLeagueLayer {
         }
       }
     }
+    if (view.rules === "heavy" && this.stopT <= now && this.stopT >= view.show.matchStartMs) this.lastBlowT = this.stopT; // --- heavy-rules --- (the very blow the camera stopped on)
     if (fin) {
       fr.zoomK = Math.min(1.2, this.fx.zoomAt(view, now) * punch);
       fr.zoomX = view.finale.x;

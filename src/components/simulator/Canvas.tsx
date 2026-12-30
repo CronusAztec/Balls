@@ -1819,7 +1819,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (engine.isFightLeagueMode()) {
         flKoStopMs += frameMs;
         flHeavyStopMs += frameMs;
-        const cue = flLayer.cameraCue(engine.getFightLeagueView(), flReduced);
+        const cue = flLayer.cameraCue(engine.getFightLeagueView(), flReduced, flHeavyStopMs, cam.slowMotion); // (--- heavy-rules --- under the heavy rules the stops keep a gap, and none runs with Slow motion off)
         if (cue) {
           cam.dip(cue.dipMs, cue.factor, cue.rampInMs);
           flHeavyStopMs = 0;

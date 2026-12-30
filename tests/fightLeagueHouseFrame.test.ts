@@ -12,9 +12,12 @@ import { FL_HOUSE_OPENING, flHouseOpeningAngle, flHouseOpeningZoom } from "@/com
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
+import { CinematicCamera } from "@/components/simulator/cameraRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
+import { FL_BLOW_CAP } from "@/lib/physics/modes/fightLeague";
+import { FL_HITSTOP_FACTOR } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, type HeadFrame } from "@/lib/recording/headBlock";
 import { settingsFromSearchParams } from "@/lib/settings";
@@ -374,6 +377,137 @@ describe("the first frame", () => {
         run(engine, 0.1);
       }
       for (const word of ["vs", "count", "fight"]) expect([...layer.bannersShown], stage).not.toContain(word);
+    }
+  });
+});
+
+describe("the stops of the heavy rules", () => {
+  type View = ReturnType<PhysicsEngine["getFightLeagueView"]>;
+  const strike = (view: View, share: number, ko: 0 | 1 | 2 = 0) => {
+    const b = view.blows[view.blowSerial++ % FL_BLOW_CAP];
+    Object.assign(b, { step: view.blowSerial, t: view.timeMs, slot: 0, share, ko });
+  };
+
+  it("answer to the share a blow took: none under 8 %, 50 ms from there, 100 from 12 %, 200 for the last; the strongest of a frame counts", () => {
+    const view = engineOf(HEAVY).getFightLeagueView();
+    const layer = new FightLeagueLayer();
+    const cue = (sinceMs?: number) => { const c = layer.cameraCue(view, false, sinceMs); return c && { ...c }; };
+    expect(cue()).toBeNull();
+    for (const [share, ko, dipMs] of [[0.079, 0, 0], [0.08, 0, 50], [0.119, 0, 50], [0.12, 0, 100], [0.4, 1, 100], [0.01, 2, 200]] as const) {
+      strike(view, share, ko);
+      expect(cue(), `${share} ${ko}`).toEqual(dipMs ? { dipMs, factor: FL_HITSTOP_FACTOR, rampInMs: 0, lethal: ko === 2 } : null);
+      expect(cue(), "once").toBeNull();
+    }
+    for (const share of [0.09, 0.2, 0.05]) strike(view, share);
+    expect(cue()?.dipMs).toBe(100);
+    // (a sum of hits that rounds just under the threshold reaches it)
+    strike(view, 0.1 + 0.02 - 1e-12);
+    expect(cue()?.dipMs).toBe(100);
+    expect(layer.hitstops).toBe(7);
+  });
+
+  it("start 250 ms apart at least: a blow inside the gap has none, then or later; the last blow always has its own", () => {
+    const view = engineOf(HEAVY).getFightLeagueView();
+    const layer = new FightLeagueLayer();
+    strike(view, 0.2);
+    expect(layer.cameraCue(view, false, Infinity)?.dipMs).toBe(100);
+    strike(view, 0.2);
+    expect(layer.cameraCue(view, false, 249)).toBeNull();
+    expect(layer.cameraCue(view, false, 400)).toBeNull();
+    strike(view, 0.2);
+    expect(layer.cameraCue(view, false, 250)?.dipMs).toBe(100);
+    strike(view, 0.2, 2);
+    expect(layer.cameraCue(view, false, 20)).toMatchObject({ dipMs: 200, lethal: true });
+  });
+
+  it("are off with reduced motion, with Slow motion off and with Impact frames off; the classic rules keep their own", () => {
+    const view = engineOf(HEAVY).getFightLeagueView();
+    const layer = new FightLeagueLayer();
+    strike(view, 0.3);
+    expect(layer.cameraCue(view, true)).toBeNull();
+    strike(view, 0.3, 2);
+    expect(layer.cameraCue(view, false, Infinity, false)).toBeNull();
+    const impact = view.settings.impact;
+    view.settings.impact = false;
+    strike(view, 0.3, 2);
+    expect(layer.cameraCue(view, false)).toBeNull();
+    view.settings.impact = impact;
+    expect([layer.cameraCue(view, false), layer.hitstops]).toEqual([null, 0]);
+    const classic = engineOf(START).getFightLeagueView();
+    strike(classic, 0.3, 2);
+    expect(layer.cameraCue(classic, false)).toBeNull();
+  });
+
+  /** The page's loop (Canvas.tsx draw()): the slowed clock feeds the fixed steps, the camera moves on, the cue starts the next stop. */
+  function play(seed: number, slowMotion: boolean, fps = 60) {
+    const engine = engineOf(HEAVY, seed);
+    const view = engine.getFightLeagueView();
+    const cam = new CinematicCamera();
+    cam.slowMotion = slowMotion;
+    const layer = new FightLeagueLayer();
+    const g = fakeCanvas(SIDE, SIDE).ctx as unknown as CanvasRenderingContext2D;
+    const frameMs = 1000 / fps;
+    let [acc, real, since, ko, end] = [0, 0, Infinity, Infinity, 0];
+    const stops: { at: number; dipMs: number; lethal: boolean }[] = [];
+    const finish: number[] = [];
+    while (real < 90_000 && (end === 0 || real < end + 1500)) {
+      acc += frameMs * cam.timeScale();
+      while (acc >= 16.666) {
+        engine.update(16.666, 0);
+        cam.afterStep(engine);
+        acc -= 16.666;
+      }
+      cam.frame(engine, frameMs, true);
+      real += frameMs;
+      since += frameMs;
+      ko += frameMs;
+      const cue = layer.cameraCue(view, false, since, cam.slowMotion);
+      if (cue) {
+        cam.dip(cue.dipMs, cue.factor, cue.rampInMs);
+        since = 0;
+        if (cue.lethal) ko = 0;
+        stops.push({ at: real, dipMs: cue.dipMs, lethal: cue.lethal });
+      }
+      engine.consumeSoundEvents();
+      if (view.matchOver && end === 0) end = real;
+      if (end > 0) {
+        beginHouse(SIDE, CLIP.bone, CLIP.ground, engine.getElapsedMs());
+        layer.drawStage(g, view, options({ koStopMs: ko, heavyStopMs: since }));
+        endHouse();
+        finish.push((layer as unknown as { fr: { endMs: number } }).fr.endMs);
+      }
+    }
+    return { view, cam, stops, finish, end, simAtEnd: view.finishMs };
+  }
+
+  it("hold a real fight for well under two seconds, and lengthen the clip by exactly what the camera counts, with the fight itself untouched", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const plain = play(2, false);
+    const held = play(2, true);
+    expect(held.view.finished).toBe(true);
+    expect(held.stops.length).toBeGreaterThan(1);
+    expect(held.stops.filter((s) => s.lethal)).toHaveLength(1);
+    expect(held.stops[held.stops.length - 1]).toMatchObject({ dipMs: 200, lethal: true });
+    held.stops.slice(1).forEach((s, i) => expect(s.lethal || s.at - held.stops[i].at >= 250 - 1e-6).toBe(true));
+    // one fight, whatever the camera does
+    expect([held.simAtEnd, held.view.winnerTeam, held.view.hits, held.view.blowSerial]).toEqual([plain.simAtEnd, plain.view.winnerTeam, plain.view.hits, plain.view.blowSerial]);
+    expect([plain.stops.length, plain.cam.getSlowLagMs()]).toEqual([0, 0]);
+    // the clip is longer by the stops alone (up to the last blow: all but its own)
+    const before = held.stops.slice(0, -1).reduce((sum, s) => sum + s.dipMs, 0);
+    expect(held.end - plain.end).toBeGreaterThan(0.5 * before);
+    expect(held.end - plain.end).toBeLessThanOrEqual(before + 2 * (1000 / 60));
+    expect(held.cam.getSlowLagMs()).toBeLessThan(2000);
+    expect(held.cam.getSlowLagMs()).toBeGreaterThan(held.end - plain.end - 2 * (1000 / 60));
+  });
+
+  it("start the finish's clock on the last blow, and it runs without a stop too, never backwards", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    for (const slowMotion of [true, false]) {
+      const { finish } = play(2, slowMotion);
+      expect(finish[0], String(slowMotion)).toBeLessThan(20);
+      for (let i = 1; i < finish.length; i++) expect(finish[i]).toBeGreaterThanOrEqual(finish[i - 1]);
+      expect(finish[finish.length - 1]).toBeGreaterThan(1400);
+      expect(finish[finish.length - 1]).toBeLessThan(1550);
     }
   });
 });
