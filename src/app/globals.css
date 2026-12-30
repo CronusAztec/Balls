@@ -1136,8 +1136,19 @@ dialog.ui-dialog[open] {
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
     }
+    /* (out of sight, not out of the Tab order: the focus on it opens the row, ExportResult.tsx. The words are underlined, as what
+       a press opens) */
     .export-result:not([data-whole]) .export-result-note > button {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .export-result:not([data-whole]) .export-result-note:has(> button) .export-result-note-words {
+      cursor: pointer;
+      text-decoration: underline 1px var(--color-line-strong);
+      text-underline-offset: 3px;
     }
     /* (the note last: a tap on the middle of the words folds the row, and its link has a finger's height of its own) */
     .export-result[data-whole] .export-result-text:has(.export-result-note) {
@@ -1146,6 +1157,7 @@ dialog.ui-dialog[open] {
     }
     .export-result[data-whole] .export-result-note > button {
       display: block;
+      text-align: left;
     }
     @media (pointer: coarse) {
       .export-result[data-whole] .export-result-note > button {
@@ -1172,7 +1184,11 @@ dialog.ui-dialog[open] {
       clip-path: inset(50%);
     }
     .export-result:not([data-whole]) .export-result-note + .export-result-other {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
     .export-result[data-whole] .export-result-text:has(.export-result-other) {
       display: flex;
@@ -2420,8 +2436,18 @@ dialog.ui-dialog[open] {
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
     }
+    /* (out of sight, not out of the Tab order, and the words underlined: as in the card's row above) */
     .studio .export-result:not([data-whole]) .export-result-note > button {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .studio .export-result:not([data-whole]) .export-result-note:has(> button) .export-result-note-words {
+      cursor: pointer;
+      text-decoration: underline 1px var(--color-line-strong);
+      text-underline-offset: 3px;
     }
     .studio .export-result[data-whole] .export-result-text:has(.export-result-note) {
       display: flex;
@@ -2429,6 +2455,7 @@ dialog.ui-dialog[open] {
     }
     .studio .export-result[data-whole] .export-result-note > button {
       display: block;
+      text-align: left;
     }
     @media (pointer: coarse) {
       .studio .export-result[data-whole] .export-result-note > button {
@@ -2455,7 +2482,11 @@ dialog.ui-dialog[open] {
       clip-path: inset(50%);
     }
     .studio .export-result:not([data-whole]) .export-result-note + .export-result-other {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
     .studio .export-result[data-whole] .export-result-text:has(.export-result-other) {
       display: flex;

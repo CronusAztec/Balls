@@ -40,8 +40,9 @@ import { StageModeContext, stepToMode } from "./StageStrip";
  * end's place there, as it takes the dock's on a phone, and gives it back once closed. Below 1024 px it is the one row it was.
  * --- check-on-result --- A fast export that stopped before its run's end says so in one line, with a link to Clip check
  * (lib/insights/clipCheck.ts clipCutsRun: a fact about the file, never a fault, and nothing is held back for it). Any other clip
- * has no such line. On a phone's row the line stands in the file name's place, and the tap that shows the done line whole shows
- * the name and the link too.
+ * has no such line. On a phone's row the line stands in the file name's place, underlined as what a press opens, and the tap that
+ * shows the done line whole shows the name and the link too. A folded row keeps its links in the Tab order: the focus on one opens
+ * the row (it was a tap alone, and neither link could be reached from the keyboard).
  * --- second-opening --- A fast export whose picture opens with a question offers Same run, other opening: the same run exported once
  * more with another line in the question's place, so there are two files to try that differ in one thing. Its own result says the line
  * it opens with. A text link, never a second solid button; on a phone's row it stands in the file name's place.
@@ -275,7 +276,8 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
   return (
     <div ref={root} tabIndex={-1} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-export-seed={result.seed} data-whole={whole || undefined}>
       <IconCheck size={16} className="export-result-tick text-ok" />
-      <div className="export-result-text" onClick={line || note || onOtherOpening ? () => setWhole((w) => !w) : undefined}>
+      {/* (--- check-on-result --- a link the folded row hides opens it as the focus gets there; only from the keyboard: a press that grew the row would miss its button) */}
+      <div className="export-result-text" onClick={line || note || onOtherOpening ? () => setWhole((w) => !w) : undefined} onFocus={(e) => e.target.matches(":focus-visible") && setWhole(true)}>
         <p className="export-result-name" data-testid="fast-export-file" title={result.name}>
           {/* a short row cuts the name, never its extension: "jumpingballslive-ex….webm" */}
           <span className="export-result-base">{result.name.slice(0, dot)}</span>

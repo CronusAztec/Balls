@@ -27297,6 +27297,42 @@ await smokeBlock("export-result", async () => {
     `(${JSON.stringify(openings)})`,
   );
   // --- end second-opening ---
+  // --- check-on-result --- the row of a cut clip under 34rem (700 × 800, a mouse and a keyboard) hides its two links until it is
+  // opened: Tab from the result reaches both, the row opens as the focus gets there, and each is drawn where the focus is
+  const rowKeys = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 700, height: 800 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=5&s=500&dur=4&seed=7&res=500x500&xfps=30&theme=plate&hk=1`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await p.locator(".studio-transport [data-fast-export] button").first().click();
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+      await p.waitForTimeout(600);
+      rowKeys.folded = await p.evaluate(() => !document.querySelector(".export-result[data-whole]"));
+      await p.getByTestId("fast-export-result").evaluate((el) => el.focus());
+      rowKeys.stops = [];
+      for (let i = 0; i < 3; i++) {
+        await p.keyboard.press("Tab");
+        await p.waitForTimeout(200);
+        rowKeys.stops.push(await p.evaluate(() => {
+          const r = document.activeElement.getBoundingClientRect();
+          return { id: document.activeElement.dataset.testid ?? null, seen: r.width > 20 && r.height > 10 && r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.left + 5, r.top + r.height / 2) === document.activeElement, whole: !!document.querySelector(".export-result[data-whole]") };
+        }));
+      }
+    } catch (err) {
+      rowKeys.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "export-result: at 700 × 800 Tab reaches Check the ending, then Same run, other opening, then Download again in a cut clip's folded row, which opens as the focus gets there",
+    !rowKeys.error && rowKeys.folded && rowKeys.stops.map((x) => x.id).join() === "export-result-check,export-result-other,export-result-save" && rowKeys.stops.every((x) => x.seen && x.whole),
+    `(${JSON.stringify(rowKeys)})`,
+  );
+  // --- end check-on-result ---
   // (1.21.1) Export this run from the keyboard: the focus goes on to the result as it arrives, Publish three Tabs on (it stayed on
   // the bar's Fast export, 107 Tabs before it), and Close hands it back to the bar. A focus moved elsewhere during the export stays,
   // and so does the one a mouse press leaves on the bar
