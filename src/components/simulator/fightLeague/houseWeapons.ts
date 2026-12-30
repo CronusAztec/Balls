@@ -39,6 +39,7 @@ import type { FightLeagueView, FlFighter, FlWeaponState } from "@/lib/physics/mo
 import { EV_TRANSFORM, punchExtension, whipExtension } from "@/lib/physics/modes/fightLeague";
 import { FL_MAX_SLOTS } from "@/lib/physics/modes/fightLeagueFx";
 import { weaponOf, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { FL2_LAUNCH_MS } from "@/lib/physics/modes/fightLeagueRules2";
 import { CLIP } from "@/lib/clipLook";
 import type { FlFrame } from "./frame";
 import { colourGap, mixColour, type FlHouseInk } from "./houseColour";
@@ -1067,7 +1068,8 @@ function asideOf(f: FlFighter, w: FlWeaponState): number {
 /**
  * The angle a weapon is drawn at: the finish's or the opening's (`fr.pose`), else its own (`ownAngle()`). The pose is the first
  * weapon's and ends, or begins, at that one's angle: every other weapon is drawn aside of it by a turn that ends, or begins, at its
- * own, so nothing jumps where a pose does.
+ * own, so nothing jumps where a pose does. A ball's own point is not raised – it would stand behind the crest –: it looks ahead, at
+ * the foe while the fight opens and level at its end.
  */
 function angleOf(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState): number {
   const own = ownAngle(fr, view, f, w);
@@ -1075,16 +1077,19 @@ function angleOf(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponSt
   if (Number.isNaN(pose)) return own;
   const first = f.weapons[0];
   const kind = w.spec.kind;
-  if (w === first && kind !== "cards" && kind !== "fists") return pose;
+  const point = kind === "fists" && w.spec.style === "contact";
+  if (w === first && kind !== "cards" && !point) return pose;
   // (0: as posed, 1: as the rules have it)
   const { downFrom, downTo, restFrom, restTo } = HOUSE_POSE;
   const done = fr.endMs >= 0;
-  const t = Math.max(0, Math.min(1, done ? (fr.still ? 0 : 1 - (fr.endMs - restFrom) / (restTo - restFrom)) : (fr.openMs - downFrom) / (downTo - downFrom)));
+  const from = kind === "tail" ? FL2_LAUNCH_MS : downFrom; // (a tail swings behind its ball only once that is off)
+  const t = Math.max(0, Math.min(1, done ? (fr.still ? 0 : 1 - (fr.endMs - restFrom) / (restTo - restFrom)) : (fr.openMs - from) / (downTo - from)));
   const aside = asideOf(f, w) * (done || !view.field || fr.x(f) < view.field.cx ? 1 : -1);
   // (one blade of an orbit is as good as the next)
   const round = kind === "cards" ? TWO_PI / Math.max(1, w.spec.count) : TWO_PI;
-  const way = own - first.angle - aside;
-  return pose + aside + (way - round * Math.round(way / round)) * t * t * (3 - 2 * t);
+  const at = point ? (done ? 0 : w.angle) : pose + aside;
+  const way = own - (point ? at : first.angle + aside);
+  return at + (way - round * Math.round(way / round)) * t * t * (3 - 2 * t);
 }
 
 /**

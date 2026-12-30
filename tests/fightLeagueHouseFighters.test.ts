@@ -606,6 +606,8 @@ describe("a fighter's held weapon (houseWeapons.ts)", () => {
           return [...calls.filter((c) => c.name === "rotate").map((c) => c.args[0] as number), ...at];
         };
         const first = angles(0);
+        // (a ball's own point looks at the foe: raised it would stand behind the crest)
+        if (houseSwungOf(f.weapons[0].spec) === "nose") expect(first, r.id).toEqual([f.weapons[0].angle]);
         first.forEach((a, i) => first.slice(i + 1).forEach((b) => expect(turned(a, b), `${r.id} ${slot}`).toBeGreaterThan(0.5)));
         const steps = Array.from({ length: 42 }, (_, i) => angles((i * 1000) / 60));
         const orbit = r.weapons[0].kind === "cards" ? (2 * Math.PI) / f.weapons[0].spec.count : 2 * Math.PI;
