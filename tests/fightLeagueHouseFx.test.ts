@@ -9,12 +9,12 @@ import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import type { FlFrame } from "@/components/simulator/fightLeague/frame";
-import { HOUSE_CHIP_MS, HOUSE_NUMBER_MS, HOUSE_WEDGE_MS, designPx, houseNumberPx, houseNumberText, type HouseFx } from "@/components/simulator/fightLeague/houseFx";
+import { HOUSE_BEND, HOUSE_CHIP_MS, HOUSE_CRACKS, HOUSE_NUMBER_MS, HOUSE_WEDGE_MS, designPx, houseNumberPx, houseNumberText, type HouseFx } from "@/components/simulator/fightLeague/houseFx";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
-import { CLIP } from "@/lib/clipLook";
+import { CLIP, clipMix } from "@/lib/clipLook";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
-import { EV_BLOCK, EV_CLASH, EV_POP, FL_BLOW_CAP, FL_EVENT_CAP, type FightLeagueView } from "@/lib/physics/modes/fightLeague";
+import { EV_BLOCK, EV_CLASH, EV_POP, EV_RIM, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, type FightLeagueView } from "@/lib/physics/modes/fightLeague";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { fakeCanvas, fakeDocument, type FakeContext } from "./fakeCanvas";
@@ -99,7 +99,7 @@ function recorder(): { ctx: FakeContext; g: CanvasRenderingContext2D; drawn: Dra
   return { ctx, g: ctx as unknown as CanvasRenderingContext2D, drawn };
 }
 
-type Inner = { begin(view: FightLeagueView, o: FightLeagueRenderOptions): void; fr: FlFrame; houseFx: HouseFx };
+type Inner = { begin(view: FightLeagueView, o: FightLeagueRenderOptions): void; fr: FlFrame; houseFx: HouseFx; frameKey: string };
 const options = (o: Partial<FightLeagueRenderOptions> = {}): FightLeagueRenderOptions => ({ dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS, ...o });
 
 const engineOf = (query: string, seed: number): PhysicsEngine => {
@@ -128,6 +128,7 @@ function stage(query = HEAVY, still = false) {
     const real = view.timeMs;
     view.timeMs = real + ms;
     beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
+    inner.frameKey = ""; // (the test's own blows come with no step of the engine)
     inner.begin(view, opts);
     const rec = recorder();
     if (part === "drawNumbers") inner.houseFx.drawNumbers(rec.g, inner.fr, view, opts.labels);
@@ -135,6 +136,22 @@ function stage(query = HEAVY, still = false) {
     endHouse();
     view.timeMs = real;
     return rec.drawn;
+  };
+  /** The arena's outline `ms` on, from the middle, in px of the design. */
+  const wall = (ms: number) => {
+    const real = view.timeMs;
+    view.timeMs = real + ms;
+    beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
+    inner.begin(view, opts);
+    const rec = recorder();
+    const field = view.field!;
+    rec.g.beginPath();
+    inner.houseFx.wallPath(rec.g, inner.fr, view, field, field.half);
+    rec.g.stroke();
+    endHouse();
+    view.timeMs = real;
+    const u = designPx(field);
+    return { calls: rec.ctx.calls.map((c) => c.name), points: rec.drawn[0].points.map(([x, y]) => [(x - field.cx) / u, (y - field.cy) / u]) };
   };
   const blow = (share: number, more: Partial<FightLeagueView["blows"][number]> = {}) => {
     const slot = more.slot ?? 1;
@@ -149,10 +166,12 @@ function stage(query = HEAVY, still = false) {
     Object.assign(view.events[view.eventSerial % FL_EVENT_CAP], { kind, t: view.timeMs, x: f.x, y: f.y, x2: 0, y2: 0, value: 0, slot: 1, src: -1, aux: 0, color: "#123456" }, more);
     view.eventSerial++;
   };
-  return { engine, view, layer, inner, at, blow, event };
+  return { engine, view, layer, inner, at, wall, blow, event };
 }
 const fills = (drawn: Drawn[]) => drawn.filter((d) => d.kind === "fill");
 const texts = (drawn: Drawn[]) => drawn.filter((d) => d.kind === "text");
+/** The cracks among the floor's shapes: six rays of seven points, which no fan of wedges has. */
+const cracks = (drawn: Drawn[]) => fills(drawn).filter((d) => d.points.length === 42);
 const same = (a: Drawn[], b: Drawn[]) => expect(a.map((d) => d.points)).toEqual(b.map((d) => d.points));
 
 describe("the chips and the wedges of a blow", () => {
@@ -162,10 +181,10 @@ describe("the chips and the wedges of a blow", () => {
       const s = stage();
       s.blow(share);
       const chips = fills(s.at(0, "drawChips"));
-      const wedges = fills(s.at(0, "drawFloor"));
+      const wedges = fills(s.at(0, "drawFloor")).filter((d) => d.points.length < 42);
       const last = (part: "drawChips" | "drawFloor") => {
         let ms = 0;
-        while (s.at(ms, part).length > 0) ms += 10;
+        while (s.at(ms, part).some((d) => d.points.length < 42)) ms += 10;
         return ms;
       };
       seen.push([share, chips[0].shapes, wedges[0]?.shapes ?? 0]);
@@ -184,14 +203,14 @@ describe("the chips and the wedges of a blow", () => {
     const s = stage();
     const b = s.blow(0.2);
     const r = s.view.fighters[1].r;
-    const out = fills(s.at(0, "drawFloor"))[0].points.map(([x, y]) => Math.hypot(x - b.x, y - b.y) / r);
+    const out = fills(s.at(0, "drawFloor")).find((d) => d.points.length < 42)!.points.map(([x, y]) => Math.hypot(x - b.x, y - b.y) / r);
     expect(Math.max(...out)).toBeGreaterThan(1.8);
   });
 
   it("open for the last blow whatever its size, with no chip and no number", () => {
     const s = stage();
     s.blow(0.02, { ko: 2 });
-    expect(fills(s.at(0, "drawFloor")).map((d) => d.shapes)).toEqual([6]);
+    expect(fills(s.at(0, "drawFloor")).filter((d) => d.points.length < 42).map((d) => d.shapes)).toEqual([6]);
     expect(s.at(0, "drawChips")).toEqual([]);
     expect(s.at(0, "drawNumbers")).toEqual([]);
   });
@@ -226,8 +245,103 @@ describe("the chips and the wedges of a blow", () => {
       expect(first.length).toBeGreaterThan(0);
       same(s.at(150, part), first);
     }
-    expect(fills(s.at(HOUSE_WEDGE_MS - 1, "drawFloor"))).toHaveLength(1);
-    expect(s.at(HOUSE_WEDGE_MS, "drawFloor")).toEqual([]);
+    expect(s.at(HOUSE_WEDGE_MS - 1, "drawFloor")).toHaveLength(2);
+    expect(s.at(HOUSE_WEDGE_MS, "drawFloor")).toHaveLength(1); // (the crack stays)
+  });
+});
+
+describe("the cracks in the floor", () => {
+  it("open under a blow of 12 % and over, the wider the harder, in the striker's colour 73 % to the ground, and stay", () => {
+    const s = stage();
+    s.blow(0.119);
+    expect(cracks(s.at(0, "drawFloor"))).toEqual([]);
+    for (const share of [0.12, 0.3]) s.blow(share);
+    const r = s.view.fighters[1].r;
+    const { x, y } = s.view.fighters[1];
+    const size = (d: Drawn) => Math.max(...d.points.map((p) => Math.hypot(p[0] - x, p[1] - y))) / r;
+    const now = cracks(s.at(0, "drawFloor"));
+    const then = cracks(s.at(5000, "drawFloor"));
+    expect(then.map((d) => [d.colour, d.alpha])).toEqual(Array(2).fill([clipMix(s.inner.fr.inks[0].main, CLIP.ground, 0.73), 1]));
+    expect([size(then[0]), size(then[1])]).toEqual([expect.closeTo(1.5 + 3 * 0.12, 1), expect.closeTo(1.5 + 3 * 0.3, 1)]);
+    // (half open on the held frame, open after 120 ms)
+    expect(size(now[0])).toBeGreaterThan(0.4 * size(then[0]));
+    expect(size(now[0])).toBeLessThan(size(then[0]));
+    same(cracks(s.at(120, "drawFloor")), then);
+  });
+
+  it("are six at most, the oldest gone first, and none is left for the next match", () => {
+    const s = stage();
+    const xs: number[] = [];
+    for (let i = 0; i < 9; i++) {
+      const b = s.blow(0.2, { x: s.view.field!.cx + 5 * i, y: s.view.field!.cy });
+      xs.push(b.x);
+      if (i % 2) s.at(0, "drawFloor"); // (as they come, some two at a time)
+    }
+    const drawn = cracks(s.at(3000, "drawFloor"));
+    expect(drawn).toHaveLength(HOUSE_CRACKS);
+    const first = drawn.map((d) => d.points[0][0]);
+    expect(first.map((x) => Math.round(x - first[0]))).toEqual([0, 5, 10, 15, 20, 25]);
+    expect(Math.abs(first[5] - xs[8])).toBeLessThan(2);
+    s.view.matchSerial++;
+    for (const b of s.view.blows) Object.assign(b, { step: -1, t: -Infinity, slot: -1, ko: 0 });
+    expect(s.at(0, "drawFloor")).toEqual([]);
+  });
+
+  it("go between 200 and 520 ms after the last blow", () => {
+    const s = stage();
+    s.blow(0.2);
+    s.at(0, "drawFloor");
+    const alpha = (endMs: number) => {
+      s.inner.fr.endMs = endMs;
+      const rec = recorder();
+      s.inner.houseFx.drawFloor(rec.g, s.inner.fr, s.view);
+      return cracks(rec.drawn).map((d) => Number(d.alpha.toFixed(2)));
+    };
+    expect([-1, 0, 200, 360, 519, 520, 4000].map(alpha)).toEqual([[1], [1], [1], [0.5], [0], [], []]);
+  });
+
+  it("stand open at once under reduced motion", () => {
+    const s = stage(HEAVY, true);
+    s.blow(0.2);
+    same(cracks(s.at(400, "drawFloor")), cracks(s.at(0, "drawFloor")));
+  });
+});
+
+describe("the wall", () => {
+  const farthest = (points: number[][], round = false) => Math.max(...points.map(([x, y]) => (round ? Math.hypot(x, y) : Math.max(Math.abs(x), Math.abs(y))))) - 468;
+  it("is the plain outline while nothing strikes it, and under reduced motion whatever does", () => {
+    for (const [query, name] of [[HEAVY, "rect"], [`${HEAVY}&flA=circle`, "arc"]] as const) {
+      for (const still of [false, true]) {
+        const s = stage(query, still);
+        if (still) s.event(EV_SLAM, { x: s.view.field!.cx + s.view.field!.half - 20, y: s.view.field!.cy });
+        for (const ms of [0, 30, 200]) expect(s.wall(ms).calls).toEqual(["beginPath", name, "stroke"]);
+      }
+    }
+  });
+
+  it("bends 9 px where a body bounces and 34 px where one is thrown at it, holds its corners and is straight again in 420 ms", () => {
+    const bent = (kind: number, blown: boolean, query = HEAVY) => {
+      const s = stage(query);
+      const field = s.view.field!;
+      if (blown) s.blow(0.1, { t: s.view.timeMs - 200 });
+      s.event(kind, { x: field.cx + field.half - 20, y: field.cy + 0.3 * field.half });
+      s.event(EV_RIM, { x: field.cx + field.half - 20, y: field.cy + 0.3 * field.half }); // (a slam is told beside its bounce: one bend)
+      return s;
+    };
+    for (const [s, size] of [[bent(EV_RIM, false), HOUSE_BEND.bounce], [bent(EV_SLAM, false), HOUSE_BEND.slam], [bent(EV_RIM, true), HOUSE_BEND.slam]] as const) {
+      const at = s.wall(30).points;
+      expect(farthest(at)).toBeGreaterThan(0.95 * size);
+      expect(farthest(at)).toBeLessThanOrEqual(size + 1e-6);
+      const top = at.reduce((a, b) => (b[0] > a[0] ? b : a));
+      expect(Math.abs(top[1] - 0.3 * 468)).toBeLessThan(30);
+      for (const [x, y] of at) if (x < 468 - 1e-6 && Math.abs(y) < 468 - 1e-6) expect(x).toBeCloseTo(-468, 6); // (the other walls stand)
+      for (const [x, y] of [[-468, -468], [468, -468], [468, 468], [-468, 468]]) expect(at.some((p) => Math.hypot(p[0] - x, p[1] - y) < 1e-6)).toBe(true);
+      expect(farthest(s.wall(300).points)).toBeLessThan(0.12 * size);
+      expect(s.wall(420).calls).toContain("rect");
+    }
+    const round = bent(EV_SLAM, false, `${HEAVY}&flA=circle`);
+    expect(farthest(round.wall(30).points, true)).toBeGreaterThan(0.95 * HOUSE_BEND.slam);
+    expect(farthest(round.wall(30).points, true)).toBeLessThanOrEqual(HOUSE_BEND.slam + 1e-6);
   });
 });
 

@@ -31,8 +31,8 @@
  * Order in a frame: `drawFloor()` first of all, `drawSigns()` over the bodies and under the shots, `drawChips()` over the shots,
  * `drawNumbers()` last, over the health numbers. `wallPath()` is the outline of the arena's frame, asked for by the renderer.
  */
-import { CLIP } from "@/lib/clipLook";
-import { EV_BLOCK, EV_CLASH, EV_POP, FL_BLOW_CAP, FL_EVENT_CAP, type FightLeagueView, type FlBlow, type FlField } from "@/lib/physics/modes/fightLeague";
+import { CLIP, clipMix } from "@/lib/clipLook";
+import { EV_BLOCK, EV_CLASH, EV_POP, EV_RIM, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, type FightLeagueView, type FlBlow, type FlField } from "@/lib/physics/modes/fightLeague";
 import { FL2_HEAVY, FL2_MEDIUM } from "@/lib/physics/modes/fightLeagueRules2";
 import { clipFont } from "../clipType";
 import type { FightLeagueLabels, FlFrame } from "./frame";
@@ -195,6 +195,9 @@ function ahead(p: number, v: number, ms: number, mid: number, lim: number): numb
   return mid + q;
 }
 
+/** What a body that will come there counts for, against the way from the victim. */
+const AHEAD_K = 4;
+
 /** What stands in the way of a box round (x, y): a body now (never over one, whatever the others cost), one where it will be in the next moments, a weapon's head. */
 function inTheWay(fr: FlFrame, view: FightLeagueView, field: FlField, x: number, y: number, hw: number, hh: number): number {
   let cost = 0;
@@ -206,8 +209,7 @@ function inTheWay(fr: FlFrame, view: FightLeagueView, field: FlField, x: number,
     const over = depth(x, y, hw, hh, fx, fy, 1.03 * f.r);
     if (over > 0) cost += 30 * (f.r + over);
     cost += 4 * depth(x, y, hw, hh, fx, fy, 1.2 * f.r);
-    cost += 2 * depth(x, y, hw, hh, ahead(fx, f.vx, 200, field.cx, lim), ahead(fy, f.vy, 200, field.cy, lim), 1.1 * f.r);
-    cost += depth(x, y, hw, hh, ahead(fx, f.vx, 400, field.cx, lim), ahead(fy, f.vy, 400, field.cy, lim), 1.1 * f.r);
+    for (let ms = 90; ms < HOUSE_NUMBER_MS; ms += 90) cost += AHEAD_K * (1 - ms / 900) * depth(x, y, hw, hh, ahead(fx, f.vx, ms, field.cx, lim), ahead(fy, f.vy, ms, field.cy, lim), 1.05 * f.r);
     for (const w of f.weapons) {
       const l = f.r * (1 + w.spec.reach * f.reachK);
       if (l > 0.8 * field.half) continue; // (a shot's range, not an arm's length)
@@ -267,10 +269,195 @@ function placeNumber(fr: FlFrame, view: FightLeagueView, field: FlField, b: FlBl
   n.y = (n.y - field.cy) / n.half;
 }
 
+// --- heavy-rules --- the cracks in the floor
+
+/** The most there are at a time: the oldest goes. */
+export const HOUSE_CRACKS = 6;
+/** How long one takes to open, how far open it starts, and when the finish lets them all go (ms from the last blow). */
+const CRACK_MS = 120;
+const CRACK_FROM = 0.45;
+const CRACKS_GO = [200, 520] as const;
+/** The rays of a crack: an angle off the way of the blow, a length in its radius. */
+const CRACK_RAYS = [0.35, 1, -0.5, 0.86, 1.5, 0.62, -1.75, 0.7, 2.75, 0.5, -2.7, 0.42] as const;
+/** Half a ray's outline, along it (in its length) and across (in the crack's width): in and out, never a straight spike. */
+const CRACK_RAY = [0.18, -1, 0.5, -0.25, 0.62, -0.8, 1, 0.2, 0.56, 0.3, 0.3, 1] as const;
+
+/** The floor's cracks, kept until the match is over or six newer ones came: places and radii in half sides of the arena, so a change of its size keeps them. */
+class Cracks {
+  private readonly x = new Float64Array(HOUSE_CRACKS);
+  private readonly y = new Float64Array(HOUSE_CRACKS);
+  private readonly r = new Float64Array(HOUSE_CRACKS);
+  private readonly a = new Float64Array(HOUSE_CRACKS);
+  private readonly t = new Float64Array(HOUSE_CRACKS);
+  private readonly colour: string[] = Array.from({ length: HOUSE_CRACKS }, () => CLIP.ground as string);
+  private made = 0;
+
+  clear(): void {
+    this.made = 0;
+  }
+
+  /** One more, `r` world px long, open towards `a`, in the striker's colour, most of the way to the ground: opaque, so two never add up. */
+  add(field: FlField, x: number, y: number, r: number, a: number, ink: string, t: number): void {
+    const half = field.fullHalf || field.half;
+    const i = this.made++ % HOUSE_CRACKS;
+    this.x[i] = (x - field.cx) / half;
+    this.y[i] = (y - field.cy) / half;
+    this.r[i] = r / half;
+    this.a[i] = a;
+    this.t[i] = t;
+    this.colour[i] = clipMix(ink, CLIP.ground, 0.73);
+  }
+
+  draw(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField): void {
+    const left = fr.endMs < 0 ? 1 : 1 - (fr.endMs - CRACKS_GO[0]) / (CRACKS_GO[1] - CRACKS_GO[0]);
+    if (this.made === 0 || left <= 0) return;
+    const half = field.fullHalf || field.half;
+    ctx.globalAlpha = Math.min(1, left);
+    for (let k = Math.max(0, this.made - HOUSE_CRACKS); k < this.made; k++) {
+      const i = k % HOUSE_CRACKS;
+      const open = fr.still ? 1 : CRACK_FROM + (1 - CRACK_FROM) * ease((fr.now - this.t[i]) / CRACK_MS);
+      const R = this.r[i] * half * open;
+      const w = 0.09 * R;
+      const x = field.cx + this.x[i] * half;
+      const y = field.cy + this.y[i] * half;
+      ctx.fillStyle = this.colour[i];
+      ctx.beginPath();
+      for (let q = 0; q < CRACK_RAYS.length; q += 2) {
+        const c = Math.cos(this.a[i] + CRACK_RAYS[q]);
+        const s = Math.sin(this.a[i] + CRACK_RAYS[q]);
+        const l = R * CRACK_RAYS[q + 1];
+        ctx.moveTo(x - 0.3 * w * c, y - 0.3 * w * s);
+        for (let j = 0; j < CRACK_RAY.length; j += 2) {
+          const u = l * CRACK_RAY[j];
+          const v = w * CRACK_RAY[j + 1];
+          ctx.lineTo(x + u * c - v * s, y + u * s + v * c);
+        }
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// --- heavy-rules --- the wall that bends
+
+/** How far a wall gives, in px of the design: struck hard, and by a mere bounce; how long it rings. */
+export const HOUSE_BEND = { slam: 34, bounce: 9 } as const;
+const BEND_MS = 420;
+/** A body thrown into the wall by a medium or heavy blow this short a time ago strikes it hard too (EV_SLAM alone, twice the body's own pace, is rare). */
+const THROWN_MS = 350;
+/** The most places at once, the reach of one along its wall (half sides; on a round arena radians), and the points an outline is drawn with (a side; the whole circle). */
+const BENDS = 16;
+const BEND_REACH = 0.26;
+const SIDE_POINTS = 40;
+const ROUND_POINTS = 120;
+
+/** Whether the body of `slot` that met a wall at `t` was on its way from a blow. */
+function thrown(view: FightLeagueView, slot: number, t: number): boolean {
+  for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
+    const b = view.blows[s % FL_BLOW_CAP];
+    if (!(t - b.t < THROWN_MS)) return false;
+    if (b.slot === slot && b.t <= t && b.share >= FL2_MEDIUM) return true;
+  }
+  return false;
+}
+
+/** The bends of this frame: the side (0 top, 1 right, 2 bottom, 3 left; 4 a round arena), the place along it (−1 to 1, or the angle) and how far out it stands (world px). */
+class Bends {
+  private readonly side = new Uint8Array(BENDS);
+  private readonly at = new Float64Array(BENDS);
+  private readonly out = new Float64Array(BENDS);
+  private readonly t = new Float64Array(BENDS);
+  count = 0;
+
+  /** Reads what the walls were struck with, off the event ring. */
+  read(fr: FlFrame, view: FightLeagueView, field: FlField): void {
+    this.count = 0;
+    if (fr.still) return;
+    for (let s = view.eventSerial - 1; s >= 0 && s >= view.eventSerial - FL_EVENT_CAP; s--) {
+      const e = view.events[s % FL_EVENT_CAP];
+      if (e.kind !== EV_RIM && e.kind !== EV_SLAM) continue;
+      const age = fr.now - e.t;
+      if (!(age >= 0 && age < BEND_MS)) continue;
+      this.add(field, e.x, e.y, e.kind === EV_SLAM || thrown(view, e.slot, e.t) ? HOUSE_BEND.slam : HOUSE_BEND.bounce, e.t);
+    }
+    // from the size of the blow to where the wall stands now: out in 30 ms, then it swings to rest
+    const px = designPx(field);
+    for (let i = 0; i < this.count; i++) {
+      const q = (fr.now - this.t[i]) / 1000;
+      this.out[i] *= px * (q < 0.03 ? q / 0.03 : Math.exp(-9 * (q - 0.03)) * Math.cos(26 * (q - 0.03)));
+    }
+  }
+
+  private add(field: FlField, x: number, y: number, size: number, t: number): void {
+    const dx = (x - field.cx) / field.half;
+    const dy = (y - field.cy) / field.half;
+    const round = field.kind === "circle";
+    const flat = Math.abs(dx) > Math.abs(dy);
+    const side = round ? 4 : flat ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
+    const at = round ? Math.atan2(dy, dx) : flat ? dy : dx;
+    for (let i = 0; i < this.count; i++) {
+      // (a hard blow is told as a bounce too, and two bodies may strike one place: the harder counts)
+      if (this.side[i] !== side || Math.abs(this.at[i] - at) > 0.1 || Math.abs(this.t[i] - t) > 40) continue;
+      this.out[i] = Math.max(this.out[i], size);
+      return;
+    }
+    if (this.count >= BENDS) return;
+    this.side[this.count] = side;
+    this.at[this.count] = at;
+    this.out[this.count] = size;
+    this.t[this.count++] = t;
+  }
+
+  /** How far the wall `side` stands out at `u`, `max` at most. */
+  private bend(side: number, u: number, max: number): number {
+    let d = 0;
+    for (let i = 0; i < this.count; i++) {
+      if (this.side[i] !== side) continue;
+      let v = u - this.at[i];
+      if (side === 4) v -= TWO_PI * Math.round(v / TWO_PI);
+      d += this.out[i] * Math.exp(-((v / BEND_REACH) ** 2));
+    }
+    return Math.max(-max, Math.min(max, side === 4 ? d : d * (1 - u ** 6))); // (the corners hold)
+  }
+
+  /** The bent outline, `half` from the middle. */
+  path(ctx: CanvasRenderingContext2D, field: FlField, half: number): void {
+    const { cx, cy } = field;
+    const max = HOUSE_BEND.slam * designPx(field);
+    if (field.kind === "circle") {
+      for (let i = 0; i < ROUND_POINTS; i++) {
+        const a = (i / ROUND_POINTS) * TWO_PI;
+        const r = half + this.bend(4, a, max);
+        if (i === 0) ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+        else ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+      }
+      ctx.closePath();
+      return;
+    }
+    for (let side = 0; side < 4; side++) {
+      for (let i = 0; i < SIDE_POINTS; i++) {
+        const u = (side < 2 ? 1 : -1) * ((2 * i) / SIDE_POINTS - 1);
+        const d = half + this.bend(side, u, max);
+        const x = side === 1 ? cx + d : side === 3 ? cx - d : cx + u * half;
+        const y = side === 0 ? cy - d : side === 2 ? cy + d : cy + u * half;
+        if (side === 0 && i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+    }
+    ctx.closePath();
+  }
+}
+
 export class HouseFx {
+  private readonly cracks = new Cracks();
+  private readonly bends = new Bends();
   private readonly number: NumberOnShow = { serial: -1, half: 0, text: "", font: "", px: 0, w: 0, h: 0, x: 0, y: 0 };
   private run = -1;
   private match = -1;
+  /** The blows noted: a crack outlives the ring's entry. */
+  private seen = 0;
 
   constructor(
     private readonly old: FlFxPainter,
@@ -280,17 +467,28 @@ export class HouseFx {
 
   /** Once a drawn frame, before anything else (the old painter has begun its own): a new run or match starts the painter's memory over (`view.generation`, `view.matchSerial`). */
   begin(fr: FlFrame, view: FightLeagueView): void {
-    void fr;
     void this.bodies;
-    if (view.generation !== this.run || view.matchSerial !== this.match || view.blowSerial <= this.number.serial) {
+    if (view.generation !== this.run || view.matchSerial !== this.match || view.blowSerial < this.seen) {
       this.run = view.generation;
       this.match = view.matchSerial;
       this.number.serial = -1;
+      this.seen = 0;
+      this.cracks.clear();
     }
+    const field = view.field;
+    if (!field) return;
+    for (let s = Math.max(this.seen, view.blowSerial - FL_BLOW_CAP); s < view.blowSerial; s++) {
+      const b = view.blows[s % FL_BLOW_CAP];
+      const f = view.fighters[b.slot];
+      if (f && opens(b)) this.cracks.add(field, b.x, b.y, (1.5 + 3 * Math.min(1, b.share)) * f.r, Math.atan2(b.dy, b.dx), fr.inks[b.by]?.main ?? CLIP.bone, b.t);
+    }
+    this.seen = view.blowSerial;
+    this.bends.read(fr, view, field);
   }
 
   /** On the floor, under everything: the cracks, the wedges, an ability's closing ring and its large shape. */
   drawFloor(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+    if (view.field) this.cracks.draw(ctx, fr, view.field);
     this.old.drawTelegraphs(ctx, fr, view);
     // the wedges of a heavy blow, behind both bodies: the victim's colour
     for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
@@ -397,12 +595,13 @@ export class HouseFx {
   /**
    * Adds the arena's outline to the current path (a circle or a square, by `field.kind`), `half` world px from its middle: the
    * renderer strokes it as the frame and fills it as the ground. A wall struck a moment ago bends there. The caller has begun the
-   * path. (For now: straight.)
+   * path. A wall nobody struck is the plain outline.
    */
   wallPath(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField, half: number): void {
     void fr;
     void view;
-    if (field.kind === "circle") ctx.arc(field.cx, field.cy, half, 0, TWO_PI);
+    if (this.bends.count > 0) this.bends.path(ctx, field, half);
+    else if (field.kind === "circle") ctx.arc(field.cx, field.cy, half, 0, TWO_PI);
     else ctx.rect(field.cx - half, field.cy - half, 2 * half, 2 * half);
   }
 
