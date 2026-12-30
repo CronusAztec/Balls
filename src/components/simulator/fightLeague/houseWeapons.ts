@@ -35,7 +35,7 @@
  * Order in a frame: `drawWeapons()` of every standing fighter under all bodies, `drawShields()` over them.
  */
 import type { FightLeagueView, FlFighter, FlWeaponState } from "@/lib/physics/modes/fightLeague";
-import { EV_TRANSFORM, punchExtension, whipExtension } from "@/lib/physics/modes/fightLeague";
+import { EV_TRANSFORM, FL_BLOW_CAP, punchExtension, whipExtension } from "@/lib/physics/modes/fightLeague";
 import { FL_MAX_SLOTS } from "@/lib/physics/modes/fightLeagueFx";
 import { weaponOf, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL2_LAUNCH_MS } from "@/lib/physics/modes/fightLeagueRules2";
@@ -931,6 +931,7 @@ class Kept {
   // --- the swung weapons' --- (below)
   readonly tones: ({ ink: FlHouseInk; bare: HouseTones; faint: HouseTones } | null)[] = new Array(FL_MAX_SLOTS).fill(null);
   readonly past = new PastAngles();
+  readonly turns = new Turns();
 }
 const kept = new WeakMap<FlFrame, Kept>();
 function keptOf(fr: FlFrame): Kept {
@@ -1002,6 +1003,11 @@ class PastAngles {
     this.run = run;
   }
 
+  /** Weapon `i`'s swing begins anew. */
+  forget(i: number): void {
+    this.n[i] = 0;
+  }
+
   /** Notes weapon `i`'s angle at `now` (turns are added up, so a head that goes round and round keeps its way). */
   note(i: number, now: number, angle: number): void {
     const at = i * PAST;
@@ -1033,6 +1039,86 @@ class PastAngles {
   }
 }
 
+/**
+ * A blade and a tail are where the rules have them, but the rules let them jump: a sweep starts 60° beside its foe wherever the blade
+ * was, a tail stands behind the flight, which turns at a wall. The drawn one turns there the short way in about four frames, under 45°
+ * in each, and catches up with the swing it begins; on the frame of a blow it is where it hit.
+ */
+const STEP_MS = 1000 / 60;
+/** A turn over this in a step is a jump and no swing (radians): a sword's, a tail's. */
+const JUMP_SWORD = 0.36;
+const JUMP_TAIL = 0.6;
+/** A jump is made up in this many steps, or in as many as it takes at the most in one (radians). */
+const TURN_STEPS = 4;
+const TURN_MOST = 0.7;
+
+class Turns {
+  /** How far a weapon is drawn from its own angle (radians). */
+  readonly off = new Float64Array(FL_MAX_SLOTS * WEAPONS);
+  private readonly own = new Float64Array(FL_MAX_SLOTS * WEAPONS).fill(NaN);
+  private readonly rate = new Float64Array(FL_MAX_SLOTS * WEAPONS);
+  private readonly mask = new Int32Array(FL_MAX_SLOTS * WEAPONS);
+  private readonly swing = new Int8Array(FL_MAX_SLOTS * WEAPONS);
+  private run = NaN;
+  private now = NaN;
+  private blows = 0;
+
+  /** Whether weapon `i` is still on its way to its own angle (its swing leaves no wedge yet). */
+  late(i: number): boolean {
+    return this.off[i] !== 0;
+  }
+
+  /** Once a drawn frame. A new run or match, the opening's pose, a jump back or a gap – a new take, a hidden tab – leave every weapon where it is. */
+  step(fr: FlFrame, view: FightLeagueView): void {
+    const run = view.generation * 4096 + view.matchSerial;
+    const steps = (fr.now - this.now) / STEP_MS;
+    const anew = run !== this.run || !(steps >= 0 && steps <= 7.2) || fr.openMs < HOUSE_POSE.downTo;
+    const from = anew ? view.blowSerial : Math.max(this.blows, view.blowSerial - FL_BLOW_CAP);
+    this.run = run;
+    this.now = fr.now;
+    this.blows = view.blowSerial;
+    for (const f of view.fighters)
+      for (let j = 0; j < Math.min(WEAPONS, f.weapons.length); j++) {
+        const w = f.weapons[j];
+        const kind = w.spec.kind;
+        if (kind !== "sword" && kind !== "tail") continue;
+        const i = f.slot * WEAPONS + j;
+        const by = turn(w.angle - this.own[i]);
+        const swing = kind === "sword" ? w.sweepDir : w.swingT >= 0 ? 1 : 0;
+        const met = swing !== this.swing[i] && swing !== 0 ? w.touchMask : w.touchMask & ~this.mask[i];
+        this.own[i] = w.angle;
+        this.swing[i] = swing;
+        this.mask[i] = w.touchMask;
+        let hit = false;
+        for (let s = from; s < view.blowSerial; s++) {
+          const b = view.blows[s % FL_BLOW_CAP];
+          hit ||= (b.by === f.slot && (b.src & 7) === w.index) || (met & (1 << b.slot)) !== 0;
+        }
+        if (anew || hit || !f.alive) {
+          this.off[i] = 0;
+          continue;
+        }
+        if (view.matchOver) {
+          this.off[i] = turn(this.off[i] - by); // (everything stands: so does this)
+          continue;
+        }
+        const jump = Math.abs(by) > (kind === "sword" ? JUMP_SWORD : JUMP_TAIL) * Math.max(1, steps);
+        if (!jump && this.off[i] === 0) continue;
+        // (from where it is drawn to its own angle, which goes on)
+        const way = turn(-this.off[i] + by);
+        if (jump) this.rate[i] = Math.abs(way) / TURN_STEPS;
+        const most = Math.min(TURN_MOST, this.rate[i] + (jump ? 0 : Math.abs(by))) * steps;
+        this.off[i] = Math.abs(way) <= most ? 0 : turn(Math.sign(way) * most - way);
+      }
+  }
+}
+
+/** The angle a blade or a tail is drawn at while the rules let it swing: its own, or on its way there (`Turns`). Any other weapon's own. */
+export function houseTurned(fr: FlFrame, f: FlFighter, w: FlWeaponState): number {
+  const j = f.weapons.indexOf(w);
+  return j >= 0 && j < WEAPONS ? w.angle + keptOf(fr).turns.off[f.slot * WEAPONS + j] : w.angle;
+}
+
 /** An angle brought into −π … π. */
 const turn = (a: number) => a - TWO_PI * Math.round(a / TWO_PI);
 
@@ -1041,13 +1127,13 @@ const GIANT = 1.6;
 const reachOf = (f: FlFighter, w: FlWeaponState) => w.spec.reach * f.reachK * f.rigReach * (f.giantLeft > 0 ? GIANT : 1);
 const sizeOf = (f: FlFighter, w: FlWeaponState) => w.spec.size * f.sizeK * (f.giantLeft > 0 ? GIANT : 1);
 
-/** The angle the rules have a weapon at: a loaded blade's place on its orbit, the way a ball that is its own weapon goes, else the weapon's own – the winner's head still turns in the classic finale. */
+/** The angle the rules have a weapon at (a blade and a tail on their way there after a jump): a loaded blade's place on its orbit, the way a ball that is its own weapon goes, else the weapon's own – the winner's head still turns in the classic finale. */
 function ownAngle(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState): number {
   const kind = w.spec.kind;
   if (kind === "fists" && w.spec.style === "contact") return Math.hypot(f.vx, f.vy) > 1e-3 ? Math.atan2(f.vy, f.vx) : w.angle;
   const spin = view.finale.from >= 0 && fr.now >= view.finale.from ? f.finSpin : 0;
   if (kind === "cards") return w.orbit + spin;
-  return kind === "hammer" || kind === "chain" ? w.angle + spin : w.angle;
+  return kind === "hammer" || kind === "chain" ? w.angle + spin : houseTurned(fr, f, w);
 }
 
 /** The parts of a pose (ms): the opening's weapons come down between these two moments of `fr.openMs` (spec 7), the winner's come to rest between these two of `fr.endMs` (spec 6). */
@@ -1087,7 +1173,7 @@ function angleOf(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponSt
   // (one blade of an orbit is as good as the next)
   const round = kind === "cards" ? TWO_PI / Math.max(1, w.spec.count) : TWO_PI;
   const at = point ? (done ? 0 : w.angle) : pose + aside;
-  const way = own - (point ? at : first.angle + aside);
+  const way = own - (point ? at : houseTurned(fr, f, first) + aside);
   return at + (way - round * Math.round(way / round)) * t * t * (3 - 2 * t);
 }
 
@@ -1107,7 +1193,9 @@ export function drawHouseSwings(ctx: CanvasRenderingContext2D, fr: FlFrame, view
       const kind = w.spec.kind;
       if (kind !== "sword" && kind !== "tail" && kind !== "hammer" && kind !== "chain") continue;
       const i = f.slot * WEAPONS + j;
-      k.past.note(i, fr.now, w.angle);
+      const angle = houseTurned(fr, f, w);
+      if (k.turns.late(i)) k.past.forget(i);
+      k.past.note(i, fr.now, angle);
       const orbit = kind === "hammer" || kind === "chain";
       if (!shown || away(view, w) || fr.now < f.disarmedUntil || !Number.isNaN(fr.pose[f.slot])) continue;
       if (!orbit && !(kind === "sword" ? w.sweepT > 0 : w.swingT >= 0)) continue;
@@ -1119,8 +1207,8 @@ export function drawHouseSwings(ctx: CanvasRenderingContext2D, fr: FlFrame, view
       const outer = r * (orbit ? end + half : 0.99 * end);
       const inner = r * (orbit ? Math.max(1, end - half) : Math.min(1.25, 0.6 * end + 0.4));
       ctx.fillStyle = tonesOf(fr, f, false).up[T_DARK];
-      wedge(ctx, fr.x(f), fr.y(f), w.angle, back, inner, outer);
-      if (kind === "sword" && w.spec.style === "double") wedge(ctx, fr.x(f), fr.y(f), w.angle + Math.PI, back, inner, outer);
+      wedge(ctx, fr.x(f), fr.y(f), angle, back, inner, outer);
+      if (kind === "sword" && w.spec.style === "double") wedge(ctx, fr.x(f), fr.y(f), angle + Math.PI, back, inner, outer);
     }
   }
 }
@@ -1193,8 +1281,7 @@ export class HouseWeapons {
 
   /** Once a drawn frame, before anything else (the old painter has begun its own). A drawing is kept until its form, its length or its size changes. */
   begin(fr: FlFrame, view: FightLeagueView): void {
-    void fr;
-    void view;
+    keptOf(fr).turns.step(fr, view);
   }
 
   /** Every weapon `f` carries but its shield; the number of weapons drawn (`data-fl-weapons`, the smoke test). */

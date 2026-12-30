@@ -16,7 +16,7 @@ import { createEngineForSettings } from "@/lib/simulation/finder";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simulator/fightLeagueRenderer";
 import { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, drawFighterStill, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
-import { HOUSE_FORM, HOUSE_POSE, HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
+import { HOUSE_FORM, HOUSE_POSE, HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, houseTurned, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
 import { FlBodiesPainter } from "@/components/simulator/fightLeague/bodies";
 import { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
 import { FL_INK_GAP, colourGap, fillHouseInks, matchColours, mixColour, pigment, secondColour, type FlHouseInk, type FlHouseRow } from "@/components/simulator/fightLeague/houseColour";
@@ -773,6 +773,82 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
     expect(swing(0.01)).toEqual([]);
     const wedge = swing(0.05);
     expect(wedge.map((d) => [d.kind, d.color])).toEqual([["fill", mixColour(fr.inks[0].main, CLIP.ground, 0.62)]]);
+  });
+
+  // --- heavy-rules --- (the merged look's review: a sword stood somewhere else from one frame to the next, once or twice a second)
+  it("turns to a sweep's start and round after a wall under 45° a frame, but for the frame of its own blow, on which it is where it hit", () => {
+    const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+    let jumps = 0;
+    let late = 0;
+    let n = 0;
+    for (const id of ["link", "luke", "cloud", "deadpool", "godzilla", "charizard", "leonardo"])
+      for (const foe of ["thor", "hulk"]) {
+        const { view, step } = play(`fl1=${id}&fl2=${foe}`, 60);
+        const layer = new FightLeagueLayer() as unknown as { begin(v: FightLeagueView, o: unknown): void; fr: FlFrame };
+        const o = { dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS };
+        const f = view.fighters[0];
+        const own = f.weapons.map(() => NaN);
+        const drawn = f.weapons.map(() => NaN);
+        const behind = f.weapons.map(() => 0);
+        let blows = view.blowSerial;
+        while (!view.matchOver && view.timeMs < 40000) {
+          step(1);
+          beginHouse(450, CLIP.bone, CLIP.ground, view.timeMs);
+          layer.begin(view, o);
+          endHouse();
+          f.weapons.forEach((w, i) => {
+            if (!f.alive || (w.spec.kind !== "sword" && w.spec.kind !== "tail")) return;
+            const now = houseTurned(layer.fr, f, w);
+            let hit = false;
+            for (let s = blows; s < view.blowSerial; s++) hit ||= view.blows[s % view.blows.length].by === f.slot && (view.blows[s % view.blows.length].src & 7) === w.index;
+            const at = `${id} ${foe} ${view.timeMs | 0}`;
+            if (hit) expect(now, at).toBe(w.angle);
+            // (a blow of two weapons in one step is told by the harder one)
+            const met = Array.from({ length: view.blowSerial - blows }, (_, k) => view.blows[(blows + k) % view.blows.length]).some((b) => b.slot === 1);
+            if (n++ && !Number.isNaN(drawn[i]) && !hit && !met) expect(Math.abs(wrap(now - drawn[i])), at).toBeLessThan(Math.PI / 4);
+            jumps += Number(Math.abs(wrap(w.angle - own[i])) > Math.PI / 4);
+            // (it is never long about it)
+            behind[i] = now === w.angle ? 0 : behind[i] + 1;
+            late = Math.max(late, behind[i]);
+            own[i] = w.angle;
+            drawn[i] = now;
+          });
+          blows = view.blowSerial;
+        }
+      }
+    expect(jumps).toBeGreaterThan(100);
+    expect(late).toBeLessThanOrEqual(8);
+  });
+
+  it("is drawn on its way after a jump, leaves no wedge there, and stands where it was held once the match is decided", () => {
+    const { view } = play("fl1=link&fl2=loki");
+    const f = view.fighters[0];
+    const w = f.weapons[0];
+    const fr = frameOf(view);
+    const painter = weapons();
+    const at = (i: number, angle: number) => {
+      fr.now = fr.openMs = 3000 + (i * 1000) / 60;
+      w.angle = angle;
+      painter.begin(fr, view);
+      const wedge = record((ctx) => drawHouseSwings(ctx, fr, view)).drawn.length;
+      const tip = fills(record((ctx) => painter.drawWeapons(ctx, fr, view, f, f.x, f.y)).drawn).flatMap((d) => d.points).reduce((a, b) => (Math.hypot(a[0] - f.x, a[1] - f.y) > Math.hypot(b[0] - f.x, b[1] - f.y) ? a : b));
+      return { wedge, angle: Math.atan2(tip[1] - f.y, tip[0] - f.x) };
+    };
+    w.sweepT = 0.2;
+    for (let i = 0; i < 15; i++) expect(at(i, 0).angle).toBeCloseTo(0, 6);
+    // (the short way round: down through the angles below 0)
+    const way = [15, 16, 17, 18, 19].map((i) => at(i, 4.6));
+    const to = 4.6 - 2 * Math.PI;
+    way.slice(0, 4).forEach((v, i) => expect(v.angle).toBeCloseTo((to * (i + 1)) / 4, 5));
+    expect(way[4].angle).toBeCloseTo(to, 6);
+    expect(way.map((v) => v.wedge)).toEqual([0, 0, 0, 0, 0]);
+    at(20, 4.6 + 1.6);
+    const held = at(21, 4.6 + 1.6).angle;
+    view.matchOver = true;
+    expect([22, 23, 30].map((i) => at(i, 4.6 + 1.6).angle)).toEqual([held, held, held].map((a) => expect.closeTo(a, 6)));
+    view.matchOver = false;
+    // (a jump back in time: a new take)
+    expect(at(2, 1).angle).toBeCloseTo(1, 6);
   });
 
   it("is on the picture of every fighter of the roster, and a frame of it makes no gradient, no shadow and nothing see-through", () => {

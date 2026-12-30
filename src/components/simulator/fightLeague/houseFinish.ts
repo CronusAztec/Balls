@@ -30,6 +30,7 @@ import type { FlFrame } from "./frame";
 import { flHouseWinner } from "./house";
 import type { HouseBodies } from "./houseBodies";
 import type { FlHouseInk } from "./houseColour";
+import { houseTurned } from "./houseWeapons";
 
 /**
  * The first moments of a fight. The view starts `zoom` nearer, less where a body would stand out over the wall (`flHouseOpeningMost()`), and settles in `zoomMs`, about the arena's middle. Every weapon is drawn
@@ -416,7 +417,7 @@ export class HouseFinish {
       const k = Math.max(1.02, Math.min(zoom, room / ((high + low) * r)));
       const o = ((high - low) / 2) * r;
       this.closeOn(fr, field, lead.x + o - field.cx, lead.y - o - field.cy, k, p);
-      if (q > 0) fr.pose[lead.slot] = this.swung(lead, REST, q);
+      if (q > 0) fr.pose[lead.slot] = this.swung(fr, lead, REST, q);
       return;
     }
     // side by side, by where they stood: the weapons lean out, the group in the middle; where the row is wider than the arena, closer together
@@ -450,7 +451,7 @@ export class HouseFinish {
       fr.dx[f.slot] = f.x + (field.cx + rowX[i] - f.x) * p;
       fr.dy[f.slot] = f.y + (field.cy + down - f.y) * p;
       const at = i - (n - 1) / 2;
-      if (q > 0) fr.pose[f.slot] = this.swung(f, at < 0 ? REST_LEFT : at > 0 ? REST_RIGHT : REST_MIDDLE, q);
+      if (q > 0) fr.pose[f.slot] = this.swung(fr, f, at < 0 ? REST_LEFT : at > 0 ? REST_RIGHT : REST_MIDDLE, q);
     }
     fr.zoomK = 1 + (k - 1) * p;
   }
@@ -469,10 +470,11 @@ export class HouseFinish {
     return (e.round ? Math.max(1.6, e.long) : Math.max(1.55, 0.36 * e.long + 0.95 * e.half)) * f.r;
   }
 
-  private swung(f: FlFighter, to: number, q: number): number {
+  private swung(fr: FlFrame, f: FlFighter, to: number, q: number): number {
     const w = f.weapons[0];
     if (!w) return NaN;
-    return w.angle + flHouseSwing(w.angle, to, w.spec.kind === "sword" ? w.sweepDir : 1) * q;
+    const from = houseTurned(fr, f, w); // (as it was held)
+    return from + flHouseSwing(from, to, w.spec.kind === "sword" ? w.sweepDir : 1) * q;
   }
 
   /** Over the floor and the tails, under all weapons and bodies: the halves of the fallen, and the cut of one that fell while the fight goes on – whoever still stands flies over it. */
