@@ -8,14 +8,15 @@ import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
-import { fistShape, headShape, bladeShape, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
-import { FL_ROSTER, weaponOf, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { EV_TRANSFORM, fistShape, headShape, bladeShape, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
+import { FL_LOOK_CRESTS, FL_LOOK_PATTERNS, FL_ROSTER, weaponOf, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL2_STEPS, FL2_WIDTH_K } from "@/lib/physics/modes/fightLeagueRules2";
 import { settingsFromSearchParams, defaultSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simulator/fightLeagueRenderer";
 import { FlFrame } from "@/components/simulator/fightLeague/frame";
-import { HouseWeapons, drawHouseSwings, housePath, houseSwung, houseSwungOf, houseTones, litTones, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
+import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
+import { HouseWeapons, drawHouseSwings, housePath, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
 import type { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
 import { FL_INK_GAP, colourGap, fillHouseInks, matchColours, mixColour, pigment, secondColour, type FlHouseInk, type FlHouseRow } from "@/components/simulator/fightLeague/houseColour";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -232,6 +233,125 @@ function frameOf(view: FightLeagueView): FlFrame {
 /** A painter whose old hand draws nothing: only the look's own drawings are recorded. */
 const weapons = () => new HouseWeapons({ drawWeapons: () => 0, drawShields: () => 0 } as unknown as FlWeaponsPainter);
 
+describe("a fighter's body (houseBodies.ts)", () => {
+  const paint = (r: FlFighterRow, ink = { main: pigment(r.body), second: secondColour(r, pigment(r.body)) }) => record((ctx) => new HouseBodies(null as never).drawBody(ctx, new FlFrame(), r, 0, 0, 100, ink));
+
+  it("is a flat disc in the ground's ring, with the row's own mark, and its crest or none on purpose", () => {
+    const marks = new Set<string>();
+    const crests = new Set<string>();
+    for (const r of FL_ROSTER) {
+      const { drawn, calls, ctx } = paint(r);
+      const main = pigment(r.body);
+      const second = secondColour(r, main);
+      const flat = fills(drawn);
+      expect([flat[0].color, Math.max(...flat[0].points.map((p) => p[0]))], r.id).toEqual([CLIP.ground, 100 * (1 + HOUSE_BODY_GAP)]);
+      // what stands past the ring is the crest, in the body's or the second colour and that colour's darker tone
+      const crest = drawn.slice(0, -1).filter((d) => d.color !== CLIP.ground && d.points.some(([x, y]) => Math.hypot(x, y) > 112 && y < -10));
+      expect([r.id, crest.length > 0]).toEqual([r.id, r.look!.crest !== "none"]);
+      for (const c of crest) expect([main, second, mixColour(main, CLIP.ground, 0.3), mixColour(second, CLIP.ground, 0.3)], r.id).toContain(c.color);
+      if (crest.length > 0) expect(new Set(crest.map((c) => c.color)).size, r.id).toBe(2);
+      // the mark is the last thing drawn, in the second colour, and keeps clear of the number's middle
+      const mark = drawn[drawn.length - 1];
+      expect(mark.color, r.id).toBe(second);
+      if (r.look!.pattern !== "ring") for (const [x, y] of mark.points) expect(Math.abs(y) >= 38 || x >= 60, `${r.id} ${x} ${y}`).toBe(true);
+      marks.add(JSON.stringify(mark.points.map((p) => p.map(Math.round))));
+      crests.add(JSON.stringify(crest.map((c) => c.points.map((p) => p.map(Math.round)))));
+      expect(calls.filter((c) => /gradient|pattern|drawImage/i.test(c.name)), r.id).toEqual([]);
+      expect([ctx.shadowBlur, ctx.globalAlpha], r.id).toEqual([0, 1]);
+    }
+    expect(marks.size).toBe(FL_LOOK_PATTERNS.length);
+    expect(crests.size).toBe(FL_LOOK_CRESTS.length);
+  });
+
+  it("draws a fighter somebody made, with no look at all, as a disc with the plain ring", () => {
+    const made = { ...row("thor"), id: "made", look: undefined, body: "#123456", accent: "#123456" };
+    const { drawn } = paint(made);
+    expect(drawn.map((d) => d.kind)).toEqual(["fill", "fill", "stroke"]);
+    expect(drawn[2].color).not.toBe(drawn[1].color);
+  });
+
+  it("writes the health out of a hundred of its full, rounded up, never 0 while it stands, in the ground's colour", () => {
+    expect([houseHealth({ hp: 250, maxHp: 250 }), houseHealth({ hp: 124.9, maxHp: 250 }), houseHealth({ hp: 125, maxHp: 250 }), houseHealth({ hp: 0.01, maxHp: 90 })]).toEqual([100, 50, 50, 1]);
+    const { view } = play("fl1=thor&fl2=loki");
+    const f = view.fighters[0];
+    f.maxHp = 200;
+    f.hp = 173;
+    const fr = frameOf(view);
+    const at = (numbers: boolean) => record((ctx) => new HouseBodies(null as never).drawHealth(ctx, fr, view, f, numbers)).drawn;
+    expect(at(true).map((d) => [d.kind, d.text, d.color])).toEqual([["text", "87", CLIP.ground]]);
+    expect(at(false)).toEqual([]);
+  });
+
+  it("is pressed along its last blow and back in 180 ms, not at all under reduced motion", () => {
+    const { view } = play("fl1=thor&fl2=loki");
+    const f = view.fighters[0];
+    f.lastHitAmount = 0.3 * f.maxHp;
+    f.hitDx = 0;
+    f.hitDy = 1;
+    f.hitMs = 1000;
+    const fr = frameOf(view);
+    const size = (now: number) => {
+      fr.now = now;
+      const disc = fills(record((ctx) => new HouseBodies(null as never).drawFighter(ctx, fr, view, f)).drawn)[0].points;
+      const span = (i: number) => (Math.max(...disc.map((p) => p[i])) - Math.min(...disc.map((p) => p[i]))) / (2 * f.r * (1 + HOUSE_BODY_GAP));
+      return [span(0), span(1)];
+    };
+    const [wide, high] = size(1000);
+    expect([wide, high]).toEqual([expect.closeTo(1 + HOUSE_SQUASH.across, 6), expect.closeTo(1 - HOUSE_SQUASH.along, 6)]);
+    expect(size(1090)[1]).toBeGreaterThan(high);
+    expect(size(1180)).toEqual([expect.closeTo(1, 6), expect.closeTo(1, 6)]);
+    fr.still = true;
+    expect(size(1000)).toEqual([expect.closeTo(1, 6), expect.closeTo(1, 6)]);
+  });
+
+  it("grows to a transform's size in 220 ms and goes back in as long, in one step under reduced motion", () => {
+    const { view } = play("fl1=popeye&fl2=loki");
+    const f = view.fighters[0];
+    const effect = f.row.ability.effects.find((e) => e.p === "transform")!;
+    const size = effect.p === "transform" ? effect.size : NaN;
+    const base = f.r;
+    const fr = frameOf(view);
+    const event = view.events[0];
+    Object.assign(event, { kind: EV_TRANSFORM, t: 5000, slot: f.slot, value: 1 });
+    f.r = base * size;
+    const at = (now: number) => ((fr.now = now), houseRadius(fr, view, f) / base);
+    expect(at(5000)).toBeCloseTo(1, 6);
+    expect(at(5100)).toBeGreaterThan(1.02);
+    expect(at(5100)).toBeLessThan(size);
+    expect(at(5220)).toBeCloseTo(size, 6);
+    Object.assign(event, { t: 9000, value: 0 });
+    f.r = base;
+    expect([at(9000), at(9220)]).toEqual([expect.closeTo(size, 6), 1]);
+    fr.still = true;
+    expect(at(9000)).toBe(1);
+  });
+
+  it("draws a tail behind a ball only when it moves fast, and none under reduced motion", () => {
+    const { view } = play("fl1=thor&fl2=loki");
+    const fr = frameOf(view);
+    fr.openMs = 0;
+    for (const f of view.fighters) f.trailCount = 0;
+    const f = view.fighters[0];
+    const way = (radii: number) => {
+      const cap = f.trail.length / 2;
+      for (let k = 0; k < cap; k++) {
+        f.trail[2 * k] = f.x - (cap - 1 - k) * radii * f.r;
+        f.trail[2 * k + 1] = f.y;
+      }
+      f.trailHead = 0;
+      f.trailCount = cap;
+      return record((ctx) => new HouseBodies(null as never).drawTrails(ctx, fr, view)).drawn;
+    };
+    expect(way(0.1)).toEqual([]);
+    const [tail, ...more] = way(0.25);
+    expect(more).toEqual([]);
+    expect(tail.color).toBe(mixColour(fr.inks[0].main, CLIP.ground, 0.6));
+    expect(Math.min(...tail.points.map((p) => p[0]))).toBeLessThan(f.x - 2 * f.r);
+    fr.still = true;
+    expect(way(0.25)).toEqual([]);
+  });
+});
+
 // --- the weapons
 
 /** Points along a compiled path. */
@@ -405,7 +525,7 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
   });
 
   it("reads no clock, no random number, no blur and no shadow", () => {
-    for (const file of ["houseColour.ts", "houseWeapons.ts"]) {
+    for (const file of ["houseColour.ts", "houseBodies.ts", "houseWeapons.ts"]) {
       const code = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/fightLeague", file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect(code, file).not.toMatch(/Math\.random|Date\.|new Date|performance\.|Gradient|shadow|filter =|globalComposite/);
     }
