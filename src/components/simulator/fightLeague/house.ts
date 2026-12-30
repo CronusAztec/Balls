@@ -1,25 +1,21 @@
 /*
- * --- plate-redesign --- Fight League's chrome in the house look (lib/clipLook.ts). The fight itself keeps its drawing:
- * the fighters, their weapons, the hits and the projectiles are the painters' own. What changes is round it: the arena a
- * bone frame on the look's ground (struck once as the run starts), no plates over and under the square, no start word,
- * no ribbon, no flash, no confetti, and under the arena a ruled block in the shared type in place of the monospace one:
- * a column a fighter, its name beside a square of its colour with its health, the damage it dealt and its ability with
- * a flat meter (a fighter's state is in the picture: no tag for it). No weapon icons and no title over the arena, so the
- * arena is larger; a glow is a flat disc (sprites.ts `GlowSprites.flat`). The match's names stand on the head block's quiet
- * line, the health of the two (or how many still stand) is its counter, and the result is its verdict with the winner's
- * colour square.
+ * --- plate-redesign --- --- heavy-rules --- Fight League's chrome in the house look (lib/clipLook.ts): where the arena, its frame,
+ * the health bars, the ability's word and the fan-made line lie in a frame of either kind, the bars themselves, and the words for
+ * the head block. There is nothing else round the fight: no table under the arena, no meters, no clock, no cards. The health is in
+ * the bodies and on the arena's top wall; the question, the score and the verdict are the head block's
+ * (lib/recording/headBlock.ts), each name beside its fighter's colour.
  *
- * Nobody is renamed: a fighter's name is drawn as the roster writes it.
+ * Nobody is renamed: a fighter's name is drawn as the roster writes it, or by its short form where the names need the room.
  *
- * Draw only: everything is read from the mode's view and its simulation clock.
+ * Draw only: everything is read from the mode's view and its simulation clock, and nothing is kept from frame to frame.
  */
-import { type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
-import { flNameColor, type FlHudLayout } from "@/lib/physics/modes/fightLeagueFx";
+import type { FightLeagueView, FlFighter, FlShow } from "@/lib/physics/modes/fightLeague";
+import { FL_BLOW_CAP } from "@/lib/physics/modes/fightLeague";
+import { FL2_STEP_AT } from "@/lib/physics/modes/fightLeagueRules2";
 import { CLIP, CLIP_LINE, CLIP_UNIT } from "@/lib/clipLook";
-import type { HeadCounter } from "@/lib/recording/headBlock";
-import { clipFont, fillTabular, textFont } from "../clipType";
-import type { HouseFrame } from "../ringHouseRenderer";
-import { flDrawnName, type FightLeagueLabels, type FlHouseLabels } from "./frame";
+import type { HeadCounter, HeadHookPart } from "@/lib/recording/headBlock";
+import type { FlHouseLabels } from "./frame";
+import { houseTeams, type FlHouseInk } from "./houseColour";
 import { STAGE_PALETTES, type FlStagePalette } from "./palette";
 
 /**
@@ -39,34 +35,58 @@ export const FL_HOUSE_STAGE: FlStagePalette = {
   fx: { dot: CLIP.bone, chip: CLIP.dim, spark: CLIP.vermilion, spark2: CLIP.amber, smoke: CLIP.bone, streak: CLIP.bone },
 };
 
-/**
- * The arena in the house look, shares of the square's side: larger than the noir reel's (no icons and no title over it), in
- * the middle of the square, its frame's foot a gap above the block. A show's column (the score, the round) and the timer
- * have the band over it.
- */
-export const FL_HOUSE_ARENA = { frac: 0.73, top: 0.06 } as const;
-/** The timer's middle over the arena, and where the band over the arena ends. */
-export const FL_HOUSE_TIMER_Y = 0.03;
-export const FL_HOUSE_BAND = 0.052;
-/** The block's outer edge from the square's for three fighters and more (the head block's own margin); a duel's block is as wide as the arena. */
-export const FL_HOUSE_MARGIN = 64 / 1080;
+/* ------------------------------------------------------------------ where everything lies */
 
-/** The block's left and right in a square of `side` px. */
-export function flHouseBlockSpan(side: number, fighters: number): { left: number; right: number } {
-  const inset = fighters > 2 ? FL_HOUSE_MARGIN : (1 - FL_HOUSE_ARENA.frac) / 2;
-  return { left: inset * side, right: (1 - inset) * side };
+/** A line of words: where it stands (its middle `cx` or its left `x`), its baseline, its letters and the widest it may be. */
+export interface FlHouseWordPlace {
+  x: number;
+  y: number;
+  px: number;
+  w: number;
 }
 
-/** The block's three rows as shares of the square's side: where each is (its middle) and its letters' size (the name and health, then the two quiet rows). */
-export const FL_HOUSE_ROW_Y = [0.825, 0.87, 0.914] as const;
-export const FL_HOUSE_ROW_FS = [0.036, 0.0315, 0.0315] as const;
-/** The timer's letters (a share of the side) and the last seconds it is drawn in vermilion. */
-export const FL_HOUSE_TIMER_FS = 0.034;
-export const FL_HOUSE_TIMER_HOT = 5;
-/** A column's padding and the meter's height (shares of the side), and the narrowest an ability's name is set before it is condensed. */
-export const FL_HOUSE_PAD = 0.016;
-export const FL_HOUSE_METER = 0.008;
-export const FL_HOUSE_NAME_MIN = 0.75;
+/** The places of a frame, as shares of the side of the world's square (from its top left corner). */
+export interface FlHouseLayout {
+  /** The arena's inside. */
+  arena: { x: number; y: number; side: number };
+  /** The weight of its frame, outside it. */
+  line: number;
+  /** The health bars on its top wall: they are as wide as the frame, and end where it begins. */
+  bars: { y: number; h: number };
+  /** The gap between two bars, and between two of one side. */
+  gap: number;
+  gapSide: number;
+  /** The dark notches at the shares of health where the weapon grows. */
+  notch: number;
+  /** The ability's word under the arena, about `x` as its middle, between the two places of the watermark's badge. */
+  word: FlHouseWordPlace;
+  /** The fan-made line, from `x` on. */
+  fan: FlHouseWordPlace;
+}
+
+const layoutOf = (unit: number, arena: [number, number, number], bars: [number, number], word: [number, number, number, number], fan: [number, number, number]): FlHouseLayout => ({
+  arena: { x: arena[0] / unit, y: arena[1] / unit, side: arena[2] / unit },
+  line: CLIP_LINE / unit,
+  bars: { y: bars[0] / unit, h: bars[1] / unit },
+  gap: 12 / unit,
+  gapSide: 6 / unit,
+  notch: 4 / unit,
+  word: { x: word[0] / unit, y: word[1] / unit, px: word[2] / unit, w: word[3] / unit },
+  fan: { x: fan[0] / unit, y: fan[1] / unit, px: fan[2] / unit, w: arena[2] / unit },
+});
+
+/**
+ * The two frames of a clip (`headPlace()`), in px of the export's 1080. In a 9:16 frame the world's square is the whole width (1080,
+ * from y 420), and the fan-made line lies under it, in the bar. In every other the square stands under the head's strip (780 of
+ * 1080, from y 262), and the badge has the square's own foot, so the arena leaves it that.
+ */
+export const FL_HOUSE_TALL: FlHouseLayout = layoutOf(1080, [72, 40, 936], [4, 28], [505, 1043, 52, 316], [72, 1100, 26]);
+export const FL_HOUSE_STRIP: FlHouseLayout = layoutOf(780, [72, 29, 636], [1, 20], [390, 722, 42, 300], [72, 774, 24]);
+
+/** The places of a frame: `tall` where the head block has a bar of its own above the square (`headPlace().strip` false). */
+export function flHouseLayout(tall: boolean): FlHouseLayout {
+  return tall ? FL_HOUSE_TALL : FL_HOUSE_STRIP;
+}
 
 /** The house look's own words in English (the page hands in its translations: `FightLeagueLabels.house`). */
 export const DEFAULT_FL_HOUSE_LABELS: FlHouseLabels = {
@@ -84,203 +104,219 @@ export const DEFAULT_FL_HOUSE_LABELS: FlHouseLabels = {
   won: "won",
 };
 
-/** A fighter's health as the block and the counter write it: whole, never under 0. */
+/* ------------------------------------------------------------------ the names and the head's words */
+
+/** A fighter's health as every number of the look writes it: whole, never under 0. */
 export function flHouseHp(f: Pick<FlFighter, "hp" | "alive">): number {
   return f.alive ? Math.max(0, Math.ceil(f.hp - 1e-6)) : 0;
 }
 
-/** The colour that stands for a fighter: its name's colour (the body's, or the accent where the body is too dark to read). */
-export function flHouseColor(f: Pick<FlFighter, "row">): string {
-  return flNameColor(f.row.body, f.row.accent);
+/** Names up to this long are never shortened, and a duel whose two names are longer than this together shortens both. */
+export const FL_HOUSE_NAME = { whole: 9, duel: 16 } as const;
+
+/**
+ * A fighter's short name as a proper name: the part of its full name that its `short` spells ("Obi-Wan" of Obi-Wan Kenobi), else the
+ * `short` with a capital first letter ("Mando"); two letters stay a pair of capitals ("DK"). A name of nine letters or fewer, or
+ * one with no short form, is itself.
+ */
+export function flHouseShortName(row: { name: string; short?: string }): string {
+  const { name, short } = row;
+  if (!short || name.length <= FL_HOUSE_NAME.whole) return name;
+  const at = name.toLowerCase().indexOf(short.toLowerCase());
+  if (at >= 0) return name.slice(at, at + short.length);
+  return short.length <= 2 ? short : short.charAt(0) + short.slice(1).toLowerCase();
 }
 
-/** The head block's counter: a duel's two healths ("87 : 86"), else the fighters still standing of all. */
-export function flHouseCounter(view: Pick<FightLeagueView, "fighters" | "match">, words: Pick<FlHouseLabels, "health" | "standing" | "damage">): HeadCounter | null {
+/** What the head's words read of a view. */
+type HeadView = Pick<FightLeagueView, "fighters" | "match"> & { show: Pick<FlShow, "kind" | "entrants" | "score" | "wave" | "champion"> };
+
+/** The names of a fight, one a side: the roster's own in a duel, the short ones where the two are long together, for teams and from three fighters on. */
+export function flHouseName(view: Pick<FightLeagueView, "fighters">, f: FlFighter): string {
   const fighters = view.fighters;
-  if (fighters.length === 0) return null;
-  if (fighters.length === 2 && view.match !== "2v2" && view.match !== "3v3") {
-    const [a, b] = [flHouseHp(fighters[0]), flHouseHp(fighters[1])];
-    // (three figures a side stand closer, so the hook keeps more than half the block)
-    return { value: Math.max(a, b) > 99 ? `${a}:${b}` : `${a} : ${b}`, unit: "", label: words.health };
-  }
-  let alive = 0;
-  for (const f of fighters) if (f.alive) alive++;
-  return { value: String(alive), unit: `/ ${fighters.length}`, label: words.standing };
+  const whole = fighters.length === 2 && fighters[0].row.name.length + fighters[1].row.name.length <= FL_HOUSE_NAME.duel;
+  return whole ? f.row.name : flHouseShortName(f.row);
 }
 
-/** The match's names for the head block's quiet line: "Thor vs Loki", a team's joined by "+", short names from three fighters on. */
+/** One side's names: "Spider-Man + Batman". */
+export function flHouseSide(view: Pick<FightLeagueView, "fighters">, team: number): string {
+  return view.fighters
+    .filter((f) => f.team === team)
+    .map((f) => flHouseShortName(f.row))
+    .join(" + ");
+}
+
+/** The match on one quiet line, for a clip that asks no question: "Thor vs Loki", teams joined by a plus. */
 export function flHouseMatchup(view: Pick<FightLeagueView, "fighters" | "match">, vs: string): string {
-  const word = ` ${vs.toLowerCase()} `;
-  const fighters = view.fighters;
-  if (view.match === "2v2" || view.match === "3v3") {
-    const sides: string[] = [];
-    for (let t = 0; t < 2; t++) {
-      const names = fighters.filter((f) => f.team === t).map((f) => flDrawnName(f.row));
-      if (names.length > 0) sides.push(names.join(" + "));
-    }
-    return sides.join(word);
-  }
-  const short = fighters.length > 2;
-  return fighters.map((f) => (short ? flDrawnName(f.row) : f.row.name)).join(word);
+  if (houseTeams(view)) return `${flHouseSide(view, 0)} ${vs} ${flHouseSide(view, 1)}`;
+  return view.fighters.map((f) => flHouseName(view, f)).join(` ${vs} `);
 }
 
-/** `text` in `font(px)` no wider than `room`: the size it is set at (never under FL_HOUSE_NAME_MIN of `px`; narrower than that it is condensed by the canvas). */
-function fitSize(ctx: CanvasRenderingContext2D, text: string, px: number, room: number, font: (px: number) => string): number {
-  ctx.font = font(px);
-  const w = ctx.measureText(text).width;
-  return w > room && w > 0 ? Math.max(FL_HOUSE_NAME_MIN * px, (px * room) / w) : px;
+/** A name that begins with the sound o, before which Spanish says "u" for its "o" ("or"; no other language of the site has that word there). */
+const SOUND_O = /^h?[oó]/i;
+
+/**
+ * A message with its names set in: `words` split at its places ([a], [b] …), every name a part with its colour and the words after
+ * it. A mark before a name ("¿[a] …") stands with the name, behind the square; words before it are a part of their own. `breakAt`: after how
+ * many names the second line begins (0: where it fits).
+ */
+export function flHouseParts(words: string, names: readonly { name: string; color?: string }[], breakAt = 0): HeadHookPart[] {
+  const pieces = words.split(/\[([a-d])\]/);
+  const parts: HeadHookPart[] = [];
+  let lead = pieces[0] ?? "";
+  if (/\p{L}/u.test(lead)) {
+    parts.push({ text: lead });
+    lead = "";
+  }
+  let said = 0;
+  for (let i = 1; i < pieces.length; i += 2) {
+    const side = names[pieces[i].charCodeAt(0) - 97];
+    let after = pieces[i + 1] ?? "";
+    const next = pieces[i + 2] ? names[pieces[i + 2].charCodeAt(0) - 97] : undefined;
+    if (next && SOUND_O.test(next.name)) after = after.replace(/(^|\s)o(\s+)$/, "$1u$2");
+    if (!side) {
+      lead += after;
+      continue;
+    }
+    said++;
+    parts.push({ text: `${lead}${side.name}${after}${said === breakAt && i + 2 < pieces.length ? "\n" : ""}`, swatch: side.color });
+    lead = "";
+  }
+  return parts;
+}
+
+/**
+ * The fight's question for the head block ("Thor or Loki?"), each side with its square: two fighters or two teams, three, four. A
+ * bracket asks who takes it, a boss run how many the boss beats. `inks` are the match's colours, by slot (`fr.inks`).
+ */
+export function flHouseHook(view: HeadView, words: FlHouseLabels, inks: readonly FlHouseInk[]): HeadHookPart[] {
+  const { fighters, show } = view;
+  if (show.kind === "bracket") return [{ text: words.hookBracket }];
+  if (fighters.length === 0) return [];
+  const colorOf = (f: FlFighter | undefined) => (f ? inks[f.slot]?.main : undefined);
+  if (show.kind === "boss") {
+    const boss = fighters.find((f) => f.boss) ?? fighters[0];
+    return flHouseParts(words.hookBoss, [{ name: boss.row.name, color: colorOf(boss) }]);
+  }
+  if (houseTeams(view)) {
+    const sides = [0, 1].map((team) => ({ name: flHouseSide(view, team), color: colorOf(fighters.find((f) => f.team === team)) }));
+    return flHouseParts(words.hook2, sides, 1);
+  }
+  const sides = fighters.map((f) => ({ name: flHouseName(view, f), color: colorOf(f) }));
+  const n = Math.min(4, sides.length);
+  return flHouseParts(n >= 4 ? words.hook4 : n === 3 ? words.hook3 : words.hook2, sides, n > 2 ? Math.ceil(n / 2) : 0);
+}
+
+/**
+ * The number at the right while the fight is on, or null: a series' games won, from the first win on; how many the boss has
+ * beaten, from the first on. A duel has none: its health is in the bodies and the bars.
+ */
+export function flHouseCounter(view: HeadView, words: Pick<FlHouseLabels, "won">): HeadCounter | null {
+  const { show } = view;
+  if (show.kind === "series" && (show.score[0] > 0 || show.score[1] > 0)) return { value: `${show.score[0]} : ${show.score[1]}`, label: words.won };
+  if (show.kind === "boss") {
+    const beaten = flHouseBeaten(show);
+    return beaten > 0 ? { value: String(beaten) } : null;
+  }
+  return null;
+}
+
+/** How many challengers the boss of a run has beaten so far (all of them when it stands at the end). */
+export function flHouseBeaten(show: Pick<FlShow, "wave" | "champion">): number {
+  return Math.max(0, show.champion === 0 ? show.wave : show.wave - 1);
+}
+
+/** The last seconds of a fight with a clock, the only ones it is shown in, as the number at the right. */
+export const FL_HOUSE_CLOCK_SEC = 10;
+
+/** The seconds left while the clock is close, or −1: no cap, not near it, or the fight is decided. */
+export function flHouseClock(view: Pick<FightLeagueView, "capSec" | "matchOver" | "introMs" | "timeMs">): number {
+  const cap = view.capSec;
+  if (!(cap > 0) || view.matchOver) return -1;
+  const left = Math.ceil(cap - (view.timeMs - view.introMs) / 1000 - 1e-6);
+  return left >= 0 && left <= FL_HOUSE_CLOCK_SEC && left < cap ? left : -1;
+}
+
+/** The winning side's health at the end: one fighter's, or the sum of a team's. */
+export function flHouseHealthLeft(view: Pick<FightLeagueView, "fighters" | "winnerTeam">): number {
+  let sum = 0;
+  for (const f of view.fighters) if (f.team === view.winnerTeam) sum += flHouseHp(f);
+  return sum;
+}
+
+/* ------------------------------------------------------------------ the health bars */
+
+/** A bar's lost health: it stands in bone for `hold` ms, then closes in `close`. */
+export const FL_HOUSE_LOST_MS = { hold: 360, close: 260 } as const;
+
+/** How much of a blow's share still stands in bone `ageMs` after it: 1, then easing to 0. */
+export function flHouseLost(ageMs: number): number {
+  if (!(ageMs >= 0) || ageMs >= FL_HOUSE_LOST_MS.hold + FL_HOUSE_LOST_MS.close) return 0;
+  if (ageMs < FL_HOUSE_LOST_MS.hold) return 1;
+  const rest = 1 - (ageMs - FL_HOUSE_LOST_MS.hold) / FL_HOUSE_LOST_MS.close;
+  return rest * rest * rest;
 }
 
 export class FlHouseHudPainter {
-  private timerSec = -1;
-  private timerText = "";
-  private generation = -1;
-  /** What the last frame drew (the facade's data attributes): the names, the ability lines, the smallest ability name (a share of the side) and the narrowest squeeze. */
-  namesDrawn = 0;
-  abilitiesDrawn = 0;
-  abilityFsMin = 0;
-  abilitySqueezeMin = 1;
-
-  begin(view: FightLeagueView) {
-    if (view.generation !== this.generation) {
-      this.generation = view.generation;
-      this.timerSec = -1;
-    }
-  }
-
-  /** The time left, over the arena's right edge: bone, vermilion in the last seconds of a fight still on. */
-  drawTimer(ctx: CanvasRenderingContext2D, view: FightLeagueView, now: number, lay: FlHudLayout, ox: number, oy: number): void {
-    const cap = view.capSec ?? view.settings.timeCap;
-    if (!(cap > 0)) return;
-    const at = view.matchOver ? Math.min(now, view.finishMs) : now;
-    const remaining = Math.max(0, Math.min(cap, cap - (at - view.introMs) / 1000));
-    const secs = Math.ceil(remaining - 1e-6);
-    if (secs !== this.timerSec) {
-      this.timerSec = secs;
-      this.timerText = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-    }
-    ctx.save();
-    ctx.globalAlpha = 1;
-    ctx.font = clipFont(FL_HOUSE_TIMER_FS * lay.side, 600);
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = secs <= FL_HOUSE_TIMER_HOT && !view.matchOver && now >= view.introMs ? CLIP.vermilion : CLIP.bone;
-    fillTabular(ctx, this.timerText, ox + lay.arena.x + lay.arena.w, oy + FL_HOUSE_TIMER_Y * lay.side, "right");
-    ctx.restore();
-  }
+  /** The bars' order: the slots of the first side, then the second's; without sides the slots as they are (reused). */
+  private readonly order: FlFighter[] = [];
+  /** The bars the last frame drew. */
+  barsDrawn = 0;
 
   /**
-   * The ruled block under the arena: a column a fighter, a hairline between two columns and under each of the first two
-   * rows. Row 1 the name beside its colour square and the health, row 2 the damage dealt, row 3 the ability and its meter.
-   * Returns the block's top (screen y).
+   * The bars, one a fighter, on the wall from `x` to `x + w` (screen px, the square's side `S`): the health in the fighter's colour,
+   * what a blow took in bone until it closes, the rest hatch; in a duel the second fighter's fills from the right. The notches are
+   * the ground's, where the weapon grows.
    */
-  drawBlock(ctx: CanvasRenderingContext2D, view: FightLeagueView, L: FightLeagueLabels, lay: FlHudLayout, ox: number, oy: number, h: Pick<HouseFrame, "hair">): number {
-    const fighters = view.fighters;
-    const S = lay.side;
-    this.namesDrawn = 0;
-    this.abilitiesDrawn = 0;
-    this.abilityFsMin = 0;
-    this.abilitySqueezeMin = 1;
-    const n = fighters.length;
-    if (n === 0) return Infinity;
-    const words = L.house ?? DEFAULT_FL_HOUSE_LABELS;
-    const span = flHouseBlockSpan(S, n);
-    const left = ox + span.left;
-    const width = span.right - span.left;
-    const colW = width / n;
-    const pad = Math.min(FL_HOUSE_PAD * S, 0.12 * colW);
-    const ys = FL_HOUSE_ROW_Y.map((k) => oy + k * S);
-    const fs = FL_HOUSE_ROW_FS.map((k) => k * S);
-    const top = ys[0] - 0.75 * fs[0];
-    const bottom = ys[2] + 0.55 * fs[2];
-    const short = n > 2;
+  drawBars(ctx: CanvasRenderingContext2D, view: FightLeagueView, inks: readonly FlHouseInk[], place: FlHouseLayout, ox: number, oy: number, S: number, ground: string): void {
+    const order = this.order;
+    order.length = 0;
+    this.barsDrawn = 0;
+    const sides = houseTeams(view);
+    if (sides) {
+      for (let team = 0; team < 2; team++) for (const f of view.fighters) if (f.team === team) order.push(f);
+    } else for (const f of view.fighters) order.push(f);
+    const n = order.length;
+    if (n === 0) return;
+    const left = ox + (place.arena.x - place.line) * S;
+    let room = (place.arena.side + 2 * place.line) * S;
+    for (let i = 1; i < n; i++) room -= (sides && order[i].team === order[i - 1].team ? place.gapSide : place.gap) * S;
+    const w = room / n;
+    const y = oy + place.bars.y * S;
+    const h = place.bars.h * S;
     ctx.save();
     ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
-    ctx.setLineDash([]);
-    ctx.lineCap = "butt";
-    ctx.textBaseline = "middle";
-    // the rules: a hairline under each of the first two rows, one between two columns
-    ctx.strokeStyle = CLIP.ghost;
-    ctx.lineWidth = h.hair;
-    ctx.beginPath();
-    for (let r = 0; r < 2; r++) {
-      const y = Math.round((ys[r] + 0.5 * fs[r] + ys[r + 1] - 0.5 * fs[r + 1]) / 2);
-      ctx.moveTo(left, y);
-      ctx.lineTo(left + width, y);
-    }
-    for (let i = 1; i < n; i++) {
-      ctx.moveTo(left + i * colW, top);
-      ctx.lineTo(left + i * colW, bottom);
-    }
-    ctx.stroke();
-    let fsMin = Infinity;
+    let x = left;
     for (let i = 0; i < n; i++) {
-      const f = fighters[i];
-      const x0 = left + i * colW + pad;
-      const x1 = left + (i + 1) * colW - pad;
-      const room = x1 - x0;
-      const ink = f.alive ? CLIP.bone : CLIP.ghost;
-      const quiet = f.alive ? CLIP.dim : CLIP.ghost;
-      const color = flHouseColor(f);
-      // row 1: the colour square, the name, the health
-      const hp = String(flHouseHp(f));
-      ctx.font = clipFont(fs[0], 600);
-      ctx.fillStyle = ink;
-      const hpW = ctx.measureText(hp).width;
-      fillTabular(ctx, hp, x1, ys[0], "right");
-      const sq = 0.62 * fs[0];
-      if (f.alive) {
-        ctx.fillStyle = color;
-        ctx.fillRect(x0, ys[0] - sq / 2, sq, sq);
-      } else {
-        ctx.strokeStyle = CLIP.ghost;
-        ctx.lineWidth = h.hair;
-        ctx.strokeRect(x0 + h.hair / 2, ys[0] - sq / 2 + h.hair / 2, sq - h.hair, sq - h.hair);
-      }
-      const name = short ? flDrawnName(f.row) : f.row.name;
-      const nameRoom = Math.max(1, room - sq - 0.45 * fs[0] - hpW - 0.5 * fs[0]);
-      const nameFs = fitSize(ctx, name, fs[0], nameRoom, (px) => clipFont(px, 600));
-      ctx.font = clipFont(nameFs, 600);
-      ctx.fillStyle = ink;
-      ctx.textAlign = "left";
-      ctx.fillText(name, x0 + sq + 0.45 * fs[0], ys[0], nameRoom);
-      this.namesDrawn++;
-      // row 2: the damage dealt
-      const dealt = String(Math.round(f.dealt));
-      ctx.font = clipFont(fs[1], 600);
-      ctx.fillStyle = ink;
-      const dealtW = ctx.measureText(dealt).width;
-      fillTabular(ctx, dealt, x1, ys[1], "right");
-      ctx.font = textFont(fs[1], 500);
-      ctx.fillStyle = quiet;
-      ctx.textAlign = "left";
-      ctx.fillText(words.damage, x0, ys[1], Math.max(1, room - dealtW - 0.5 * fs[1]));
-      // row 3: the ability's name and its flat meter (full and bone when it is ready or being cast)
-      const telegraph = f.telegraphUntil >= 0;
-      const meter = telegraph ? 1 : Math.max(0, Math.min(1, f.meter));
-      const ready = f.alive && meter >= 1 && !view.matchOver;
-      const meterW = Math.min(0.09 * S, 0.3 * room);
-      const gap = 0.5 * fs[2];
-      const abilityRoom = Math.max(1, room - meterW - gap);
-      const ability = f.row.ability.name;
-      const abilityFs = fitSize(ctx, ability, fs[2], abilityRoom, (px) => textFont(px, 500));
-      ctx.font = textFont(abilityFs, 500);
-      const abilityW = ctx.measureText(ability).width;
-      ctx.fillStyle = ready ? CLIP.bone : quiet;
-      ctx.fillText(ability, x0, ys[2], abilityRoom);
-      const mh = Math.max(3, FL_HOUSE_METER * S);
+      const f = order[i];
+      if (i > 0) x += w + (sides && f.team === order[i - 1].team ? place.gapSide : place.gap) * S;
+      const mirror = n === 2 && i === 1;
+      const share = f.alive ? Math.max(0, Math.min(1, f.hp / Math.max(1e-9, f.maxHp))) : 0;
+      const lost = Math.min(1, share + this.lost(view, f.slot));
       ctx.fillStyle = CLIP.hatch;
-      ctx.fillRect(x1 - meterW, ys[2] - mh / 2, meterW, mh);
-      if (meter > 0 && f.alive) {
-        ctx.fillStyle = ready ? CLIP.bone : color;
-        ctx.fillRect(x1 - meterW, ys[2] - mh / 2, Math.max(mh, meterW * meter), mh);
+      ctx.fillRect(x, y, w, h);
+      if (lost > share) {
+        ctx.fillStyle = CLIP.bone;
+        ctx.fillRect(mirror ? x + w * (1 - lost) : x, y, w * lost, h);
       }
-      this.abilitiesDrawn++;
-      fsMin = Math.min(fsMin, abilityFs);
-      this.abilitySqueezeMin = Math.min(this.abilitySqueezeMin, abilityW > abilityRoom && abilityW > 0 ? abilityRoom / abilityW : 1);
+      if (share > 0) {
+        ctx.fillStyle = inks[f.slot]?.main ?? f.row.body;
+        ctx.fillRect(mirror ? x + w * (1 - share) : x, y, w * share, h);
+      }
+      ctx.fillStyle = ground;
+      const notch = place.notch * S;
+      for (const at of FL2_STEP_AT) ctx.fillRect(x + w * (mirror ? 1 - at : at) - notch / 2, y, notch, h);
+      this.barsDrawn++;
     }
     ctx.restore();
-    this.abilityFsMin = fsMin < Infinity ? fsMin / S : 0;
-    return top;
+  }
+
+  /** The share of `slot`'s health its latest blows took that still stands in bone. */
+  private lost(view: FightLeagueView, slot: number): number {
+    let sum = 0;
+    for (let s = Math.max(0, view.blowSerial - FL_BLOW_CAP); s < view.blowSerial; s++) {
+      const b = view.blows[s % FL_BLOW_CAP];
+      if (b.slot === slot && b.t >= view.show.matchStartMs) sum += b.share * flHouseLost(view.timeMs - b.t);
+    }
+    return sum;
   }
 }

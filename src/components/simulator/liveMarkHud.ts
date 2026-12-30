@@ -183,6 +183,8 @@ export interface FlCardHud {
   boxesBottom: number;
   card: { x: number; y: number; w: number; h: number };
   fanLine: { x: number; y: number; w: number; h: number };
+  /** --- heavy-rules --- The house look's arena with its frame and its bars (w 0 in every other look). */
+  houseBox?: { x: number; y: number; w: number; h: number };
 }
 
 const flGeom: LiveGeometry = { area: { x: 0, y: 0, width: 0, height: 0 }, recording: null };
@@ -195,8 +197,15 @@ const flBox: LiveBadgeBox = { height: 0, inset: 0, zone: { x: 0, y: 0, width: 0,
  * a band along the bottom, so the badge takes a bottom corner of the strip clear of all three. A square or landscape export's safe
  * zone ends above the strip and leaves no corner free of the card: nothing is reported there, the caller reports the boxes' band
  * as before, and the badge keeps its corner beside the card rather than falling back over the boxes. Returns whether it reported.
+ * --- heavy-rules --- In the house look the arena's box alone: the layout keeps the ability's word between the badge's two places and
+ * the fan-made line under them, so the badge has its own corner from the first frame to the last.
  */
 export function noteFightLeagueCard(hud: LiveHud, sq: HudSquare, fl: FlCardHud, recording: LiveRecording | null): boolean {
+  const house = fl.houseBox; // --- heavy-rules ---
+  if (house && house.w > 0) {
+    hud.block(house.x, house.y, house.w, house.h);
+    return true;
+  }
   if (!flCardHoldsStrip(hud.unit, sq, fl, recording)) return false;
   hud.block(fl.card.x, fl.card.y, fl.card.w, fl.card.h);
   hud.block(sq.x0, fl.boxesTop, sq.side, fl.boxesBottom - fl.boxesTop);
@@ -226,7 +235,7 @@ export function flCardHoldsStrip(unit: number, sq: HudSquare, fl: FlCardHud, rec
  * Returns whether it reported them; else the caller reports their band, as before.
  */
 export function noteFlCardCaptions(hud: LiveHud, sq: HudSquare, fl: FlCardHud, recording: LiveRecording | null, width: number, top: number, bottom: number): boolean {
-  if (!flCardHoldsStrip(hud.unit, sq, fl, recording)) return false;
+  if (!(fl.houseBox && fl.houseBox.w > 0) /* --- heavy-rules --- (the arena's box ends where they do) */ && !flCardHoldsStrip(hud.unit, sq, fl, recording)) return false;
   hud.block(0, top, width, bottom - top);
   return true;
 }

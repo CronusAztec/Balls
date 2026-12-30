@@ -132,7 +132,7 @@ import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPat
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont, verdictWords } from "./clipType";
 import { shrinkHud, shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
 import { StageLayer } from "./stageLayer"; // --- plate-redesign ---
-import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headOpen, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock";
+import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headOpen, headPlace, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseMatchSpan, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { closeHouseView, houseFieldView, houseRingsView, openHouseView } from "./houseView"; // --- plate-redesign --- (where String Battle's ring and the Maze stand in the square)
@@ -1644,7 +1644,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const groundKey = (inLook: boolean) => {
       const look = backgroundLook();
       const own = engine.isFightLeagueMode() && !inLook ? framesDrawnRef.current : engine.isBeatMachineMode() && machineLayer.fillsFrame;
-      return `${look.type}|${look.colors.join()}|${look.dim}|${engine.getCurrentModeName()}|${own}`;
+      return `${look.type}|${look.colors.join()}|${look.dim}|${engine.getCurrentModeName()}|${own}|${engine.isFightLeagueMode() ? flLayer.houseGround : "" /* --- heavy-rules --- (its fan-made line lies in the bar) */}`;
     };
 
     const draw = (ts?: number) => {
@@ -2110,6 +2110,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         flRender.koStopMs = flKoStopMs; // --- fl-heavy ---
         flRender.heavyStopMs = flHeavyStopMs;
         flRender.labels = (labelsRef.current ?? DEFAULT_LABELS).fightLeague ?? DEFAULT_FIGHT_LEAGUE_LABELS;
+        // --- heavy-rules --- the frame the house look is laid out for: the clip's while one is made, else the stage's, which has the
+        // clip's shape (a phone's open sheet shows the square alone, under a strip); and whether the clip asks its question
+        const flOut = exportSizeRef.current;
+        flLayer.tall = flOut ? !headPlace(flOut.width, flOut.height).strip : frameLayer ? frameLayer.hasBar() : !headPreview(size.width, size.height, Math.min(size.width, size.height), cy).overSquare;
+        flLayer.question = !!houseHookRef.current || !!loopHudRef.current;
         flLayer.applyWorld(ctx, flView, flRender, Math.min(size.width, size.height));
       }
       // --- end fl-overhaul ---
@@ -4387,7 +4392,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const words = hudSpec && hudFrame ? loopHudHouseWords(hudSpec, hudFrame) : houseHookWords(hookSpec!);
         const { house: ownWords, locale } = hudSpec ?? { house: hookSpec!, locale: hookSpec!.locale };
         const oneColour = !!lcView?.pyramid && lcView.teams < 2; // (a pyramid of one colour has nobody to claim more land than: the loop HUD's title, or no question)
-        const held = !!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour); // (a title typed in the mode's own field, String Battle's or Land Claim's, is the hook already)
+        const held = (!!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour)) || (!!flView && !ownWords?.title?.trim()) /* --- heavy-rules --- (Fight League asks with its fighters' names, under a loop HUD too) */; // (a title typed in the mode's own field, String Battle's or Land Claim's, is the hook already)
         handHook(held ? "" : capitalFirst(words.hook, locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), locale));
         if (ownWords && !ownWords.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own, while no title is typed)
         if (hudSpec?.house && !hudSpec.house.title?.trim() && oneColour) handHook(capitalFirst(hudSpec.title, locale));

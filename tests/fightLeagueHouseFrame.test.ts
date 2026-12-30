@@ -1,0 +1,342 @@
+/*
+ * --- heavy-rules --- Fight League's frame in the house look (the theme "plate"; src/components/simulator/fightLeague/house.ts,
+ * fightLeagueRenderer.ts): where the arena, the bars and the words lie in a clip of any shape, the watermark's badge clear of all of
+ * them, and the head's question for every pair and language. The words handed over in a run: tests/houseSpecial.test.ts.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { FightLeagueLayer, DEFAULT_FIGHT_LEAGUE_LABELS, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
+import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_LOST_MS, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide } from "@/components/simulator/fightLeague/house";
+import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
+import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
+import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
+import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
+import { CLIP } from "@/lib/clipLook";
+import type { PhysicsEngine } from "@/lib/physics/engine";
+import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, type HeadFrame } from "@/lib/recording/headBlock";
+import { settingsFromSearchParams } from "@/lib/settings";
+import { createEngineForSettings } from "@/lib/simulation/finder";
+import { BADGE_SWITCH_MS, badgeMetrics } from "@/lib/watermark/layout";
+import { LiveHud, mapLiveHud, placeVideoBadge, type LivePlacement, type LiveRecording } from "@/lib/watermark/liveLayout";
+import en from "../messages/en.json";
+import es from "../messages/es.json";
+import pl from "../messages/pl.json";
+import { fakeCanvas, fakeDocument, type FakeContext } from "./fakeCanvas";
+
+const SIDE = 1080;
+const STEP = 1000 / 60;
+/** The start look's fight (the theme's own part of a link plays no role here: the look is opened by `beginHouse()`). */
+const START = "mode=fightLeague";
+const HEAVY = "mode=fightLeague&flRu=heavy";
+/** The three shapes of a clip, and the smallest it is made in. */
+const FRAMES = { tall: [1080, 1920], square: [1080, 1080], wide: [1920, 1080], small: [500, 500] } as const;
+
+afterEach(() => {
+  endHead();
+  endHouse();
+  vi.unstubAllGlobals();
+});
+
+function engineOf(query: string, seed = 2): PhysicsEngine {
+  const s = settingsFromSearchParams(new URLSearchParams(query));
+  return createEngineForSettings(physicsConfigOfSettings(s, { width: SIDE, height: SIDE }), s.mode, modeSettingsOfSettings(s), seed);
+}
+function run(engine: PhysicsEngine, seconds: number, until?: () => boolean) {
+  for (let i = 0; i < Math.round(seconds * 60); i++) {
+    if (until?.()) return;
+    engine.update(STEP, 0);
+    engine.consumeSoundEvents();
+  }
+}
+const options = (over: Partial<FightLeagueRenderOptions> = {}): FightLeagueRenderOptions => ({ dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS, ...over });
+interface Shape {
+  name: string;
+  args: number[];
+  fill: string;
+  stroke: string;
+  width: number;
+}
+/** A fake canvas that remembers the colour each shape was filled with. */
+function recorder(): { ctx: FakeContext; g: CanvasRenderingContext2D; shapes: Shape[] } {
+  const ctx = fakeCanvas(SIDE, SIDE).ctx;
+  const shapes: Shape[] = [];
+  for (const name of ["fillRect", "fillText", "rect", "stroke", "fill"]) {
+    const logged = ctx[name] as (...args: unknown[]) => unknown;
+    ctx[name] = (...args: unknown[]) => {
+      shapes.push({ name, args: args.filter((a) => typeof a === "number") as number[], fill: String(ctx.fillStyle), stroke: String(ctx.strokeStyle), width: Number(ctx.lineWidth) });
+      return logged(...args);
+    };
+  }
+  return { ctx, g: ctx as unknown as CanvasRenderingContext2D, shapes };
+}
+/** One frame of a fight in the house look: the stage, the overlay and what the head block was handed. */
+function frameOf(engine: PhysicsEngine, layer = new FightLeagueLayer(), over: Partial<FightLeagueRenderOptions> = {}) {
+  const view = engine.getFightLeagueView();
+  const o = options(over);
+  const world = recorder();
+  const chrome = recorder();
+  beginHouse(SIDE, CLIP.bone, CLIP.ground, engine.getElapsedMs());
+  const head: HeadFrame = beginHead(emptyHead());
+  layer.applyWorld(world.g, view, o, SIDE);
+  layer.drawStage(world.g, view, o);
+  layer.drawBodies(world.g, view, o);
+  const top = layer.drawOverlay(chrome.g, view, o, { width: SIDE, height: SIDE, inset: 0 });
+  endHead();
+  endHouse();
+  return { view, layer, world, chrome, head, top };
+}
+/** A frame's place (shares of the world's square) in px of a clip of `width` × `height`. */
+function inClip(width: number, height: number) {
+  const { square, strip } = headPlace(width, height);
+  const at = flHouseLayout(!strip);
+  const X = (v: number) => square.x + v * square.side;
+  const Y = (v: number) => square.y + v * square.side;
+  const S = (v: number) => v * square.side;
+  return { at, square, X, Y, S };
+}
+
+describe("where the fight lies in a clip", () => {
+  it("has the arena, its bars and its words at the places of the design, in 9:16, 1:1 and 16:9", () => {
+    const wanted = {
+      tall: { arena: [72, 460, 936], bars: [424, 28], word: [505, 1463, 52, 316], fan: [72, 1520, 26] },
+      square: { arena: [222, 291, 636], bars: [263, 20], word: [540, 984, 42, 300], fan: [222, 1036, 24] },
+      wide: { arena: [642, 291, 636], bars: [263, 20], word: [960, 984, 42, 300], fan: [642, 1036, 24] },
+    } as const;
+    for (const shape of ["tall", "square", "wide"] as const) {
+      const [width, height] = FRAMES[shape];
+      const { at, X, Y, S } = inClip(width, height);
+      const near = (values: number[], px: readonly number[]) => values.forEach((v, i) => expect(v, `${shape} ${px.join()} [${i}]`).toBeCloseTo(px[i], 6));
+      near([X(at.arena.x), Y(at.arena.y), S(at.arena.side)], wanted[shape].arena);
+      near([Y(at.bars.y), S(at.bars.h)], wanted[shape].bars);
+      near([X(at.word.x), Y(at.word.y), S(at.word.px), S(at.word.w)], wanted[shape].word);
+      near([X(at.fan.x), Y(at.fan.y), S(at.fan.px)], wanted[shape].fan);
+      expect(S(at.line)).toBeCloseTo(8, 6);
+    }
+  });
+
+  it("draws what it says: the field and its frame at the arena's place, the bars on its top wall, one a fighter", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    run(engine, 4);
+    for (const tall of [true, false]) {
+      const layer = new FightLeagueLayer();
+      layer.tall = tall;
+      const { view, chrome, top } = frameOf(engine, layer);
+      const at = flHouseLayout(tall);
+      const lay = layer.hudLayout(view, SIDE, tall);
+      expect([lay.arena.x, lay.arena.y, lay.arena.w, lay.arena.h]).toEqual([at.arena.x, at.arena.y, at.arena.side, at.arena.side].map((v) => expect.closeTo(v * SIDE, 6)));
+      expect(layer.houseBox).toEqual({ x: expect.closeTo((at.arena.x - at.line) * SIDE, 6), y: expect.closeTo(at.bars.y * SIDE, 6), w: expect.closeTo((at.arena.side + 2 * at.line) * SIDE, 6), h: expect.closeTo((at.arena.y + at.arena.side + at.line - at.bars.y) * SIDE, 6) });
+      expect(top).toBeCloseTo(at.bars.y * SIDE, 6);
+      const tracks = chrome.shapes.filter((s) => s.name === "fillRect" && s.fill === CLIP.hatch);
+      expect(tracks).toHaveLength(2);
+      expect(tracks[0].args[0]).toBeCloseTo(layer.houseBox.x, 6);
+      expect(tracks[1].args[0] + tracks[1].args[2]).toBeCloseTo(layer.houseBox.x + layer.houseBox.w, 6);
+      expect(tracks[1].args[0] - tracks[0].args[0] - tracks[0].args[2]).toBeCloseTo(at.gap * SIDE, 6);
+      // (the fan-made line is on the canvas where the square has room for it, else in the bar under it: never missing, never twice)
+      expect(chrome.shapes.filter((s) => s.name === "fillText")).toHaveLength(tall ? 0 : 1);
+      const bar = recorder();
+      layer.paintExportBackdrop(bar.g, 1080, 1920, { sx: 0, sy: 0, side: SIDE, dx: 0, dy: 420, dw: 1080, dh: 1080, sourceWidth: SIDE, sourceHeight: SIDE });
+      expect(bar.shapes.filter((s) => s.name === "fillText").map((s) => s.args.slice(0, 2))).toEqual(tall ? [[expect.closeTo(72, 6), expect.closeTo(1520, 6)]] : []);
+    }
+  });
+
+  it("leaves the watermark's badge its corner in every frame, first at the left, then at the right, clear of the arena and the words", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    run(engine, 90, () => engine.getFightLeagueView().finished);
+    run(engine, 3);
+    for (const [shape, [width, height]] of Object.entries(FRAMES)) {
+      const { at, square, X, Y, S } = inClip(width, height);
+      const layer = new FightLeagueLayer();
+      layer.tall = !headPlace(width, height).strip;
+      frameOf(engine, layer); // (the last frame of the fight: no card sends the badge elsewhere)
+      const source = new LiveHud();
+      source.reset(1);
+      expect(noteFightLeagueCard(source, { x0: 0, y0: 0, side: SIDE }, layer, { width, height } as LiveRecording)).toBe(true);
+      expect(source.count).toBe(1);
+      const frame = { x: square.x, y: square.y, width: square.side, height: square.side };
+      const hud = mapLiveHud(source, { x: 0, y: 0, side: SIDE }, frame, new LiveHud());
+      const m = badgeMetrics(square.side);
+      const badge = { width: 4.4 * m.height, height: m.height, inset: m.inset };
+      const words = [
+        { x: X(at.word.x - at.word.w / 2), y: Y(at.word.y - 0.74 * at.word.px), w: S(at.word.w), h: S(0.95 * at.word.px) },
+        { x: X(at.fan.x), y: Y(at.fan.y - 0.76 * at.fan.px), w: S(0.62), h: S(at.fan.px) },
+        { x: X(at.arena.x - at.line), y: Y(at.bars.y), w: S(at.arena.side + 2 * at.line), h: S(at.arena.y + at.arena.side + at.line - at.bars.y) },
+      ];
+      const corners: string[] = [];
+      for (const clipMs of [0, BADGE_SWITCH_MS]) {
+        const spot = placeVideoBadge(width, height, frame, badge, clipMs, hud, { x: 0, y: 0, width: 0, height: 0, corner: "bottom-left", free: false } as LivePlacement);
+        corners.push(spot.corner);
+        expect(spot.free, `${shape} ${clipMs}`).toBe(true);
+        for (const w of words) {
+          const apart = spot.x + spot.width <= w.x + 0.5 || w.x + w.w <= spot.x + 0.5 || spot.y + spot.height <= w.y + 0.5 || w.y + w.h <= spot.y + 0.5;
+          expect(apart, `${shape} at ${clipMs}: the badge ${JSON.stringify(spot)} on ${JSON.stringify(w)}`).toBe(true);
+        }
+      }
+      expect(corners, shape).toEqual(["bottom-left", "bottom-right"]);
+    }
+  });
+});
+
+describe("the health bars", () => {
+  it("hold what a blow took in bone for a moment, then close, on the fight's own clock", () => {
+    const { hold, close } = FL_HOUSE_LOST_MS;
+    expect([flHouseLost(-1), flHouseLost(0), flHouseLost(hold - 1), flHouseLost(hold + close), flHouseLost(Infinity), flHouseLost(NaN)]).toEqual([0, 1, 1, 0, 0, 0]);
+    let last = 1;
+    for (let t = hold; t <= hold + close; t += 10) {
+      expect(flHouseLost(t)).toBeLessThanOrEqual(last);
+      last = flHouseLost(t);
+    }
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    const view = engine.getFightLeagueView();
+    run(engine, 30, () => view.blowSerial > 0);
+    const struck = view.fighters.find((f) => f.slot === view.blows[0].slot)!;
+    const width = (color: string) => frameOf(engine).chrome.shapes.filter((s) => s.name === "fillRect" && s.fill === color).reduce((sum, s) => sum + s.args[2], 0);
+    const track = width(CLIP.hatch) / 2;
+    expect(width(CLIP.bone) / track).toBeCloseTo(struck.hp / struck.maxHp + view.blows[0].share, 6); // (under the colour, so the lost part alone is seen)
+  });
+
+  it("empties the right bar of a duel towards the wall, and marks where the weapon grows", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    run(engine, 6);
+    const { view, chrome, layer, head } = frameOf(engine);
+    const [left, right] = head.hookParts!.map((p) => chrome.shapes.find((s) => s.name === "fillRect" && s.fill === p.swatch)!);
+    expect(left.args[0]).toBeCloseTo(layer.houseBox.x, 6);
+    expect(right.args[0] + right.args[2]).toBeCloseTo(layer.houseBox.x + layer.houseBox.w, 6);
+    expect(right.args[2] / left.args[2]).toBeCloseTo(view.fighters[1].hp / view.fighters[1].maxHp / (view.fighters[0].hp / view.fighters[0].maxHp), 6);
+    expect(chrome.shapes.filter((s) => s.name === "fillRect" && s.fill === CLIP.ground)).toHaveLength(4);
+  });
+
+  it("stands a bar a fighter in every match, the sides together", () => {
+    vi.stubGlobal("document", fakeDocument());
+    for (const [match, n] of [["1v1", 2], ["2v2", 4], ["ffa3", 3], ["ffa4", 4], ["3v3", 6]] as const) {
+      const engine = engineOf(`${START}&flM=${match}`);
+      run(engine, 1);
+      const { view, chrome, layer } = frameOf(engine);
+      expect(view.match).toBe(match);
+      const tracks = chrome.shapes.filter((s) => s.name === "fillRect" && s.fill === CLIP.hatch);
+      expect(tracks, match).toHaveLength(n);
+      const gaps = tracks.slice(1).map((t, i) => Math.round(t.args[0] - tracks[i].args[0] - tracks[i].args[2]));
+      expect(gaps, match).toEqual(match === "2v2" ? [6, 12, 6] : match === "3v3" ? [6, 6, 12, 6, 6] : gaps.map(() => 12));
+      const end = tracks[n - 1];
+      expect(end.args[0] + end.args[2]).toBeCloseTo(layer.houseBox.x + layer.houseBox.w, 6);
+    }
+  });
+});
+
+describe("the question", () => {
+  const LOCALES = { en, pl, es } as const;
+  const wordsOf = (locale: keyof typeof LOCALES): FlHouseLabels => {
+    const m = LOCALES[locale].FightLeague as unknown as Record<string, string>;
+    return { ...DEFAULT_FL_HOUSE_LABELS, hook2: m.canvasFlHook2, hook3: m.canvasFlHook3, hook4: m.canvasFlHook4, hookBracket: m.canvasFlHookBracket, hookBoss: m.canvasFlHookBoss, bossWins: m.canvasFlBossWins };
+  };
+  const inks = Array.from({ length: 6 }, (_, i) => ({ main: `#00000${i}`, second: "#ffffff" }));
+  type View = Parameters<typeof flHouseHook>[0];
+  const viewOf = (match: string, rows: FlFighterRow[], kind = "single"): View => ({ match, fighters: rows.map((row, slot) => ({ row, slot, team: match === "2v2" ? slot >> 1 : match === "3v3" ? Math.floor(slot / 3) : slot, boss: kind === "boss" && slot === 0, alive: true, hp: 1 })), show: { kind, entrants: [], score: [0, 0], wave: 1, champion: -1 } }) as unknown as View;
+  const row = (id: string) => FL_ROSTER.find((r) => r.id === id)!;
+  const textOf = (view: View, locale: keyof typeof LOCALES) => flHouseHook(view, wordsOf(locale), inks).map((p) => `${p.swatch ? "■" : ""}${p.text}`).join("");
+
+  it("names the sides, each behind its square, in the language's own order and marks", () => {
+    const duel = viewOf("1v1", [row("thor"), row("loki")]);
+    expect([textOf(duel, "en"), textOf(duel, "pl"), textOf(duel, "es")]).toEqual(["■Thor or ■Loki?", "■Thor czy ■Loki?", "■¿Thor o ■Loki?"]);
+    const four = viewOf("ffa4", [row("thor"), row("loki"), row("hulk"), row("thanos")]);
+    expect(textOf(four, "en")).toBe("■Thor, ■Loki, \n■Hulk or ■Thanos?");
+    expect(textOf(viewOf("1v1", [row("thor"), row("loki")], "boss"), "en")).toBe("How many can ■Thor beat?");
+    expect(textOf(viewOf("1v1", [row("thor"), row("loki")], "boss"), "es")).toBe("¿A cuántos vence ■Thor?");
+    expect(textOf(viewOf("1v1", [row("thor"), row("loki")], "bracket"), "en")).toBe("Who takes it?");
+    const team = viewOf("2v2", [row("thor"), row("hulk"), row("loki"), row("thanos")]);
+    expect(textOf(team, "en")).toBe("■Thor + Hulk or \n■Loki + Thanos?");
+    expect(flHouseSide(team, 1)).toBe("Loki + Thanos");
+  });
+
+  it("says the Spanish u before the sound o, there and nowhere else", () => {
+    const names = (name: string) => [{ name: "Yoda" }, { name }];
+    const said = (words: string, name: string) => flHouseParts(words, names(name)).map((p) => p.text).join("");
+    expect(said(es.FightLeague.canvasFlHook2, "Obi-Wan")).toBe("¿Yoda u Obi-Wan?");
+    expect(said(es.FightLeague.canvasFlHook2, "Homer")).toBe("¿Yoda u Homer?");
+    expect(said(es.FightLeague.canvasFlHook2, "Hulk")).toBe("¿Yoda o Hulk?");
+    expect(said(en.FightLeague.canvasFlHook2, "Obi-Wan")).toBe("Yoda or Obi-Wan?");
+    expect(said(pl.FightLeague.canvasFlHook2, "Obi-Wan")).toBe("Yoda czy Obi-Wan?");
+  });
+
+  it("shortens both names of a long duel to proper names, in the question and in the verdict alike", () => {
+    const long = viewOf("1v1", [row("obi-wan") ?? FL_ROSTER.find((r) => r.name === "Obi-Wan Kenobi")!, FL_ROSTER.find((r) => r.name === "Darth Vader")!]);
+    expect(long.fighters.map((f) => flHouseName(long, f))).toEqual(["Obi-Wan", "Vader"]);
+    const short = viewOf("1v1", [FL_ROSTER.find((r) => r.name === "Darth Vader")!, row("loki")]);
+    expect(short.fighters.map((f) => flHouseName(short, f))).toEqual(["Darth Vader", "Loki"]);
+    for (const r of FL_ROSTER) {
+      const name = flHouseShortName(r);
+      expect(name.length, r.name).toBeLessThanOrEqual(r.name.length);
+      expect(name[0], r.name).toBe(name[0].toUpperCase());
+      expect(name.length > 2 && name === name.toUpperCase() && name !== r.name, `${r.name}: ${name}`).toBe(false);
+    }
+  });
+
+  it("fits every head: the longest names, two to six of them, in three languages and three frames, no name lost", () => {
+    const byLength = [...FL_ROSTER].sort((a, b) => flHouseShortName(b).length - flHouseShortName(a).length || b.name.length - a.name.length);
+    const ctx = fakeCanvas(1920, 1920).ctx as unknown as CanvasRenderingContext2D;
+    for (const locale of ["en", "pl", "es"] as const) {
+      for (const shape of ["tall", "square", "wide"] as const) {
+        const [width, height] = FRAMES[shape];
+        const g = headPlace(width, height).geometry;
+        for (const [match, n] of [["1v1", 2], ["2v2", 4], ["ffa3", 3], ["ffa4", 4]] as const) {
+          const view = viewOf(match, byLength.slice(0, n));
+          const head = beginHead(emptyHead());
+          handHookParts(flHouseHook(view, wordsOf(locale), inks));
+          endHead();
+          const lay = headLayout(ctx, head, g);
+          const at = `${locale} ${shape} ${match}: ${lay.lines.join(" / ")}`;
+          expect(lay.lines.length, at).toBeLessThanOrEqual(2);
+          expect(lay.lines.join(" "), at).not.toMatch(/…|\.\.\./);
+          for (const f of view.fighters) expect(lay.lines.join(" "), at).toContain(flHouseShortName(f.row));
+        }
+        for (const r of byLength.slice(0, 12)) {
+          const head = beginHead(emptyHead());
+          handVerdict((LOCALES[locale].FightLeague as unknown as Record<string, string>).canvasWins.replace("[name]", r.name), { value: "100", label: wordsOf(locale).healthLeft }, CLIP.vermilion);
+          endHead();
+          const lay = headLayout(ctx, head, g);
+          expect(lay.lines.length, `${locale} ${shape} ${r.name}`).toBeLessThanOrEqual(2);
+          expect(lay.lines.join(" "), `${locale} ${shape} ${r.name}`).toContain(r.name);
+        }
+      }
+    }
+  });
+});
+
+describe("the painters' rules", () => {
+  it("read no clock and no random number, and draw flat: no gradient, no blur, no shadow", () => {
+    for (const file of ["house.ts", "houseFinish.ts"]) {
+      const source = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/fightLeague", file), "utf8");
+      expect(source, file).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date|Gradient|shadowBlur|\.filter\s*=/);
+    }
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(HEAVY);
+    run(engine, 3);
+    const a = frameOf(engine);
+    const b = frameOf(engine);
+    expect(b.chrome.shapes).toEqual(a.chrome.shapes);
+    expect(a.chrome.ctx.calls.length).toBeLessThan(80);
+  });
+
+  it("draws no card, no count and no word over the arena under either rules, from the first frame to the last", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    for (const query of [START, HEAVY]) {
+      const engine = engineOf(query);
+      const layer = new FightLeagueLayer();
+      const seen = new Set<string>();
+      for (let i = 0; i < 90 * 6 && !engine.getFightLeagueView().finished; i++) {
+        const { chrome } = frameOf(engine, layer);
+        for (const s of chrome.shapes) if (s.name === "fillText") seen.add("words");
+        expect(layer.vsShown).toBe(false);
+        expect(layer.card.w).toBe(0);
+        run(engine, 1 / 6);
+      }
+      expect([...seen], query).toEqual([]);
+      expect([layer.shows.bracketShown, layer.shows.championShown, layer.shows.bossBarShown]).toEqual([false, false, false]);
+    }
+  });
+});
