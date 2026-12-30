@@ -95,7 +95,7 @@ export function flHouseColor(f: Pick<FlFighter, "row">): string {
 }
 
 /** The head block's counter: a duel's two healths ("87 : 86"), else the fighters still standing of all. */
-export function flHouseCounter(view: Pick<FightLeagueView, "fighters" | "match">, words: Pick<FlHouseLabels, "health" | "standing">): HeadCounter | null {
+export function flHouseCounter(view: Pick<FightLeagueView, "fighters" | "match">, words: Pick<FlHouseLabels, "health" | "standing" | "damage">): HeadCounter | null {
   const fighters = view.fighters;
   if (fighters.length === 0) return null;
   if (fighters.length === 2 && view.match !== "2v2" && view.match !== "3v3") {
