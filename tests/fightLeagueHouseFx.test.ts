@@ -398,6 +398,116 @@ describe("the damage number", () => {
     expect(s.at(0, "drawNumbers")).toEqual([]);
   });
 
+  it("moves once to another free place when a body comes to it early, and later goes before the body reaches it", () => {
+    for (const still of [false, true]) {
+      const s = stage(HEAVY, still);
+      const field = s.view.field!;
+      const [a, b] = s.view.fighters;
+      Object.assign(b, { x: field.cx, y: field.cy, vx: 0, vy: 0 });
+      Object.assign(a, { x: field.cx - 0.8 * field.half, y: field.cy + 0.8 * field.half, vx: 0, vy: 0 });
+      s.blow(0.2);
+      const place = (ms: number) => texts(s.at(ms, "drawNumbers")).map((d) => [...d.points[0], d.alpha]);
+      const [first] = place(0);
+      Object.assign(a, { x: first[0], y: first[1] });
+      const [second] = place(100);
+      expect(Math.hypot(second[0] - first[0], second[1] - first[1])).toBeGreaterThan(a.r);
+      expect(second[2]).toBe(1);
+      expect(place(300)).toEqual([second]);
+      // (it has moved: a body that comes again ends it, whatever that body does then; at once under reduced motion)
+      const hw = 0.5 * 1.7 * houseNumberPx(0.2, 2) * designPx(field);
+      Object.assign(a, { x: second[0] + hw + 0.9 * a.r, y: second[1] });
+      const fading = [320, 340, 380, 420].map((ms) => place(ms)[0]?.[2] ?? 0);
+      if (still) expect(fading).toEqual([0, 0, 0, 0]);
+      else {
+        expect(fading[0]).toBeGreaterThan(0.3);
+        expect(fading).toEqual([...fading].sort((p, q) => q - p));
+        expect(fading[3]).toBe(0);
+      }
+      a.x = first[0];
+      expect(place(500)).toEqual([]);
+    }
+  });
+
+  it("keeps off a strike, a cut, a beam and the square of a charge", () => {
+    const s = stage(HEAVY, true);
+    const field = s.view.field!;
+    const [a, b] = s.view.fighters;
+    Object.assign(b, { x: field.cx, y: field.cy, vx: 0, vy: 0 });
+    Object.assign(a, { x: field.cx - 0.85 * field.half, y: field.cy + 0.85 * field.half, vx: 0, vy: 0 });
+    const place = () => {
+      s.blow(0.2, { dx: 0, dy: -1 });
+      return texts(s.at(0, "drawNumbers"))[0].points[0];
+    };
+    const [x, y] = place();
+    const task = s.view.tasks.find((t) => !t.active)!;
+    Object.assign(task, { active: true, kind: "shock", owner: 0, born: s.view.timeMs, at: s.view.timeMs + 1000, x, y, radius: 90 });
+    const off = place();
+    expect(Math.hypot(off[0] - x, off[1] - y)).toBeGreaterThan(0.6 * b.r);
+    task.active = false;
+    expect(place()).toEqual([x, y]);
+    s.event(EV_CUT, { slot: 0, x: field.cx - field.half, y, x2: field.cx + field.half, y2: y });
+    expect(Math.abs(place()[1] - y)).toBeGreaterThan(0.35 * b.r);
+    for (const e of s.view.events) Object.assign(e, { kind: 0, t: -Infinity });
+    // (a strike on its victim comes from the top wall)
+    s.event(EV_LIGHTNING, { slot: 0, x: b.x, y: b.y });
+    const clear = place();
+    expect(clear[1] > b.y || Math.abs(clear[0] - b.x) > b.r).toBe(true);
+  });
+
+  it("belongs to its victim and never covers a health number for as long as it shows, in real fights of two, four and six", { timeout: 120_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const report: string[] = [];
+    // (the least share of the numbers that must come within 1.5 radii of their victim: six leave some of them no place)
+    for (const [name, extra, least] of [
+      ["duels", "", 0.95],
+      ["round duels", "&flA=circle", 0.9],
+      ["two against two", "&flM=2v2&fl3=naruto&fl4=goku&flHp=170&r=10", 0.8],
+      ["three against three", "&flM=3v3&fl3=naruto&fl4=goku&fl5=hulk&fl6=batman&flHp=170&r=10", 0.75],
+    ] as const) {
+      let numbers = 0;
+      let near = 0;
+      let frames = 0;
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const engine = engineOf(`${HEAVY}${extra}`, seed);
+        const view = engine.getFightLeagueView();
+        const layer = new FightLeagueLayer();
+        const inner = layer as unknown as Inner;
+        let said = 0;
+        let last = "";
+        while (!view.finished && view.timeMs < 30_000) {
+          step(engine);
+          // (every fourth blow is made a heavy one, so that there are enough of them)
+          for (let q = said; q < view.blowSerial; q++) if (q % 4 === 0) view.blows[q % FL_BLOW_CAP].share = Math.max(0.12 + 0.01 * (q % 30), view.blows[q % FL_BLOW_CAP].share);
+          said = view.blowSerial;
+          beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
+          inner.begin(view, options());
+          const rec = recorder();
+          inner.houseFx.drawNumbers(rec.g, inner.fr, view, DEFAULT_FIGHT_LEAGUE_LABELS);
+          endHouse();
+          const [d] = texts(rec.drawn);
+          if (!d) continue;
+          frames++;
+          const px = Number(/(\d+(?:\.\d+)?)px/.exec(d.font)![1]);
+          const [hw, hh] = [(0.56 * d.text.length * px) / 2, 0.37 * px];
+          const [x, y] = d.points[0];
+          for (const f of view.fighters)
+            if (f.alive) expect(Math.abs(inner.fr.x(f) - x) > hw + 0.5 * f.r || Math.abs(inner.fr.y(f) - y) > hh + 0.42 * f.r, `${name} seed ${seed} at ${Math.round(view.timeMs)} ${f.row.id}`).toBe(true);
+          const shown = (inner.houseFx as unknown as { number: { serial: number } }).number.serial;
+          if (`${seed} ${shown}` === last) continue;
+          last = `${seed} ${shown}`;
+          const victim = view.fighters[view.blows[shown % FL_BLOW_CAP].slot];
+          if (!victim.alive) continue;
+          numbers++;
+          near += Number(Math.hypot(Math.max(0, Math.abs(inner.fr.x(victim) - x) - hw), Math.max(0, Math.abs(inner.fr.y(victim) - y) - hh)) <= 2.5 * victim.r);
+        }
+      }
+      report.push(`${name}: ${numbers} numbers, ${frames} frames, ${Math.round((100 * near) / numbers)} % beside their victim`);
+      expect(numbers, name).toBeGreaterThan(20);
+      expect(near / numbers, name).toBeGreaterThan(least);
+    }
+    console.log(report.join("\n"));
+  });
+
   it("stands inside the arena and off every body when it comes, in real fights on a square and a round arena, of two and of four", { timeout: 60_000 }, () => {
     vi.stubGlobal("document", fakeDocument());
     let numbers = 0;

@@ -156,9 +156,11 @@ export function houseNumberText(share: number): string {
   return `\u2212${Math.min(100, Math.max(1, Math.round(100 * share)))}`;
 }
 
-/** The number on show: the blow it says, its words and size, and its place, chosen once and told from the arena's middle in half sides. */
+/** The number on show: the blow it says, its words and size, its place, told from the arena's middle in half sides, whether that is its second, and since when a body is at it (Infinity: none has been). */
 interface NumberOnShow {
   serial: number;
+  moved: boolean;
+  out: number;
   half: number;
   text: string;
   font: string;
@@ -179,9 +181,9 @@ function keepInside(field: FlField, x: number, y: number, hw: number, hh: number
     let dx = x - field.cx;
     let dy = y - field.cy;
     // (the corner farthest out decides: towards the middle until it is in)
-    for (let i = 0; i < 24 && Math.hypot(Math.abs(dx) + hw, Math.abs(dy) + hh) > h; i++) {
-      dx *= 0.88;
-      dy *= 0.88;
+    for (let i = 0; i < 60 && Math.hypot(Math.abs(dx) + hw, Math.abs(dy) + hh) > h; i++) {
+      dx *= 0.95;
+      dy *= 0.95;
     }
     AT.x = field.cx + dx;
     AT.y = field.cy + dy;
@@ -216,33 +218,94 @@ function ahead(p: number, v: number, ms: number, mid: number, lim: number): numb
   return mid + q;
 }
 
-/** What a body that will come there counts for, against the way from the victim. */
+/** Its place: at least so clear of every body, and no farther from its victim's disc than this (radii). */
+const CLEAR = 1.08;
+const NEAR = 1;
+/** What a place costs (radii of the victim), from never to rather not: over a body; away from its victim, or nearer to another; on something bright; in the way of the bodies, all in all at most. */
+const ON_BODY = 1000;
+const ASTRAY = 200;
+const ON_BRIGHT = 60;
+const AHEAD_MOST = 40;
 const AHEAD_K = 4;
+const OWN_K = 40;
+const OWN_LEAD = 1.2;
+/** … and so it should still be this long on (ms). */
+const OWN_MS = 350;
+const OWN_LATER_K = 20;
+/** A body that comes to the number, from so deep in its box on (radii; a mere touch does not), sends it once to the next free place, if that is in its first half; later it ends it: gone in this time, and gone before the body is that deep (the healths stand deeper). */
+const NUMBER_YIELD_MS = 90;
+const NUMBER_YIELD = [0.08, 0.32] as const;
+const NUMBER_MOVES_MS = 350;
 
-/** What stands in the way of a box round (x, y): a body now (never over one, whatever the others cost), one where it will be in the next moments, a weapon's head. */
-function inTheWay(fr: FlFrame, view: FightLeagueView, field: FlField, x: number, y: number, hw: number, hh: number): number {
+/** How far a box round (x, y) is from the disc of `f`, `ms` on (below 0: over it). */
+function gapTo(fr: FlFrame, field: FlField, f: FlFighter, ms: number, x: number, y: number, hw: number, hh: number): number {
+  const lim = Math.max(1, field.half - f.r);
+  const fx = ms > 0 ? ahead(fr.x(f), f.vx, ms, field.cx, lim) : fr.x(f);
+  const fy = ms > 0 ? ahead(fr.y(f), f.vy, ms, field.cy, lim) : fr.y(f);
+  return Math.hypot(Math.max(0, Math.abs(x - fx) - hw), Math.max(0, Math.abs(y - fy) - hh)) - f.r;
+}
+
+/** Whether a line `w` px to either side meets a box round (x, y): bone on bone, the number could not be read. */
+function lineMeets(x: number, y: number, hw: number, hh: number, x0: number, y0: number, x1: number, y1: number, w: number): boolean {
+  const n = 1 + Math.ceil(Math.hypot(x1 - x0, y1 - y0) / Math.max(1, hh));
+  for (let i = 0; i <= n; i++) if (depth(x, y, hw, hh, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, w) > 0) return true;
+  return false;
+}
+
+/** Whether a box round (x, y) meets a strike, a cut, a beam or the square of a fused charge. */
+function onBright(fr: FlFrame, view: FightLeagueView, field: FlField, full: number, x: number, y: number, hw: number, hh: number): boolean {
+  for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
+    const e = view.events[s % FL_EVENT_CAP];
+    const age = fr.now - e.t;
+    const r = view.fighters[e.slot]?.r ?? fr.unit;
+    if (e.kind === EV_LIGHTNING && age >= 0 && age < BOLT_MS) {
+      const b = boltAt(field, e, r, s === full);
+      if (b.y1 > b.y0 && lineMeets(x, y, hw, hh, b.x0, b.y0, e.x, b.y1, 1.2 * b.w)) return true;
+    } else if (e.kind === EV_CUT && age >= 0 && age < CUT_MS && lineMeets(x, y, hw, hh, e.x, e.y, e.x2, e.y2, 0.35 * r)) return true;
+  }
+  for (const b of view.beams) if (b.active && fr.now >= b.born && lineMeets(x, y, hw, hh, b.x0, b.y0, b.x1, b.y1, b.width / 2)) return true;
+  for (const t of view.tasks) if (t.active && t.kind === "shock" && depth(x, y, hw, hh, t.x, t.y, 0.6 * (view.fighters[t.owner]?.r ?? fr.unit)) > 0) return true;
+  return false;
+}
+
+/** What stands in the way of a box round (x, y) that belongs to `victim`, in px: a body now, a place that is another's, something bright, a weapon's head, a name, a body in the next moments. */
+function inTheWay(fr: FlFrame, view: FightLeagueView, field: FlField, victim: FlFighter | undefined, r: number, full: number, x: number, y: number, hw: number, hh: number): number {
   let cost = 0;
+  let come = 0;
+  const own = victim?.alive ? gapTo(fr, field, victim, 0, x, y, hw, hh) : 0;
+  const later = victim?.alive ? gapTo(fr, field, victim, OWN_MS, x, y, hw, hh) : 0;
+  if (own > NEAR * r) cost += ASTRAY * r;
   for (const f of view.fighters) {
     if (!f.alive) continue;
     const fx = fr.x(f);
     const fy = fr.y(f);
     const lim = Math.max(1, field.half - f.r);
-    const over = depth(x, y, hw, hh, fx, fy, 1.03 * f.r);
-    if (over > 0) cost += 30 * (f.r + over);
-    cost += 4 * depth(x, y, hw, hh, fx, fy, 1.2 * f.r);
-    for (let ms = 90; ms < HOUSE_NUMBER_MS; ms += 90) cost += AHEAD_K * (1 - ms / 900) * depth(x, y, hw, hh, ahead(fx, f.vx, ms, field.cx, lim), ahead(fy, f.vy, ms, field.cy, lim), 1.05 * f.r);
+    const over = depth(x, y, hw, hh, fx, fy, CLEAR * f.r);
+    if (over > 0) cost += ON_BODY * (r + over);
+    if (victim?.alive && f !== victim) {
+      // (nearer to its victim than to anybody else, and plainly so)
+      const lead = gapTo(fr, field, f, 0, x, y, hw, hh) - own;
+      cost += (lead < 0.1 * r ? 1.5 * ASTRAY * r : 0) + OWN_K * Math.max(0, OWN_LEAD * r - lead);
+      come += OWN_LATER_K * Math.min(r, Math.max(0, later - gapTo(fr, field, f, OWN_MS, x, y, hw, hh)));
+    }
+    for (let ms = 90; ms < HOUSE_NUMBER_MS; ms += 90) come += AHEAD_K * (1 - ms / 900) * depth(x, y, hw, hh, ahead(fx, f.vx, ms, field.cx, lim), ahead(fy, f.vy, ms, field.cy, lim), CLEAR * f.r);
+    for (let under = 0; under < 2; under++) {
+      const tag = tagReach(view, field, f, under === 0);
+      if (tag > 0) cost += 6 * depth(x, y, hw, hh, fx, fy + (under ? tag - 0.35 : 0.35 - tag) * f.r, 0.6 * f.r);
+    }
     for (const w of f.weapons) {
       const l = f.r * (1 + w.spec.reach * f.reachK);
       if (l > 0.8 * field.half) continue; // (a shot's range, not an arm's length)
-      cost += depth(x, y, hw, hh, fx + Math.cos(w.angle) * l, fy + Math.sin(w.angle) * l, 0.6 * f.r);
+      cost += 10 * depth(x, y, hw, hh, fx + Math.cos(w.angle) * l, fy + Math.sin(w.angle) * l, 0.6 * f.r);
     }
   }
-  return cost;
+  if (onBright(fr, view, field, full, x, y, hw, hh)) cost += ON_BRIGHT * r;
+  return cost + Math.min(AHEAD_MOST * r, come);
 }
 
-/** The places tried: sixteen round the victim, the way of the blow first, then a grid over the arena for a victim in a corner or between others. */
-const AROUND = 16;
-const GRID = 9;
+/** The places tried: twenty-four round the victim, the way of the blow first; a grid as far round it as a number may stand; then one over the arena, for a victim between others. */
+const AROUND = 24;
+const GRID = 11;
 
 /** Chooses the first free place beside the victim, inside the arena; where no place beside it is free, the nearest free one. */
 function placeNumber(fr: FlFrame, view: FightLeagueView, field: FlField, b: FlBlow, n: NumberOnShow): void {
@@ -254,31 +317,34 @@ function placeNumber(fr: FlFrame, view: FightLeagueView, field: FlField, b: FlBl
   const vx = victim?.alive ? fr.x(victim) : b.x;
   const vy = victim?.alive ? fr.y(victim) : b.y;
   const a = Math.atan2(b.dy, b.dx);
+  const full = fullShape(fr, view);
   let best = Infinity;
-  for (let i = 0; i < AROUND + GRID * GRID; i++) {
+  for (let i = 0; i < AROUND + 2 * GRID * GRID; i++) {
     let wx: number;
     let wy: number;
     let cost: number;
     if (i < AROUND) {
       const turn = (i + 1) >> 1;
-      const d = turn * (i % 2 ? 1 : -1) * (Math.PI / 8);
+      const d = (turn * (i % 2 ? 1 : -1) * TWO_PI) / AROUND;
       wx = vx + Math.cos(a + d) * (1.5 * r + hw);
       wy = vy + Math.sin(a + d) * (1.5 * r + hh);
       cost = 0.1 * turn * r;
     } else {
-      const g = i - AROUND;
-      wx = field.cx + field.half * ((2 * (g % GRID)) / (GRID - 1) - 1);
-      wy = field.cy + field.half * ((2 * Math.floor(g / GRID)) / (GRID - 1) - 1);
-      cost = 2 * r;
+      const g = (i - AROUND) % (GRID * GRID);
+      const wide = i - AROUND >= GRID * GRID;
+      const u = (2 * (g % GRID)) / (GRID - 1) - 1;
+      const v = (2 * Math.floor(g / GRID)) / (GRID - 1) - 1;
+      wx = wide ? field.cx + u * field.half : vx + u * (hw + (1 + NEAR) * r);
+      wy = wide ? field.cy + v * field.half : vy + v * (hh + (1 + NEAR) * r);
+      cost = 1.5 * r;
     }
     const at = keepInView(fr, field, wx, wy, hw, hh, gap);
     const x = at.x;
     const y = at.y;
     // (how far it stands from the victim, over the least there is)
-    cost += 0.4 * Math.max(0, Math.hypot(Math.max(0, Math.abs(x - vx) - hw), Math.max(0, Math.abs(y - vy) - hh)) - 1.5 * r);
-    if (i < AROUND) cost += 0.4 * Math.hypot(x - wx, y - wy);
+    cost += 8 * Math.max(0, Math.hypot(Math.max(0, Math.abs(x - vx) - hw), Math.max(0, Math.abs(y - vy) - hh)) - (1 + NEAR) * r);
     if (cost >= best) continue;
-    cost += inTheWay(fr, view, field, x, y, hw, hh);
+    cost += inTheWay(fr, view, field, victim, r, full, x, y, hw, hh);
     if (cost < best) {
       best = cost;
       n.x = x;
@@ -288,6 +354,21 @@ function placeNumber(fr: FlFrame, view: FightLeagueView, field: FlField, b: FlBl
   n.half = field.fullHalf || field.half;
   n.x = (n.x - field.cx) / n.half;
   n.y = (n.y - field.cy) / n.half;
+}
+
+/** How deep a body stands in the number's box (radii). */
+function bodyIn(fr: FlFrame, view: FightLeagueView, x: number, y: number, hw: number, hh: number): number {
+  let deep = 0;
+  for (const f of view.fighters) if (f.alive) deep = Math.max(deep, depth(x, y, hw, hh, fr.x(f), fr.y(f), f.r) / f.r);
+  return deep;
+}
+
+/** How much of the number is left with a body `deep` in it (1: all of it). It gives way to one that comes to it, and does not come back. */
+function yieldOf(fr: FlFrame, n: NumberOnShow, deep: number): number {
+  if (deep > NUMBER_YIELD[0] && !(n.out <= fr.now)) n.out = fr.now;
+  if (!(n.out <= fr.now)) return 1;
+  if (fr.still) return 0;
+  return Math.max(0, Math.min(1 - (fr.now - n.out) / NUMBER_YIELD_MS, (NUMBER_YIELD[1] - deep) / (NUMBER_YIELD[1] - NUMBER_YIELD[0])));
 }
 
 // --- heavy-rules --- the cracks in the floor
@@ -556,7 +637,7 @@ export const FULL_BEAM = 2 ** 40;
 /**
  * The one shape across the arena of this frame (−1: none): a strike, a shockwave, a cut or an ability's beam. The first to begin keeps the
  * arena until it is over – of the cuts of one caster the newest takes over –; what comes meanwhile is drawn small or as a thin line, so
- * nothing that hurts is ever left out.
+ * nothing that hurts is ever left out. (A fused charge is never one: `drawTasks()` keeps it small until it goes off.)
  */
 export function fullShape(fr: FlFrame, view: FightLeagueView): number {
   if (decided(fr, view)) return -1;
@@ -590,20 +671,33 @@ export function fullShape(fr: FlFrame, view: FightLeagueView): number {
 /** The zigzag of a strike, from its top to its point: half widths across, shares of its length down. */
 const BOLT = [-0.7, 0, -1.25, 0.44, -0.32, 0.405, -0.95, 0.75, -0.12, 0.715, 0, 1, 0.95, 0.575, 0.2, 0.6, 1.15, 0.255, 0.36, 0.285, 0.9, 0] as const;
 
-/** A strike on (`x`, `y`): one bone zigzag, from the top wall if it is the frame's large shape, else from a little over the victim. */
-function drawBolt(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField, e: FlEvent, r: number, age: number, full: boolean): void {
+/** Where `boltAt()` answers: a strike's top, its point's height, and half its width. */
+const BOLT_AT = { x0: 0, y0: 0, y1: 0, w: 0 };
+
+/** Where a strike runs, from the top wall if it is the frame's large shape, else from a little over the victim. */
+function boltAt(field: FlField, e: FlEvent, r: number, full: boolean): typeof BOLT_AT {
   const px = designPx(field);
   const y1 = e.y - 0.55 * r;
-  const top = full ? field.cy - field.half - 20 * px : y1 - 2.6 * r;
-  const L = y1 - top;
-  if (!(L > 0)) return;
-  // (it leans in from the middle's side; whole to a third of its time, then it narrows to nothing)
-  const u = fr.still ? 0 : Math.max(0, (age / BOLT_MS - 0.3) / 0.7);
-  const w = Math.min(92 * px, 0.2 * L) * (1 - u * u);
+  const y0 = full ? field.cy - field.half - 20 * px : y1 - 2.6 * r;
+  // (it leans in from the middle's side)
   const lean = full ? 150 * px : 0.5 * r;
   const lim = field.half - 120 * px;
   const dir = e.x > field.cx + 0.24 * field.half ? -1 : 1;
-  const x0 = Math.min(field.cx + lim, Math.max(field.cx - lim, e.x + dir * lean));
+  BOLT_AT.x0 = Math.min(field.cx + lim, Math.max(field.cx - lim, e.x + dir * lean));
+  BOLT_AT.y0 = y0;
+  BOLT_AT.y1 = y1;
+  BOLT_AT.w = Math.min(92 * px, 0.2 * (y1 - y0));
+  return BOLT_AT;
+}
+
+/** A strike on (`x`, `y`): one bone zigzag. */
+function drawBolt(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField, e: FlEvent, r: number, age: number, full: boolean): void {
+  const { x0, y0: top, y1, w: wide } = boltAt(field, e, r, full);
+  const L = y1 - top;
+  if (!(L > 0)) return;
+  // (whole to a third of its time, then it narrows to nothing)
+  const u = fr.still ? 0 : Math.max(0, (age / BOLT_MS - 0.3) / 0.7);
+  const w = wide * (1 - u * u);
   const side = x0 < e.x ? -1 : 1;
   ctx.fillStyle = CLIP.bone;
   ctx.beginPath();
@@ -939,7 +1033,7 @@ class Signs {
 export class HouseFx {
   private readonly cracks = new Cracks();
   private readonly bends = new Bends();
-  private readonly number: NumberOnShow = { serial: -1, half: 0, text: "", font: "", px: 0, w: 0, h: 0, x: 0, y: 0 };
+  private readonly number: NumberOnShow = { serial: -1, moved: false, out: Infinity, half: 0, text: "", font: "", px: 0, w: 0, h: 0, x: 0, y: 0 };
   private run = -1;
   private match = -1;
   /** The blows noted: a crack outlives the ring's entry. */
@@ -1050,7 +1144,7 @@ export class HouseFx {
 
   /**
    * The damage number, in the first free place beside its victim and inside the arena: from FL2_HEAVY on, the newest alone, none
-   * for the last blow and none once the fight is decided.
+   * for the last blow and none once the fight is decided. It gives way to a body that comes to it: no health is ever covered.
    */
   drawNumbers(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, labels: FightLeagueLabels): void {
     void labels;
@@ -1072,6 +1166,10 @@ export class HouseFx {
       const text = houseNumberText(b.share);
       const px = houseNumberPx(b.share, view.fighters.length) * designPx(field);
       const placed = n.serial === at;
+      if (!placed) {
+        n.out = Infinity;
+        n.moved = false;
+      }
       n.serial = at;
       n.text = text;
       n.px = px;
@@ -1084,11 +1182,23 @@ export class HouseFx {
     }
     const age = fr.now - b.t;
     const k = fr.still ? 1 : 1 + POP_K * (1 - ease(age / POP_IN_MS));
-    const p = keepInView(fr, field, field.cx + n.x * half, field.cy + n.y * half, (n.w / 2) * k, (n.h / 2) * k, 8 * designPx(field));
+    const hw = (n.w / 2) * k;
+    const hh = (n.h / 2) * k;
+    const rim = 8 * designPx(field);
+    let p = keepInView(fr, field, field.cx + n.x * half, field.cy + n.y * half, hw, hh, rim);
+    let deep = bodyIn(fr, view, p.x, p.y, hw, hh);
+    if (deep > NUMBER_YIELD[0] && !n.moved && age < NUMBER_MOVES_MS) {
+      n.moved = true;
+      placeNumber(fr, view, field, b, n);
+      p = keepInView(fr, field, field.cx + n.x * half, field.cy + n.y * half, hw, hh, rim);
+      deep = bodyIn(fr, view, p.x, p.y, hw, hh);
+    }
+    const left = Math.min(yieldOf(fr, n, deep), !fr.still && age > HOUSE_NUMBER_MS - NUMBER_OUT_MS ? (HOUSE_NUMBER_MS - age) / NUMBER_OUT_MS : 1);
+    if (!(left > 0)) return;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(k, k);
-    if (!fr.still && age > HOUSE_NUMBER_MS - NUMBER_OUT_MS) ctx.globalAlpha = (HOUSE_NUMBER_MS - age) / NUMBER_OUT_MS;
+    ctx.globalAlpha = left;
     ctx.font = n.font;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
