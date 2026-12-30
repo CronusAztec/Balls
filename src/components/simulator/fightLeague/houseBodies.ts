@@ -54,6 +54,8 @@ interface Crest {
   parts: readonly CrestPart[];
   /** In the body's own colour (it grows out of the head) or in the second one (it is worn). */
   own: boolean;
+  /** The ground between its points and under its hoop: a weapon behind the crest ends at one clean edge, with no chip of it in a gap. */
+  gaps?: HousePath;
 }
 const part = (d: string, dark = false, line = 0): CrestPart => ({ path: housePath(d), dark, line });
 /** A spike of the crown at the angle `i` × 0.44 rad from the top. */
@@ -66,13 +68,14 @@ const CRESTS: Readonly<Record<Exclude<FlLook["crest"], "none">, Crest>> = {
   points: {
     own: true,
     parts: [part("M-.69,-.68L-1.31,-1.07L-.86,-.35Z"), part("M-.86,-.5L-1.29,-.61L-.91,-.15Z"), part("M.69,-.68L1.31,-1.07L.86,-.35Z"), part("M.86,-.5L1.29,-.61L.91,-.15Z", true)],
+    gaps: housePath("M-.7,-.6L-1.31,-1.07L-1.29,-.61L-.9,-.2ZM.7,-.6L1.31,-1.07L1.29,-.61L.9,-.2Z"),
   },
   horns: { own: false, parts: [part("M-.72,-.68Q-1.28,-1 -1.02,-1.72Q-.72,-1.22 -.3,-.94Z"), part("M.72,-.68Q1.28,-1 1.02,-1.72Q.72,-1.22 .3,-.94Z", true)] },
   ears: { own: true, parts: [part("M-.86,-.5L-.8,-1.36L-.24,-.96Z"), part("M.86,-.5L.8,-1.36L.24,-.96Z", true)] },
-  spikes: { own: true, parts: [-2, -1, 0, 1, 2].map((i) => part(spike(i), i > 0)) },
-  tuft: { own: true, parts: [part("M-.52,-.82Q-.72,-1.36 -.2,-1.5Q-.2,-1.24 -.02,-1.16L.06,-.9Z"), part("M-.02,-1.16Q.12,-1.56 .56,-1.5Q.36,-1.26 .5,-.84L.02,-.9Z", true)] },
+  spikes: { own: true, parts: [-2, -1, 0, 1, 2].map((i) => part(spike(i), i > 0)), gaps: housePath("M-1.02,-.82A1.31,1.31 0 0 1 1.02,-.82L0,-.5Z") },
+  tuft: { own: true, parts: [part("M-.52,-.82Q-.72,-1.36 -.2,-1.5Q-.2,-1.24 -.02,-1.16L.06,-.9Z"), part("M-.02,-1.16Q.12,-1.56 .56,-1.5Q.36,-1.26 .5,-.84L.02,-.9Z", true)], gaps: housePath("M-.3,-.9L-.2,-1.42L.3,-1.42L.3,-.9Z") },
   fins: { own: true, parts: [part("M-.36,-.9Q.05,-1.7 .72,-1.42Q.28,-1.3 .16,-.9Z"), part("M.16,-.9Q.28,-1.3 .72,-1.42Q.42,-1.16 .46,-.86Z", true)] },
-  halo: { own: false, parts: [part("M-.62,-1.3A.62,.2 0 0 1 .62,-1.3", true, 0.12), part("M-.62,-1.3A.62,.2 0 0 0 .62,-1.3", false, 0.12)] },
+  halo: { own: false, parts: [part("M-.62,-1.3A.62,.2 0 0 1 .62,-1.3", true, 0.12), part("M-.62,-1.3A.62,.2 0 0 0 .62,-1.3", false, 0.12)], gaps: housePath("M-.62,-1.3a.62,.2 0 1 0 1.24,0a.62,.2 0 1 0 -1.24,0ZM-.5,-1.2H.5V-.8H-.5Z") },
 };
 
 // --- the marks: in the second colour, cut to the disc, clear of the number
@@ -103,8 +106,8 @@ const deep = (k: number) => {
 const crestDark = deep(0.3);
 const tailDark = deep(0.6);
 
-/** The disc, its mark and its crest round (0, 0) at radius `r`. */
-function drawDisc(ctx: CanvasRenderingContext2D, look: FlLook | undefined, r: number, ink: FlHouseInk): void {
+/** The disc, its mark and its crest round (0, 0) at radius `r`; `gaps` false on another ground than the clip's (the panel's still). */
+function drawDisc(ctx: CanvasRenderingContext2D, look: FlLook | undefined, r: number, ink: FlHouseInk, gaps = true): void {
   ctx.fillStyle = CLIP.ground;
   ctx.beginPath();
   ctx.arc(0, 0, (1 + HOUSE_BODY_GAP) * r, 0, TWO_PI);
@@ -115,6 +118,11 @@ function drawDisc(ctx: CanvasRenderingContext2D, look: FlLook | undefined, r: nu
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.strokeStyle = CLIP.ground;
+    if (crest.gaps && gaps) {
+      ctx.beginPath();
+      layHousePath(ctx, crest.gaps, r);
+      ctx.fill();
+    }
     for (const p of crest.parts) {
       ctx.lineWidth = (p.line + 2 * CREST_CUT) * r;
       ctx.beginPath();
@@ -338,7 +346,7 @@ export function drawFighterStill(ctx: CanvasRenderingContext2D, row: FlFighterRo
   const r = STILL.r * size;
   const room = (0.98 - STILL.x) / STILL.r;
   drawStillWeapon(ctx, row, ink, r, room, false);
-  drawDisc(ctx, row.look, r, ink);
+  drawDisc(ctx, row.look, r, ink, false);
   drawStillWeapon(ctx, row, ink, r, room, true);
   ctx.restore();
 }

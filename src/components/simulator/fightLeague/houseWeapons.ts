@@ -18,15 +18,20 @@
  *   exactly (but for a giant hit's, below). All three are 1 under the classic rules;
  * - what an ability does to it, drawn here and nowhere else: disarmed (`fr.now < f.disarmedUntil`) it stands at 35 % alpha; while a
  *   giant hit is loaded (`f.giantLeft > 0`, until the swing that lands it) it is drawn 1.6 times its size, reach and width, for
- *   the look alone: the hit test keeps the weapon's own;
+ *   the look alone: the hit test keeps the weapon's own. It grows out of the hand: where it is held does not move;
  * - its form: `f.form` (1–3) and `f.formMs`, the simulation ms it last changed (−Infinity: never). The change takes FL2_FORM_MS
  *   (fightLeagueRules2.ts) of `fr.now`, one step under `fr.still`;
  * - the angle: `fr.pose[f.slot]` when it is a number (radians, the opening's raised weapon and the winner's last swing;
- *   houseFinish.ts writes it), else the weapon's own;
+ *   houseFinish.ts writes it), else the weapon's own. The pose is made for `f.weapons[0]`; a fighter's other weapons stand aside of
+ *   it (`angleOf()`), so that each is seen, and come to their own angle by the opening's last frame;
  * - its colours: `fr.inks[f.slot]` and `fr.grey[f.slot]`, as houseBodies.ts;
  * - a thing it holds that it will throw (a card, a dagger, a bomb): `fr.shot()`, so that the shot in the air (houseProjectiles.ts,
  *   lane `hits`) is the same object.
  * No clock, no random number, nothing allocated a frame.
+ *
+ * One reach is not drawn: with a forced winner the hit test's own balancing (`reachOf()` in fightLeague.ts) lengthens a melee weapon
+ * and a breath by up to 16 % for the chosen side and shortens them by up to 12 % for the other. The view does not carry that
+ * factor, so a rigged fight shows the weapon's plain reach, as every other look does.
  *
  * Order in a frame: `drawWeapons()` of every standing fighter under all bodies, `drawShields()` over them.
  */
@@ -288,6 +293,8 @@ const DRAWN: Readonly<Record<HouseSwung, readonly [size: number, half: number]>>
 const SHORTEST = 2.1;
 /** Where every weapon leaves the ball (inside its rim). */
 const ROOT = 0.8;
+/** Where a shield's plate begins, clear of the ball. */
+const SHIELD_ROOT = 1.2;
 
 type Shape = [d: string, tone: number, line?: number];
 
@@ -370,13 +377,14 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
   blade(e, k, f) {
     const w = 0.276 * k;
     const g = 1.36;
-    // (from the second form on the blade is a leaf, broadest before the point; the third's guard sweeps forward)
-    const m = Math.max(g + 0.34, e - 0.62);
-    const edge = f >= 2 ? [g + 0.12, -0.94 * w, g + 0.24, -0.86 * w, m, -1.44 * w, e, 0] : [g + 0.12, -w, e - 0.42, -w, e, 0];
+    // (the second form has two barbs behind its point; the third is broader, its tip a notch between two points, a stud in its guard)
+    const q = Math.min(1, 0.55 * (e - g)); // (what a short blade has room for)
+    const barb = (y: number, by: number) => [e - 0.66 * q, -y * w, e - 0.86 * q, -by * w, e - 0.46 * q, -y * w];
+    const edge = f === 1 ? [g + 0.12, -w, e - 0.42, -w, e, 0] : f === 2 ? [g + 0.12, -w, ...barb(1.04, 1.7), e, 0] : [g + 0.12, -w, ...barb(1.3, 1.9), e, -0.36 * w, e - 0.36 * q, 0];
     const o: Shape[] = [...grip(0.84, g, 0.2), ...halves([g + 0.12, 0, ...edge])];
     if (e - g > 1.2) o.push([box(g + 0.3, -0.035, e - g - 1, 0.07), T_DARK]);
     if (f >= 3) {
-      const horn = [g - 0.04, 0, g - 0.04, -0.4 * k, g + 0.42, -0.66 * k, g + 0.2, -0.28 * k, g + 0.2, 0];
+      const horn = [g - 0.04, 0, g - 0.04, -0.4 * k, g + 0.34, -0.58 * k, g + 0.2, -0.28 * k, g + 0.2, 0];
       o.push(...halves(horn, T_SECOND, T_SECOND), [disc(g + 0.08, 0, 0.1), T_BONE]);
     } else o.push([P(g - 0.02, -0.38 * k, g + 0.2, -0.3 * k, g + 0.2, 0.3 * k, g - 0.02, 0.38 * k), T_SECOND]);
     return o;
@@ -582,8 +590,8 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
   // (the ball itself is the weapon: a point ahead of it, as long as the ball at last)
   nose(e, k, f) {
     const tip = [1.6, 1.8, 2][f - 1];
-    // (it swells to a ram at the second form, with two fins swept forward at the third)
-    const side = f >= 3 ? [0.8, -0.66, 1.42, -1.02, 1.36, -0.52] : f === 2 ? [1.26, -0.56] : [];
+    // (it swells to a ram at the second form, and to a long point out of a broad shoulder at the third: fins beside it were cut off by a crest)
+    const side = f >= 3 ? [1.12, -0.62, 1.38, -0.26] : f === 2 ? [1.26, -0.56] : [];
     return halves([0.5, 0, 0.5, -0.72, 0.62, -0.72, ...side, tip, 0], T_SECOND, T_ARM);
   },
 };
@@ -806,11 +814,12 @@ const HELD: Readonly<Record<HouseHeld, (k: number, f: number) => Shape[]>> = {
     return [...o, [drop(x, k, f >= 2 ? 1.16 : 1), T_FIRE], [drop(x, k, 0.56), T_EMBER]];
   },
   lens(k, f) {
-    // (its prongs lean out over the lens: swept back they stood behind a horn)
-    const fin = [1.3, -0.5 * k, 1.42, -0.86 * k, 1.5 + 0.66 * k, -0.86 * k, 1.5, -0.5 * k];
+    // (its prongs stand on the lens itself and lean out over it: at the plate a horn cut them off)
+    const fin = [1.52, -0.36 * k, 1.5 + 0.16 * k, -0.86 * k, 1.5 + 0.92 * k, -0.82 * k, 1.5 + 0.44 * k, -0.24 * k];
     const o: Shape[] = f >= 3 ? pair(fin) : f === 2 ? [[P(...fin), T_LIT]] : [];
+    const h = Math.min(0.5 * k, 0.58); // (its mount stays under the crest)
     o.push([`M1.4,${-0.46 * k}H1.5Q${1.5 + 0.62 * k},${-0.4 * k} ${1.5 + 0.62 * k},0Q${1.5 + 0.62 * k},${0.4 * k} 1.5,${0.46 * k}H1.4Z`, T_LIGHT], [disc(1.5 + 0.28 * k, 0, 0.16 * k), T_BONE]);
-    o.push(...halves([0.86, 0, 0.86, -0.28, 1.3, -0.5 * k, 1.3, 0]), [box(1.28, -0.6 * k, 0.22, 1.2 * k), T_DARK]);
+    o.push(...halves([0.86, 0, 0.86, -0.28, 1.3, -h, 1.3, 0]), [box(1.28, -h, 0.22, 2 * h), T_DARK]);
     return o;
   },
   coil(k, f) {
@@ -897,7 +906,7 @@ const HELD: Readonly<Record<HouseHeld, (k: number, f: number) => Shape[]>> = {
   shield(k, f) {
     // (as wide as the block's own 40 degrees each side, a little over at the last form)
     const h = f >= 3 ? 0.82 : 0.72;
-    const [r0, r1] = [1.2, 1.2 + 0.36 * k];
+    const [r0, r1] = [SHIELD_ROOT, SHIELD_ROOT + 0.36 * k];
     const o: Shape[] = [];
     if (f >= 2) o.push(...halves([r1 - 0.06, 0, r1 - 0.06, -0.24 * k, r1 + (f >= 3 ? 0.82 : 0.5), 0]));
     o.push([plate(r0, r1, -h, 0), T_LIT], [plate(r0, r1, 0, h), T_FAR], [plate(r0 + 0.12 * k, r1 - 0.12 * k, -h, h), T_SECOND], [plate(r0, r1, -0.19, 0.19), T_DARK]);
@@ -1032,12 +1041,50 @@ const GIANT = 1.6;
 const reachOf = (f: FlFighter, w: FlWeaponState) => w.spec.reach * f.reachK * (f.giantLeft > 0 ? GIANT : 1);
 const sizeOf = (f: FlFighter, w: FlWeaponState) => w.spec.size * f.sizeK * (f.giantLeft > 0 ? GIANT : 1);
 
-/** The angle a weapon is drawn at: the finish's or the opening's (`fr.pose`), else its own – the winner's head still turns in the classic finale. */
-function angleOf(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState): number {
-  const pose = fr.pose[f.slot];
-  if (!Number.isNaN(pose)) return pose;
+/** The angle the rules have a weapon at: a loaded blade's place on its orbit, the way a ball that is its own weapon goes, else the weapon's own – the winner's head still turns in the classic finale. */
+function ownAngle(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState): number {
   const kind = w.spec.kind;
-  return view.finale.from >= 0 && fr.now >= view.finale.from && (kind === "hammer" || kind === "chain") ? w.angle + f.finSpin : w.angle;
+  if (kind === "fists" && w.spec.style === "contact") return Math.hypot(f.vx, f.vy) > 1e-3 ? Math.atan2(f.vy, f.vx) : w.angle;
+  const spin = view.finale.from >= 0 && fr.now >= view.finale.from ? f.finSpin : 0;
+  if (kind === "cards") return w.orbit + spin;
+  return kind === "hammer" || kind === "chain" ? w.angle + spin : w.angle;
+}
+
+/** The parts of a pose (ms): the opening's weapons come down between these two moments of `fr.openMs` (spec 7), the winner's come to rest between these two of `fr.endMs` (spec 6). */
+export const HOUSE_POSE = { downFrom: 420, downTo: 660, restFrom: 260, restTo: 1310 } as const;
+/** How far a second weapon stands from the posed one, toward the foe (radians): a raised blade's pistol or shield lies level. A tail stands behind its ball. */
+const POSE_ASIDE = 1.35;
+const POSE_TAIL = -2.33;
+
+/** Where `w` stands in a pose against the fighter's first weapon (radians; the foe is on the side of the positive ones). Hands keep both sides of what they hold by themselves (`drawSwung()`), and what orbits stands all round. */
+function asideOf(f: FlFighter, w: FlWeaponState): number {
+  const first = f.weapons[0];
+  if (w === first || w.spec.kind === "cards" || barehanded(w) || barehanded(first)) return 0;
+  if (w.spec.kind === "tail") return POSE_TAIL;
+  return w.spec.kind === "claws" && isHeld(first) ? 0 : POSE_ASIDE;
+}
+
+/**
+ * The angle a weapon is drawn at: the finish's or the opening's (`fr.pose`), else its own (`ownAngle()`). The pose is the first
+ * weapon's and ends, or begins, at that one's angle: every other weapon is drawn aside of it by a turn that ends, or begins, at its
+ * own, so nothing jumps where a pose does.
+ */
+function angleOf(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState): number {
+  const own = ownAngle(fr, view, f, w);
+  const pose = fr.pose[f.slot];
+  if (Number.isNaN(pose)) return own;
+  const first = f.weapons[0];
+  const kind = w.spec.kind;
+  if (w === first && kind !== "cards" && kind !== "fists") return pose;
+  // (0: as posed, 1: as the rules have it)
+  const { downFrom, downTo, restFrom, restTo } = HOUSE_POSE;
+  const done = fr.endMs >= 0;
+  const t = Math.max(0, Math.min(1, done ? (fr.still ? 0 : 1 - (fr.endMs - restFrom) / (restTo - restFrom)) : (fr.openMs - downFrom) / (downTo - downFrom)));
+  const aside = asideOf(f, w) * (done || !view.field || fr.x(f) < view.field.cx ? 1 : -1);
+  // (one blade of an orbit is as good as the next)
+  const round = kind === "cards" ? TWO_PI / Math.max(1, w.spec.count) : TWO_PI;
+  const way = own - first.angle - aside;
+  return pose + aside + (way - round * Math.round(way / round)) * t * t * (3 - 2 * t);
 }
 
 /**
@@ -1110,8 +1157,10 @@ interface Kit {
   parts: HousePart[];
   /** It is drawn turned over, so that a grip hangs down: kept, for a weapon that points straight up not to flicker. */
   over: boolean;
-  /** How far its form has grown in this frame (`formGrowth()`). */
+  /** How large it is drawn in this frame against its form's own size: `formGrowth()`, and for a held one a loaded giant hit (a swung one's is in `len` and `size`). */
   grown: number;
+  /** The place it is held at, which that growth leaves where it is (radii from the ball's middle): where a held one's drawing begins. */
+  root: number;
 }
 
 /** How far a hand or a foot at rest stands off the ball beyond the place the hit test starts from (radii): it is seen whole, and out at full stretch it is where it hits. */
@@ -1164,7 +1213,7 @@ export class HouseWeapons {
     for (const w of f.weapons) {
       if (w.spec.kind !== "shield" || w.thrown >= 0) continue;
       const kit = kitOf(this.kits, fr, f, w, "shield", 0, 0);
-      put(ctx, kit, tonesOf(fr, f, fr.now < f.disarmedUntil || fr.now < w.guardUntil), x, y, angleOf(fr, view, f, w), houseRadius(fr, view, f) * giantOf(f), 0, 1, false);
+      put(ctx, kit, tonesOf(fr, f, fr.now < f.disarmedUntil || fr.now < w.guardUntil), x, y, angleOf(fr, view, f, w), houseRadius(fr, view, f), 0, 1, false);
       n++;
     }
     return n;
@@ -1200,8 +1249,7 @@ function drawOrbit(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
   const s = w.spec;
   const n = fr.endMs >= 0 ? s.count : Math.min(w.loaded, s.count);
   if (n <= 0) return 0;
-  const posed = fr.pose[f.slot];
-  const from = Number.isNaN(posed) ? w.orbit + (view.finale.from >= 0 && fr.now >= view.finale.from ? f.finSpin : 0) : posed;
+  const from = angleOf(fr, view, f, w);
   const way = s.reach * f.reachK * r;
   // (a blade in orbit cuts with a small disc round its middle: it grows less than that disc, and by its form's outline)
   const size = s.size * f.sizeK ** 0.5 * giantOf(f) * formGrowth(fr, f) * r;
@@ -1218,24 +1266,23 @@ const barehanded = (w: FlWeaponState) => w.spec.kind === "fists";
 const isHeld = (w: FlWeaponState) => houseHeldOf(w.spec) !== null && w.spec.kind !== "shield";
 
 /** One held weapon, with what is a part of it while it shoots: a breath, a spark's zap, a beam's aim. */
-function drawHeld(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState, x: number, y: number, r0: number, tones: HouseTones, kits: (Kit | undefined)[]): number {
+function drawHeld(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState, x: number, y: number, r: number, tones: HouseTones, kits: (Kit | undefined)[]): number {
   const s = w.spec;
   let kind = houseHeldOf(s);
   if (!kind) return 0;
-  const r = r0 * giantOf(f);
   const angle = angleOf(fr, view, f, w);
   const since = sinceShot(f, w);
   // (the next arrow, the next bomb is in the hand half-way through the wait)
   const ready = !(w.cd > 0.55 * s.cooldown) || fr.endMs >= 0;
   if (kind === "bow" && ready) kind = "nocked";
   if ((kind === "palm" || kind === "ember") && f.weapons.some(barehanded)) kind = kind === "palm" ? "charge" : "flare";
-  if (kind === "maw") drawFlame(ctx, fr, f, w, x, y, r0, angle);
+  if (kind === "maw") drawFlame(ctx, fr, f, w, x, y, r, angle);
   else if (kind === "coil") {
     ctx.fillStyle = tones.up[T_LIGHT];
-    const from = 1.9 * r;
-    if (fr.now - w.zapMs < ZAP_MS) drawZap(ctx, x + Math.cos(w.zapAngle) * from, y + Math.sin(w.zapAngle) * from, w.zapX, w.zapY, r0, fr.now, w.zapMs);
-    if (fr.now - w.zap2Ms < ZAP_MS) drawZap(ctx, w.zapX, w.zapY, w.zap2X, w.zap2Y, r0, fr.now, w.zap2Ms);
-  } else if (kind === "lens" && w.glintUntil >= 0 && fr.now < w.glintUntil) drawAim(ctx, tones.up[T_DARK], x, y, w.glintX, w.glintY, r0);
+    const from = (ROOT + 1.1 * giantOf(f)) * r;
+    if (fr.now - w.zapMs < ZAP_MS) drawZap(ctx, x + Math.cos(w.zapAngle) * from, y + Math.sin(w.zapAngle) * from, w.zapX, w.zapY, r, fr.now, w.zapMs);
+    if (fr.now - w.zap2Ms < ZAP_MS) drawZap(ctx, w.zapX, w.zapY, w.zap2X, w.zap2Y, r, fr.now, w.zap2Ms);
+  } else if (kind === "lens" && w.glintUntil >= 0 && fr.now < w.glintUntil) drawAim(ctx, tones.up[T_DARK], x, y, w.glintX, w.glintY, r);
   const kit = kitOf(kits, fr, f, w, kind, 0, 0);
   const kick = !fr.still && (s.kind === "gun" || s.kind === "shotgun") && since >= 0 && since < KICK_SEC ? -KICK * (1 - since / KICK_SEC) ** 2 : 0;
   // (a thing with an upper side keeps it up)
@@ -1350,9 +1397,8 @@ function drawSwung(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
   }
   const worn = kind === "fist" || kind === "boot" || kind === "claws";
   const kit = kitOf(kits, fr, f, w, kind, worn ? 1 + 1.6 * size : 1 + reach, size);
-  let angle = angleOf(fr, view, f, w);
+  const angle = angleOf(fr, view, f, w);
   if (kind === "nose") {
-    if (Number.isNaN(fr.pose[f.slot]) && Math.hypot(f.vx, f.vy) > 1e-3) angle = Math.atan2(f.vy, f.vx);
     put(ctx, kit, tones, x, y, angle, r, 0, 1, false);
     return 1;
   }
@@ -1386,11 +1432,18 @@ function drawSwung(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
 function kitOf(kits: (Kit | undefined)[], fr: FlFrame, f: FlFighter, w: FlWeaponState, kind: HouseSwung | HouseHeld, len: number, size: number): Kit {
   const i = 2 * (f.slot * 8 + w.index) + (kind === "nocked" ? 1 : 0);
   let k = kits[i];
-  if (!k || k.kind !== kind || k.form !== f.form || k.len !== len || k.size !== size) k = kits[i] = { kind, form: f.form, len, size, parts: partsOf(kind, f.form, len, size), over: false, grown: 1 };
-  k.grown = formGrowth(fr, f);
+  if (!k || k.kind !== kind || k.form !== f.form || k.len !== len || k.size !== size) k = kits[i] = { kind, form: f.form, len, size, ...partsOf(kind, f.form, len, size), over: false, grown: 1 };
+  k.grown = formGrowth(fr, f) * (kind in SHAPES ? 1 : giantOf(f));
   return k;
 }
-const partsOf = (kind: HouseSwung | HouseHeld, form: number, len: number, size: number) => (kind in SHAPES ? houseSwung(kind as HouseSwung, form, len, size) : houseHeld(kind as HouseHeld, form));
+function partsOf(kind: HouseSwung | HouseHeld, form: number, len: number, size: number): Pick<Kit, "parts" | "root"> {
+  if (kind in SHAPES) return { parts: houseSwung(kind as HouseSwung, form, len, size), root: ROOT };
+  const parts = houseHeld(kind as HouseHeld, form);
+  if (kind === "shield") return { parts, root: SHIELD_ROOT };
+  let near = Infinity;
+  for (const p of parts) for (let i = 0; i < p.at.length; i += 2) near = Math.min(near, p.at[i]);
+  return { parts, root: Math.max(ROOT, near) };
+}
 
 /** Draws a kit at the ball's middle along `angle`, moved `out` radii along it, its length × `long`, turned over (`flip`), on an `arm` that long. */
 function put(ctx: CanvasRenderingContext2D, kit: Kit, tones: HouseTones, x: number, y: number, angle: number, r: number, out: number, long: number, flip: boolean, arm = 0): void {
@@ -1408,7 +1461,7 @@ function put(ctx: CanvasRenderingContext2D, kit: Kit, tones: HouseTones, x: numb
   ctx.translate((out + ROOT * (1 - long)) * r, 0);
   if (long !== 1) ctx.scale(long, 1);
   if (kit.grown !== 1) {
-    ctx.translate(ROOT * r * (1 - kit.grown), 0);
+    ctx.translate(kit.root * r * (1 - kit.grown), 0);
     ctx.scale(kit.grown, kit.grown);
   }
   drawHouseParts(ctx, kit.parts, flip ? (lit === tones.up ? tones.down : tones.up) : lit, r);

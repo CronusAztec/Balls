@@ -16,7 +16,7 @@ import { createEngineForSettings } from "@/lib/simulation/finder";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simulator/fightLeagueRenderer";
 import { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, drawFighterStill, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
-import { HOUSE_FORM, HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
+import { HOUSE_FORM, HOUSE_POSE, HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
 import { FlBodiesPainter } from "@/components/simulator/fightLeague/bodies";
 import { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
 import { FL_INK_GAP, colourGap, fillHouseInks, matchColours, mixColour, pigment, secondColour, type FlHouseInk, type FlHouseRow } from "@/components/simulator/fightLeague/houseColour";
@@ -262,6 +262,19 @@ describe("a fighter's body (houseBodies.ts)", () => {
     }
     expect(marks.size).toBe(FL_LOOK_PATTERNS.length);
     expect(crests.size).toBe(FL_LOOK_CRESTS.length);
+  });
+
+  it("shows no chip of a weapon between its crest's points or under its hoop: the ground lies there, under the crest", () => {
+    const inside = (p: number[][], x: number, y: number) => p.reduce((odd, [x1, y1], i) => {
+      const [x0, y0] = p[(i + p.length - 1) % p.length];
+      return y0 > y !== y1 > y && x < x0 + ((y - y0) / (y1 - y0)) * (x1 - x0) ? !odd : odd;
+    }, false);
+    const at: Record<string, number[][]> = { points: [[-115, -68], [115, -68]], spikes: [[-30, -112], [30, -112], [73, -88]], tuft: [[2, -132]], halo: [[0, -130], [0, -108]] };
+    for (const [crest, spots] of Object.entries(at)) {
+      const flat = fills(paint(FL_ROSTER.find((r) => r.look!.crest === crest)!).drawn);
+      const shown = flat.findIndex((d) => d.color !== CLIP.ground);
+      for (const [x, y] of spots) expect(flat.slice(1, shown).some((d) => inside(d.points, x, y)), `${crest} ${x},${y}`).toBe(true);
+    }
   });
 
   it("draws a fighter somebody made, with no look at all, as a disc with the plain ring", () => {
@@ -548,6 +561,78 @@ describe("a fighter's held weapon (houseWeapons.ts)", () => {
     }
   });
 
+  it("keeps a held weapon in the hand while a giant hit is loaded: larger, not further away", () => {
+    // (along the aim: where its drawing begins stays, where it ends moves out)
+    const along = (id: string, giantLeft: number) => held(id, (f) => (f.weapons.forEach((w) => (w.angle = 0)), (f.giantLeft = giantLeft))).at.map(([x]) => x);
+    for (const { id, kind } of HELD_ROWS.filter((w, i) => HELD_ROWS.findIndex((q) => q.kind === w.kind) === i)) {
+      const [plain, giant] = [along(id, 0), along(id, 1)];
+      expect(Math.min(...giant), `${id} ${kind}`).toBeLessThan(Math.min(...plain) + 0.02);
+      expect(Math.max(...giant), `${id} ${kind}`).toBeGreaterThan(Math.max(...plain) + 0.1);
+    }
+  });
+
+  it("stands beside a raised one: a fighter's weapons keep apart on the first frame, and none jumps where the opening ends", () => {
+    const turned = (a: number, b: number) => Math.abs(a - b - 2 * Math.PI * Math.round((a - b) / (2 * Math.PI)));
+    // (the opening as spec 7 has it: raised, pulled back, down to the first weapon's own angle)
+    const pose = (t: number, own: number, left: boolean) => {
+      if (t >= HOUSE_POSE.downTo) return NaN;
+      const up = (left ? -1.35 : -1.79) + (left ? -0.3 : 0.3) * Math.min(1, t / HOUSE_POSE.downFrom);
+      const d = Math.max(0, (t - HOUSE_POSE.downFrom) / (HOUSE_POSE.downTo - HOUSE_POSE.downFrom));
+      const way = up - own;
+      return own + (way - 2 * Math.PI * Math.round(way / (2 * Math.PI))) * (1 - d * d * (3 - 2 * d));
+    };
+    const rows = FL_ROSTER.filter((r) => r.weapons.length > 1 || ["cards", "fists"].includes(r.weapons[0].kind));
+    expect(rows.filter((r) => r.weapons.length > 1).length).toBeGreaterThan(8);
+    for (const r of rows)
+      for (const slot of [0, 1]) {
+        const other = r.id === "loki" ? "thor" : "loki";
+        const { view } = play(slot ? `fl1=${other}&fl2=${r.id}` : `fl1=${r.id}&fl2=${other}`);
+        const f = view.fighters[slot];
+        const fr = frameOf(view);
+        // (each weapon at an angle of its own, the ball on its way: what the rules have at the end of the opening)
+        f.weapons.forEach((w, i) => Object.assign(w, { angle: 0.4 + 2.6 * i, orbit: 0.9 }));
+        [f.vx, f.vy] = [3, 2];
+        /** The angle each weapon is drawn at `t` ms into the match: by the turns its painter makes, the hands of a pair left out. */
+        const angles = (t: number) => {
+          fr.now = fr.openMs = t;
+          fr.pose[f.slot] = pose(t, f.weapons[0].angle, f.x < view.field!.cx);
+          const at: number[] = [];
+          fr.shot = (_ctx, _shape, _pr, _color, _f, x, y) => void at.push(Math.atan2(y - f.y, x - f.x));
+          const w = weapons();
+          const { calls } = record((ctx) => {
+            w.drawWeapons(ctx, fr, view, f, f.x, f.y);
+            w.drawShields(ctx, fr, view, f, f.x, f.y);
+          });
+          return [...calls.filter((c) => c.name === "rotate").map((c) => c.args[0] as number), ...at];
+        };
+        const first = angles(0);
+        first.forEach((a, i) => first.slice(i + 1).forEach((b) => expect(turned(a, b), `${r.id} ${slot}`).toBeGreaterThan(0.5)));
+        const steps = Array.from({ length: 42 }, (_, i) => angles((i * 1000) / 60));
+        const orbit = r.weapons[0].kind === "cards" ? (2 * Math.PI) / f.weapons[0].spec.count : 2 * Math.PI;
+        steps.slice(1).forEach((now, i) =>
+          now.forEach((a, k) => {
+            const d = a - steps[i][k];
+            expect(Math.abs(d - orbit * Math.round(d / orbit)), `${r.id} ${slot} at ${i}`).toBeLessThan(0.7);
+          }),
+        );
+        const [last, next] = [angles(HOUSE_POSE.downTo - 1), angles(HOUSE_POSE.downTo + 1)];
+        next.forEach((a, k) => expect(Math.abs(a - last[k] - orbit * Math.round((a - last[k]) / orbit)), `${r.id} ${slot}`).toBeLessThan(0.01));
+        // (and the winner's last swing begins at the rules' angles and ends with its weapons apart)
+        const own = angles(5000);
+        const finish = (endMs: number, at: number) => {
+          fr.endMs = endMs;
+          const w = weapons();
+          fr.pose[f.slot] = at;
+          const { calls } = record((ctx) => (w.drawWeapons(ctx, fr, view, f, f.x, f.y), w.drawShields(ctx, fr, view, f, f.x, f.y)));
+          fr.endMs = -1;
+          return calls.filter((c) => c.name === "rotate").map((c) => c.args[0] as number);
+        };
+        finish(HOUSE_POSE.restFrom, f.weapons[0].angle).forEach((a, k) => expect(turned(a, own[k]), `${r.id} ${slot}`).toBeLessThan(1e-9));
+        const rest = finish(HOUSE_POSE.restTo, -0.9);
+        rest.forEach((a, i) => rest.slice(i + 1).forEach((b) => expect(turned(a, b), `${r.id} ${slot}`).toBeGreaterThan(0.5)));
+      }
+  });
+
   it("keeps two weapons apart: a charge between bare hands has no hand of its own, claws leave the aim to a cannon", () => {
     const parts = (id: string) => held(id).drawn.length;
     expect(parts("toothless")).toBeGreaterThan(0);
@@ -601,6 +686,19 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
       const [a, b, c] = [print(1), print(2), print(3)];
       expect(Math.min(cells(a, b), cells(b, c), cells(a, c)), kind).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  it("has a blade's named forms: two barbs behind the point, then a notch in the tip and a stud in the guard", () => {
+    const form = (f: number) => houseSwung("blade", f, 3.2, 0.5);
+    const outline = (f: number) => points(form(f).find((p) => p.tone === 1)!);
+    const upper = (f: number) => outline(f).filter(([, y]) => y < -1e-6);
+    // a barb: the outline runs back toward the hand once on its way to the point
+    const back = (f: number) => upper(f).filter(([x], i, all) => i > 0 && x < all[i - 1][0] - 0.05).length;
+    expect([back(1), back(2), back(3)]).toEqual([0, 1, 1]);
+    // the tip: a point on the axis, in the third form two points beside it at the same reach
+    const tips = (f: number) => outline(f).filter(([x]) => Math.abs(x - 3.2) < 1e-6).map(([, y]) => Math.sign(y));
+    expect([tips(1), tips(2), tips(3)]).toEqual([[0], [0], [-1, 1]]);
+    expect([1, 2, 3].map((f) => form(f).some((p) => p.tone === 10))).toEqual([false, false, true]);
   });
 
   it("is two flat tones and the grips' colour, its sides changed as it turns away from the light", () => {
