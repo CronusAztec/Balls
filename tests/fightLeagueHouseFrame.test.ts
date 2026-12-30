@@ -575,6 +575,7 @@ describe("the last two seconds", () => {
       fill: () => void out.push({ fill: ctx.fillStyle, points }),
     };
     finish.drawUnder(ctx as unknown as CanvasRenderingContext2D, fr as never, view);
+    finish.drawOver(ctx as unknown as CanvasRenderingContext2D, fr as never, view);
     return out;
   }
   /** How near a filled shape's edge comes to a point. */

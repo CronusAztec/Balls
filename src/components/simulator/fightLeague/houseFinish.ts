@@ -190,17 +190,74 @@ export function flHouseSwing(from: number, to: number, dir: number): number {
 
 const GREYS = 12;
 
+/** Every slot's fall as the finish saw it first: the KO's time (NaN: standing), the cut's angle and its two reaches (world px), the striker's slot (−1 none). */
+class Falls {
+  readonly angle = new Float64Array(FL_MAX_SLOTS);
+  readonly ahead = new Float64Array(FL_MAX_SLOTS);
+  readonly behind = new Float64Array(FL_MAX_SLOTS);
+  readonly by = new Int8Array(FL_MAX_SLOTS).fill(-1);
+  private readonly fellT = new Float64Array(FL_MAX_SLOTS).fill(NaN);
+  private generation = -1;
+  private serial = -1;
+
+  /** Notes how every fighter that has fallen since the last frame is cut: across the line from its striker, or from the foe nearest to it. True where a new match began. */
+  note(view: FightLeagueView): boolean {
+    const begun = view.generation !== this.generation || view.matchSerial !== this.serial;
+    if (begun) {
+      this.generation = view.generation;
+      this.serial = view.matchSerial;
+      this.fellT.fill(NaN);
+    }
+    for (const f of view.fighters) {
+      if (f.slot >= FL_MAX_SLOTS) continue;
+      if (f.alive) {
+        this.fellT[f.slot] = NaN;
+        continue;
+      }
+      if (this.fellT[f.slot] === f.koMs) continue;
+      this.fellT[f.slot] = f.koMs;
+      let by: FlFighter | null = f.lastHitBy >= 0 && f.lastHitBy !== f.slot ? (view.fighters[f.lastHitBy] ?? null) : null;
+      if (!by || !by.alive || by.team === f.team) {
+        by = null;
+        for (const g of view.fighters) if (g.alive && g.team !== f.team && (!by || (g.x - f.x) ** 2 + (g.y - f.y) ** 2 < (by.x - f.x) ** 2 + (by.y - f.y) ** 2)) by = g;
+      }
+      this.by[f.slot] = by ? by.slot : -1;
+      const line = by ? Math.atan2(f.y - by.y, f.x - by.x) : 0;
+      const { reach, half, turn, clear } = FL_HOUSE_CUT;
+      let best = -1;
+      // (75° to that line, the other way where a third fighter stands on it, square to it beside a much larger one)
+      for (const a of [line + turn, line - turn, line + Math.PI / 2]) {
+        const ahead = flHouseCutReach(f.x, f.y, a, reach * f.r, half * f.r, clear * f.r, view);
+        const behind = flHouseCutReach(f.x, f.y, a + Math.PI, reach * f.r, half * f.r, clear * f.r, view);
+        if (!(ahead + behind > best + 1e-6)) continue;
+        best = ahead + behind;
+        this.angle[f.slot] = a;
+        this.ahead[f.slot] = ahead;
+        this.behind[f.slot] = behind;
+      }
+    }
+    return begun;
+  }
+}
+
+/** The slot the last blow felled, −1 while two sides stand and at a clock's end. */
+function lastFallen(view: FightLeagueView, lastMs: number): number {
+  let last = -1;
+  if (lastMs >= 0 && !view.byTime) for (const f of view.fighters) if (!f.alive && f.slot < FL_MAX_SLOTS && f.koMs === view.lastKoMs) last = f.slot;
+  return last;
+}
+
+/** Ms since the fall of `f`: with the last blow on its clock, before it on the simulation's; −1 when it stands or has gone into the ground. */
+function fallenMs(fr: FlFrame, view: FightLeagueView, f: FlFighter, last: number, lastMs: number): number {
+  if (f.alive || f.slot >= FL_MAX_SLOTS) return -1;
+  const t = last >= 0 && f.koMs === view.lastKoMs ? lastMs : fr.now - f.koMs;
+  return t >= 0 && t < FL_HOUSE_FINISH.gone[1] ? t : -1;
+}
+
 export class HouseFinish {
   /** Ms since the last blow of the match in play, −1 while two sides stand (at the head of the file); at a clock's end since the verdict. The renderer sets it before `pose()`. */
   lastMs = -1;
-  /** Every slot's fall as this painter saw it first: the KO's time (NaN: standing), the cut's angle and its two reaches (world px), the striker's slot (−1 none). */
-  private readonly fellT = new Float64Array(FL_MAX_SLOTS).fill(NaN);
-  private readonly angle = new Float64Array(FL_MAX_SLOTS);
-  private readonly ahead = new Float64Array(FL_MAX_SLOTS);
-  private readonly behind = new Float64Array(FL_MAX_SLOTS);
-  private readonly by = new Int8Array(FL_MAX_SLOTS).fill(-1);
-  private generation = -1;
-  private serial = -1;
+  private readonly falls = new Falls();
   private readonly extent: FlHouseExtent = { long: 0, half: 0, round: false };
   /** A slot's colours on their way to the ground, kept while they do not change. */
   private readonly inks: readonly FlHouseInk[] = Array.from({ length: FL_MAX_SLOTS }, () => ({ main: "", second: "" }));
@@ -326,68 +383,23 @@ export class HouseFinish {
 
   /** Over the floor and the tails, under all weapons and bodies: the cut and the halves of the fallen. */
   drawUnder(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    this.noteFalls(view);
-    let last = -1;
-    if (this.lastMs >= 0 && !view.byTime) for (const f of view.fighters) if (!f.alive && f.slot < FL_MAX_SLOTS && f.koMs === view.lastKoMs) last = f.slot;
+    if (this.falls.note(view)) this.inkStep.fill(-1);
+    const last = lastFallen(view, this.lastMs);
     for (const f of view.fighters) {
-      if (f.alive || f.slot >= FL_MAX_SLOTS) continue;
-      const final = f.slot === last || (last >= 0 && f.koMs === view.lastKoMs);
-      const t = final ? this.lastMs : fr.now - f.koMs;
-      if (!(t >= 0) || t >= FL_HOUSE_FINISH.gone[1]) continue;
-      this.drawHalves(ctx, fr, f, t);
+      const t = fallenMs(fr, view, f, last, this.lastMs);
+      if (t >= 0) this.drawHalves(ctx, fr, f, t);
+    }
+  }
+
+  /** Over the bodies and the shots, under the chips and the numbers: the cuts, so that nothing in the air crosses the last one while it is held. */
+  drawOver(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+    const last = lastFallen(view, this.lastMs);
+    for (const f of view.fighters) {
+      const t = fallenMs(fr, view, f, last, this.lastMs);
+      if (!(t >= 0) || this.falls.by[f.slot] < 0) continue;
+      const final = last >= 0 && f.koMs === view.lastKoMs;
       // (one cut at the end, in the winner's colour; none where nobody stands to have made it)
-      if (this.by[f.slot] >= 0 && (!final || (f.slot === last && !view.doubleKo))) this.drawCut(ctx, fr, f, t, final);
-    }
-  }
-
-  /** Between two matches of a show: the ground comes up over the arena (under its frame's line, over everything in it). */
-  drawClear(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    const field = view.field;
-    const gone = field ? flHouseCleared(view) : 0;
-    if (!field || !(gone > 0)) return;
-    const half = field.fullHalf > 0 ? field.fullHalf : field.half;
-    ctx.save();
-    ctx.globalAlpha = gone;
-    ctx.fillStyle = fr.pal.floor;
-    ctx.fillRect(field.cx - half, field.cy - half, 2 * half, 2 * half);
-    ctx.restore();
-  }
-
-  /** Notes how every fighter that has fallen since the last frame is cut: across the line from its striker, or from the foe nearest to it. */
-  private noteFalls(view: FightLeagueView): void {
-    if (view.generation !== this.generation || view.matchSerial !== this.serial) {
-      this.generation = view.generation;
-      this.serial = view.matchSerial;
-      this.fellT.fill(NaN);
-      this.inkStep.fill(-1);
-    }
-    for (const f of view.fighters) {
-      if (f.slot >= FL_MAX_SLOTS) continue;
-      if (f.alive) {
-        this.fellT[f.slot] = NaN;
-        continue;
-      }
-      if (this.fellT[f.slot] === f.koMs) continue;
-      this.fellT[f.slot] = f.koMs;
-      let by: FlFighter | null = f.lastHitBy >= 0 && f.lastHitBy !== f.slot ? (view.fighters[f.lastHitBy] ?? null) : null;
-      if (!by || !by.alive || by.team === f.team) {
-        by = null;
-        for (const g of view.fighters) if (g.alive && g.team !== f.team && (!by || (g.x - f.x) ** 2 + (g.y - f.y) ** 2 < (by.x - f.x) ** 2 + (by.y - f.y) ** 2)) by = g;
-      }
-      this.by[f.slot] = by ? by.slot : -1;
-      const line = by ? Math.atan2(f.y - by.y, f.x - by.x) : 0;
-      const { reach, half, turn, clear } = FL_HOUSE_CUT;
-      let best = -1;
-      // (75° to that line, the other way where a third fighter stands on it, square to it beside a much larger one)
-      for (const a of [line + turn, line - turn, line + Math.PI / 2]) {
-        const ahead = flHouseCutReach(f.x, f.y, a, reach * f.r, half * f.r, clear * f.r, view);
-        const behind = flHouseCutReach(f.x, f.y, a + Math.PI, reach * f.r, half * f.r, clear * f.r, view);
-        if (!(ahead + behind > best + 1e-6)) continue;
-        best = ahead + behind;
-        this.angle[f.slot] = a;
-        this.ahead[f.slot] = ahead;
-        this.behind[f.slot] = behind;
-      }
+      if (!final || (f.slot === last && !view.doubleKo)) this.drawCut(ctx, fr, f, t, final);
     }
   }
 
@@ -399,13 +411,13 @@ export class HouseFinish {
     const thin = fr.still ? 0 : share((t - FL_HOUSE_FINISH.hold) / (gone - FL_HOUSE_FINISH.hold)) ** 2;
     const most = (final ? FL_HOUSE_CUT.reach : FL_HOUSE_CUT.early) * f.r;
     const k = run * (1 - 0.25 * thin);
-    const ahead = Math.min(this.ahead[f.slot], most) * k;
-    const behind = Math.min(this.behind[f.slot], most) * k;
+    const ahead = Math.min(this.falls.ahead[f.slot], most) * k;
+    const behind = Math.min(this.falls.behind[f.slot], most) * k;
     const h = FL_HOUSE_CUT.half * f.r * (1 - thin) * (final ? 1 : 0.6);
-    const ink = fr.inks[this.by[f.slot]]?.main ?? CLIP.bone;
+    const ink = fr.inks[this.falls.by[f.slot]]?.main ?? CLIP.bone;
     ctx.save();
     ctx.translate(f.x, f.y);
-    ctx.rotate(this.angle[f.slot]);
+    ctx.rotate(this.falls.angle[f.slot]);
     for (let core = 0; core < 2; core++) {
       const long = core ? 0.86 : 1;
       const thick = core ? 0.34 * h : h;
@@ -425,7 +437,7 @@ export class HouseFinish {
   private drawHalves(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, t: number): void {
     const { hold, apart, grey, gone } = FL_HOUSE_FINISH;
     const r = f.r;
-    const a = this.angle[f.slot];
+    const a = this.falls.angle[f.slot];
     const p = fr.still ? 0 : settle((t - hold) / (apart - hold));
     const cut = fr.still ? t >= FL_HOUSE_STILL.cut : t >= hold;
     const ink = this.inkOf(fr, f.slot, fr.still ? (cut ? 1 : 0) : share((t - grey[0]) / (grey[1] - grey[0])), fr.still ? 0 : share((t - gone[0]) / (gone[1] - gone[0])));
@@ -464,4 +476,17 @@ export class HouseFinish {
     ink.second = of(own.second, CLIP.hatch);
     return ink;
   }
+}
+
+/** Between two matches of a show: the ground comes up over the arena (under its frame's line, over everything in it). */
+export function drawFlHouseClear(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+  const field = view.field;
+  const gone = field ? flHouseCleared(view) : 0;
+  if (!field || !(gone > 0)) return;
+  const half = field.fullHalf > 0 ? field.fullHalf : field.half;
+  ctx.save();
+  ctx.globalAlpha = gone;
+  ctx.fillStyle = fr.pal.floor;
+  ctx.fillRect(field.cx - half, field.cy - half, 2 * half, 2 * half);
+  ctx.restore();
 }
