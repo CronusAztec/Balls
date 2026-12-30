@@ -27904,7 +27904,7 @@ await smokeBlock("landing-continue", async () => {
       return m ? Number(m[1] || 0) * 60 + Number(m[2]) : null;
     });
   /** The landing page in `locale` at `width` × `height`: its HTML's hero (no JavaScript), then the hero after a visit to `stored`. */
-  const visit = async ({ locale, width, height, touch = false, stored = STORED, html = false, open = false }) => {
+  const visit = async ({ locale, width, height, touch = false, stored = STORED, html = false, open = false, narrow = 0 }) => {
     const run = { locale, size: `${width}x${height}` };
     const opts = { viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null };
     if (html) {
@@ -27938,6 +27938,14 @@ await smokeBlock("landing-continue", async () => {
       await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
       await p.waitForTimeout(800);
       run.hero = await heroOf(p);
+      // (the same row on a `narrow` screen, then back: where the line must be cut whatever the machine's fonts are)
+      if (narrow) {
+        await p.setViewportSize({ width: narrow, height });
+        await p.waitForTimeout(300);
+        run.narrow = await heroOf(p);
+        await p.setViewportSize({ width, height });
+        await p.waitForTimeout(300);
+      }
       if (open && run.hero.link) {
         const landing = p.url();
         const link = p.getByTestId("landing-continue");
@@ -27963,12 +27971,12 @@ await smokeBlock("landing-continue", async () => {
   const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.parts === 1 && !r.hero.link.picture && r.hero.link.ellipsis;
   const waits = (r) => !!r.opened && r.opened.path === `${BASE_PATH}/${r.locale}/simulator/` && r.opened.mode === "polyrhythm" && r.opened.seed === "5" && r.clock === 0;
 
-  // --- plate-redesign --- (the row is a 14 px text link now, no spaced capitals: its words fit a 360 px phone whole, so the cut
-  // name is checked where the line is still too short for it, on a 320 px phone)
-  const phone = await visit({ locale: "pl", width: 320, height: 568, touch: true, html: true, open: true });
+  // --- plate-redesign --- (the row is a 14 px text link now, no spaced capitals: its words fit a 360 px phone whole and,
+  // with some machines' fonts, a 320 px one too, so the cut name is checked at 280 px, where the line is too short for it in any font)
+  const phone = await visit({ locale: "pl", width: 320, height: 568, touch: true, html: true, open: true, narrow: 280 });
   check(
-    "landing-continue: at 320 × 568 (pl, touch) a visitor back from ?mode=polyrhythm&seed=5 gets \"Wróć do ostatniej sesji · Metronomy i polirytmy\" in the row's very box (no layout shift, the headline in place, one line, the name cut with an ellipsis, a 44 px target, no <img>); a tap opens that query and the run waits for Start",
-    inPlace(phone) && linkOk(phone) && phone.hero.link.cut && phone.hero.link.target >= 44 && !phone.hero.download?.shown && waits(phone),
+    "landing-continue: at 320 × 568 (pl, touch) a visitor back from ?mode=polyrhythm&seed=5 gets \"Wróć do ostatniej sesji · Metronomy i polirytmy\" in the row's very box (no layout shift, the headline in place, one line, a 44 px target, no <img>), at 280 px wide the name is cut with an ellipsis on the same one line; a tap opens that query and the run waits for Start",
+    inPlace(phone) && linkOk(phone) && linkOk({ ...phone, hero: phone.narrow }) && phone.narrow.link.cut && phone.narrow.row.h === 18 && phone.hero.link.target >= 44 && !phone.hero.download?.shown && waits(phone),
     `(${JSON.stringify(phone)})`,
   );
   const wide = await visit({ locale: "en", width: 1280, height: 800, html: true, open: true });

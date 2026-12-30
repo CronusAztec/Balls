@@ -5656,7 +5656,7 @@
     "copyDescription": "Kopiuj opis",
     "copied": "Skopiowano tekst na {platform}.",
     "copiedPart": "Skopiowano.",
-    "copyFailed": "Kopiowanie jest zablokowane. Zaznacz i skopiuj tekst.",
+    "copyFailed": "Nie można skopiować. Zaznacz i skopiuj tekst.",
     "hashtagsPlaceholder": "#bouncingball #symulacja",
     "wordsFromClip": "Tekst z planu tego klipu.",
     "wordsFromMode": "Tekst dla trybu {mode}. Dopasuj go do swojego klipu."
