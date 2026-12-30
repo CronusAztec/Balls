@@ -562,8 +562,8 @@ describe("a fighter's held weapon (houseWeapons.ts)", () => {
   });
 
   it("keeps a held weapon in the hand while a giant hit is loaded: larger, not further away", () => {
-    // (along the aim: where its drawing begins stays, where it ends moves out)
-    const along = (id: string, giantLeft: number) => held(id, (f) => (f.weapons.forEach((w) => (w.angle = 0)), (f.giantLeft = giantLeft))).at.map(([x]) => x);
+    // (along the aim: where its drawing begins stays, where it ends moves out; a bomb's hand is seen while it is empty)
+    const along = (id: string, giantLeft: number) => held(id, (f) => (f.weapons.forEach((w) => Object.assign(w, { angle: 0, cd: w.spec.kind === "bomb" ? w.spec.cooldown : 0 })), (f.giantLeft = giantLeft))).at.map(([x]) => x);
     for (const { id, kind } of HELD_ROWS.filter((w, i) => HELD_ROWS.findIndex((q) => q.kind === w.kind) === i)) {
       const [plain, giant] = [along(id, 0), along(id, 1)];
       expect(Math.min(...giant), `${id} ${kind}`).toBeLessThan(Math.min(...plain) + 0.02);
