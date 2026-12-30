@@ -14,6 +14,7 @@ import { reasonValues, type BotCopy } from "@/lib/bot/copy"; // --- insights ---
 import { TEMPLATE_FORMAT_IDS, TEMPLATE_FORMATS, endingsAlternate, templateById, templateNameOf } from "@/lib/bot/templates"; // --- bot-templates ---
 import type { ModeId } from "@/lib/physics/types";
 import { modeNameKey } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25: the key the files name a mode by)
+import { oneTemplateRepeated } from "@/lib/bot/output"; // --- honest-notes ---
 import type { BotClarity, BotPanelProps } from "../useViralBot";
 import WatermarkBadge, { FreeClipsLine } from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
 
@@ -332,6 +333,15 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
             <p className="text-xs text-ink-3 leading-snug" data-bot-notes={endingsAlternate(plan.clips) ? "alternate" : "trial"}>
               {b(endingsAlternate(plan.clips) ? "notes" : "notesTrial")}
             </p>
+            {/* --- honest-notes --- what the times in the rows are, and, over a plan of one template, what its sameness can cost */}
+            <p className="text-xs text-ink-3 leading-snug" data-bot-times-note="">
+              {b("timesNote")}
+            </p>
+            {oneTemplateRepeated(plan.clips) && (
+              <p className="text-xs text-ink-2 leading-snug" data-bot-same-template="">
+                {b("sameTemplate")}
+              </p>
+            )}
             <button type="button" onClick={bot.onRenderAll} disabled={!canRender} className={buttonClass({ block: true, wrap: true })}>
               {b("renderAll")}
               <WatermarkBadge quiet /* --- free-watermark --- */ />

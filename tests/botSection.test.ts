@@ -11,7 +11,7 @@ import { BOT_PLAN_VERSION, planDay, planDaySteps, planTemplate, resolveBucket, t
 import { botLookLine, chosenTemplate, defaultBotOptions, endingSelect, lengthSelect, lookSwitched, panelLengthAndEnding, panelLook, panelPlanChoice, parseBotOptions, parseBotState, platformSwitched, storedTemplate, templateChoices, templateSwitched } from "@/lib/bot/store";
 import { allTemplates, clarityJudges, endingsAlternate, readyTemplates, templateById, templateNameOf, templatePlayOf, templateRecipeById } from "@/lib/bot/templates";
 import { BOT_PLATFORMS, ENDING_CHOICES, LENGTH_BUCKETS, PLATFORMS, recipeBucket } from "@/lib/bot/playbook";
-import { batchTextFiles, botModeNames, captionFileText, clipNameOf, scheduleMarkdown } from "@/lib/bot/output";
+import { batchTextFiles, botModeNames, captionFileText, clipNameOf, oneTemplateRepeated, scheduleMarkdown } from "@/lib/bot/output";
 import { MODE_IDS } from "@/lib/physics/types";
 import { planClarity, planClarityOf } from "@/lib/bot/clarityLines";
 import { clarityOf, GATES } from "@/lib/crew/clarity";
@@ -275,6 +275,40 @@ describe("the panel offers only what a chosen template plays", () => {
     }
   });
 });
+
+// --- honest-notes --- the planner says what its posting times are, and what a plan of one template can cost
+describe("the planner is plain about its times and about clips that are alike", () => {
+  it("knows a plan that is one template repeated", () => {
+    const clips = (...recipes: string[]) => recipes.map((recipe) => ({ recipe }));
+    expect(oneTemplateRepeated(clips("get-out-journey", "get-out-journey", "get-out-journey"))).toBe(true);
+    expect(oneTemplateRepeated(clips("ring-escape", "ring-escape"))).toBe(true);
+    expect(oneTemplateRepeated(clips("get-out-journey", "get-out-classic", "get-out-journey"))).toBe(false);
+    expect(oneTemplateRepeated(clips("get-out-journey"))).toBe(false);
+    expect(oneTemplateRepeated([])).toBe(false);
+    // the planner's own plans: a chosen template's day is one, the day's rotation is not
+    const options = { copy, locale: "en" as const, family: "all" as const, world, search: false, bucket: "auto" as const, ending: "auto" as const };
+    expect(oneTemplateRepeated(planDay(DATE, "reels", 3, { ...options, template: "get-out-journey", look: "simple" }).clips)).toBe(true);
+    expect(oneTemplateRepeated(planDay(DATE, "reels", 3, options).clips)).toBe(false);
+  });
+
+  it("says over the posting schedule's table that its times are a starting point, in every locale", () => {
+    for (const [m, locale] of [[en, "en"], [pl, "pl"], [es, "es"]] as const) {
+      const c = m.ViralBot as unknown as BotCopy;
+      const clips = planDay(DATE, "reels", 2, { copy: c, locale, family: "all", world, search: false, bucket: "auto", ending: "auto" }).clips;
+      const lines = scheduleMarkdown(clips, c, { date: DATE, platform: "reels" }).split("\n");
+      expect(lines.filter((l) => l === m.ViralBot.timesNote), locale).toHaveLength(1);
+      expect(lines.indexOf(m.ViralBot.timesNote), locale).toBeLessThan(lines.findIndex((l) => l.startsWith("| #")));
+    }
+    expect(new Set([en, pl, es].map((m) => m.ViralBot.timesNote)).size).toBe(3);
+  });
+
+  it("shows both notes in the panel, the second only over a plan of one template", () => {
+    const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "sections", "BotSection.tsx"), "utf8");
+    expect(src).toMatch(/data-bot-times-note=""[^>]*>\s*\{b\("timesNote"\)\}/);
+    expect(src).toMatch(/\{oneTemplateRepeated\(plan\.clips\) && \(\s*<p [^>]*data-bot-same-template="">\s*\{b\("sameTemplate"\)\}/);
+  });
+});
+// --- end honest-notes ---
 
 // --- bot-templates --- (studio2 review round 2, 25) posting-schedule.md and the caption files name a template's clips as the panel
 // does, "{Mode name} · {Format name}" in the plan's language, never by the template's id; the manifest keeps the ids

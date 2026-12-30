@@ -195,13 +195,25 @@ export function buildManifest(plans: readonly ClipPlan[], copy: BotCopy, meta: {
   };
 }
 
+// --- honest-notes ---
+/**
+ * Whether a plan is several clips of one template: every clip carries the same recipe id, a chosen template's or, in a rotation
+ * whose series has one recipe of the length asked for, that recipe's. One clip repeats nothing. The Bot section then says that
+ * videos too alike can cost a channel its monetisation on YouTube, and what to change.
+ */
+export function oneTemplateRepeated(clips: readonly Pick<ClipPlan, "recipe">[]): boolean {
+  return clips.length > 1 && clips.every((c) => c.recipe === clips[0].recipe);
+}
+// --- end honest-notes ---
+
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 
 /**
  * posting-schedule.md: when to post which file, its recipe, ending, score and hook, then the manual steps. --- bot-templates ---
  * (studio2 review round 2, 2) Its intro says the endings alternate only where they do (templates.ts endingsAlternate): never for a
  * chosen ending, nor a template that ends one way only. --- bot-templates --- (studio2 review round 2, 25) Its recipe column names
- * each clip as the Bot section does (clipNameOf: a template "{Mode name} · {Format name}", by `meta.modeNames`).
+ * each clip as the Bot section does (clipNameOf: a template "{Mode name} · {Format name}", by `meta.modeNames`). --- honest-notes ---
+ * One line over the table says what its times are, as the Bot section says under its list: a starting point, nobody measured them.
  */
 export function scheduleMarkdown(plans: readonly ClipPlan[], copy: BotCopy, meta: { date: string | null; platform: BotPlatform; modeNames?: ModeNames }, rendered: readonly RenderedClip[] = []): string {
   const h = (key: string, fallback: string) => copyString(copy, `schedule.${key}`) || fallback;
@@ -211,6 +223,7 @@ export function scheduleMarkdown(plans: readonly ClipPlan[], copy: BotCopy, meta
     "",
     fillTemplate(endingsAlternate(plans) ? h("intro", "Planned for {date} ({platform}).") : h("introPlain", "Planned for {date} ({platform})."), { date: meta.date ?? "–", platform, siteName: SITE_NAME }),
     "",
+    ...(copyString(copy, "timesNote") ? [copyString(copy, "timesNote"), ""] : []), // --- honest-notes ---
     `| # | ${h("time", "Time")} | ${h("file", "File")} | ${h("recipe", "Recipe")} | ${h("ending", "Ending")} | ${h("score", "Score")} | ${h("hook", "Hook")} |`,
     "|---|---|---|---|---|---|---|",
   ];

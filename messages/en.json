@@ -3871,6 +3871,8 @@
     "worldChanged": "The simulator was resized since this plan was made: its seeds were timed for the old canvas – plan again for exact timing.",
     "notes": "Endings alternate so you can compare them in Insights; post a new hook as a Trial Reel first.",
     "notesTrial": "Post a new hook as a Trial Reel first.",
+    "timesNote": "Posting times are a starting point, not measured best times.",
+    "sameTemplate": "These clips share one template. YouTube can refuse to monetise a channel whose videos look too alike. Change the mode, the ending or the question.",
     "countdown": {
       "walls": "[n]/[total]",
       "timer": "[time]",
