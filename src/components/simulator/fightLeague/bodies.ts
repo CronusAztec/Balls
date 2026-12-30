@@ -571,7 +571,7 @@ export class FlBodiesPainter {
     let sx = 1;
     let sy = 1;
     const op = fr.openerAge;
-    if (op >= FL_OPENER_MS && op < FL_INTRO_MS) {
+    if (view.rules !== "heavy" /* --- heavy-rules --- (no opener) */ && op >= FL_OPENER_MS && op < FL_INTRO_MS) {
       if (op < FL_OPENER_MS + 120) {
         const s = 1 + 0.18 * (1 - (op - FL_OPENER_MS) / 120);
         sx = s;
@@ -947,7 +947,7 @@ export class FlBodiesPainter {
       // the digits fade in with how far the disc's centre is inside the rim (0 at the rim, 1 a radius in), never over the margin
       let alpha = 1;
       const field = view.field;
-      if (fr.openerAge < FL_OPENER_MS && field) {
+      if (view.rules !== "heavy" && fr.openerAge < FL_OPENER_MS && field) {
         const x = fr.x(f);
         const y = fr.y(f);
         const inside = field.kind === "circle" ? field.half - Math.hypot(x - field.cx, y - field.cy) : field.half - Math.max(Math.abs(x - field.cx), Math.abs(y - field.cy));

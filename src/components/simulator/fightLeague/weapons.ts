@@ -901,6 +901,15 @@ function bucketR(bucket: number, px: number): number {
   return 2 ** (bucket / 8) / px;
 }
 
+/**
+ * --- heavy-rules --- A weapon's reach, size and shot size as the rules play them: the roster's own, times what the fighter's form adds
+ * (`f.reachK`, `f.sizeK`, `f.shotK`: all 1 under the classic rules, where every drawing is the one it was).
+ */
+const reachOf = (f: FlFighter, w: FlWeaponState) => w.spec.reach * f.reachK;
+const sizeOf = (f: FlFighter, w: FlWeaponState) => w.spec.size * f.sizeK;
+/** A sprite's key beside its slot, part and scale: the form it is drawn in (0: the roster's own reach and size, the key it always had). */
+const formKey = (f: FlFighter) => (f.reachK === 1 && f.sizeK === 1 ? 0 : f.form) * 2 ** 20;
+
 /** Every weapon kind's sprites and live motion for one layer. */
 export class FlWeaponsPainter {
   private readonly held = new Map<number, Sprite | null>();
@@ -926,36 +935,38 @@ export class FlWeaponsPainter {
     return { body: f.row.body, accent: f.row.accent, color: (w ? f.row.weapons[w.index]?.color : undefined) ?? f.row.accent };
   }
 
-  /** The held look of weapon `w` of `f` (`variant`: a frame or a pose; null: drawn live or not at all). */
-  heldSprite(f: FlFighter, w: FlWeaponState, variant = 0): Sprite | null {
+  /** The held look of weapon `w` of `f` (`variant`: a frame or a pose; `plain`: the roster's own reach and size, for a portrait; null: drawn live or not at all). */
+  heldSprite(f: FlFighter, w: FlWeaponState, variant = 0, plain = false): Sprite | null {
     const px = this.px || 1;
     const b = bucketOf(f.r * px);
-    const key = (((f.slot & 15) * 8 + (w.index & 7)) * 8 + (variant & 7)) * 256 + b;
+    const key = (((f.slot & 15) * 8 + (w.index & 7)) * 8 + (variant & 7)) * 256 + b + (plain ? 0 : formKey(f));
     if (this.held.has(key)) return this.held.get(key) ?? null;
     if (this.held.size > 512) this.held.clear();
     const r = bucketR(b, px);
     const s = w.spec;
+    const reach = plain ? s.reach : reachOf(f, w);
+    const size = plain ? s.size : sizeOf(f, w);
     const p = this.paintOf(f, w);
     let sprite: Sprite | null = null;
     switch (s.kind) {
       case "sword": {
         const look = swordLookOf(w);
-        sprite = makeSprite(swordBox(r, s.reach, s.size, look), px, (g) => drawSword(g, r, s.reach, s.size, look, { ...p, color: f.row.weapons[w.index]?.color ?? (look === "saber" ? p.accent : "#e5e7eb") }, variant));
+        sprite = makeSprite(swordBox(r, reach, size, look), px, (g) => drawSword(g, r, reach, size, look, { ...p, color: f.row.weapons[w.index]?.color ?? (look === "saber" ? p.accent : "#e5e7eb") }, variant));
         break;
       }
       case "hammer": {
-        const d = r + s.reach * r;
-        const hs = s.size * r;
+        const d = r + reach * r;
+        const hs = size * r;
         const look = hammerLookOf(w);
         sprite = makeSprite({ x0: 0.6 * r, y0: -1.15 * hs - 2, x1: d + 1.35 * hs + 2, y1: 1.15 * hs + 2 }, px, (g) => {
           g.translate(d, 0);
-          drawHammerHead(g, r, s.size, p, d - 0.7 * r, look);
+          drawHammerHead(g, r, size, p, d - 0.7 * r, look);
         });
         break;
       }
       case "tail": {
         const blade = f.row.weapons[w.index]?.shape === "blades" || f.row.id === "alien";
-        sprite = makeSprite({ x0: 0.6 * r, y0: -0.8 * r, x1: r + s.reach * r + 0.7 * r, y1: 0.8 * r }, px, (g) => drawTail(g, r, s.reach, s.size, blade, p));
+        sprite = makeSprite({ x0: 0.6 * r, y0: -0.8 * (plain ? 1 : f.sizeK) * r, x1: r + reach * r + 0.7 * r, y1: 0.8 * (plain ? 1 : f.sizeK) * r }, px, (g) => drawTail(g, r, reach, size, blade, p));
         break;
       }
       case "bow":
@@ -992,8 +1003,8 @@ export class FlWeaponsPainter {
         break;
       case "shield": {
         const bracers = s.style === "block";
-        const R = s.size * r;
-        sprite = makeSprite(bracers ? { x0: 0.5 * r, y0: -1.25 * r, x1: 1.35 * r, y1: 1.25 * r } : { x0: 0.5 * r, y0: -R - 2, x1: 1.0 * r + 0.45 * R + 2, y1: R + 2 }, px, (g) => drawShield(g, r, s.size, bracers, p));
+        const R = size * r;
+        sprite = makeSprite(bracers ? { x0: 0.5 * r, y0: -1.25 * r, x1: 1.35 * r, y1: 1.25 * r } : { x0: 0.5 * r, y0: -R - 2, x1: 1.0 * r + 0.45 * R + 2, y1: R + 2 }, px, (g) => drawShield(g, r, size, bracers, p));
         break;
       }
       default:
@@ -1038,10 +1049,10 @@ export class FlWeaponsPainter {
   private flameSprite(f: FlFighter, w: FlWeaponState, frame: number): Sprite | null {
     const px = this.px || 1;
     const b = bucketOf(f.r * px);
-    const key = (((f.slot & 15) * 8 + (w.index & 7)) * 4 + frame) * 256 + b;
+    const key = (((f.slot & 15) * 8 + (w.index & 7)) * 4 + frame) * 256 + b + formKey(f);
     if (this.flames.has(key)) return this.flames.get(key) ?? null;
     const r = bucketR(b, px);
-    const range = r + w.spec.reach * r;
+    const range = r + reachOf(f, w) * r;
     const half = 0.5 * w.spec.spread * DEG;
     const ext = range * Math.max(Math.sin(half), 0.2) + 2;
     const sprite = makeSprite({ x0: 0, y0: -ext, x1: range + 2, y1: ext }, px, (g) => drawFlameFrame(g, r, range, half, frame));
@@ -1111,8 +1122,8 @@ export class FlWeaponsPainter {
       if (!sprite) continue;
       if (f.giantLeft > 0) {
         const pulse = 0.55 + 0.45 * Math.sin(now / 70);
-        const d = (1 + 0.6 * Math.max(0.6, s.reach)) * f.r;
-        fr.glow.draw(ctx, f.row.accent, x + Math.cos(angle) * d, y + Math.sin(angle) * d, (1.2 + 0.5 * s.reach) * f.r, 0.55 * pulse * alpha);
+        const d = (1 + 0.6 * Math.max(0.6, reachOf(f, w))) * f.r;
+        fr.glow.draw(ctx, f.row.accent, x + Math.cos(angle) * d, y + Math.sin(angle) * d, (1.2 + 0.5 * reachOf(f, w)) * f.r, 0.55 * pulse * alpha);
       }
       // the motion under the weapon
       if (s.kind === "sword" && w.sweepT > 0) this.drawSweep(ctx, f, w, x, y, alpha);
@@ -1169,8 +1180,7 @@ export class FlWeaponsPainter {
 
   /** A sword's crescent smear: from where its sweep started to the blade, fading back (0.35 → 0). */
   private drawSweep(ctx: CanvasRenderingContext2D, f: FlFighter, w: FlWeaponState, x: number, y: number, alpha: number) {
-    const s = w.spec;
-    const tip = f.r + s.reach * f.r;
+    const tip = f.r + reachOf(f, w) * f.r;
     const inner = 1.05 * f.r;
     const from = w.sweepFrom;
     const to = w.angle;
@@ -1205,7 +1215,7 @@ export class FlWeaponsPainter {
 
   /** A tail's swing smear (from where the swing began to the tail). */
   private drawSwing(ctx: CanvasRenderingContext2D, f: FlFighter, w: FlWeaponState, x: number, y: number, alpha: number) {
-    const tip = f.r + w.spec.reach * f.r;
+    const tip = f.r + reachOf(f, w) * f.r;
     const from = w.swingFrom;
     const to = w.angle;
     if (Math.abs(to - from) < 0.05) return;
@@ -1306,7 +1316,7 @@ export class FlWeaponsPainter {
   /** The meter past 0.85: a glint running along the weapon (its ability is near). */
   private drawWeaponGlint(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, w: FlWeaponState, x: number, y: number, angle: number, now: number, alpha: number) {
     const u = ((now / 700 + 0.37 * f.slot) % 1 + 1) % 1;
-    const reach = w.spec.kind === "sword" || w.spec.kind === "tail" ? w.spec.reach : 0.7;
+    const reach = w.spec.kind === "sword" || w.spec.kind === "tail" ? reachOf(f, w) : 0.7;
     const d = (0.9 + u * (0.2 + reach)) * f.r;
     fr.glow.draw(ctx, "#ffffff", x + Math.cos(angle) * d, y + Math.sin(angle) * d, 0.35 * f.r, 0.8 * alpha * Math.sin(Math.PI * u));
   }
@@ -1377,7 +1387,7 @@ export class FlWeaponsPainter {
     const air = raw?.shape === "air";
     const kick = raw?.shape === "kicks";
     const count = Math.max(1, Math.min(2, s.count));
-    const fistR = s.size * f.r;
+    const fistR = sizeOf(f, w) * f.r;
     const sprite = this.partSprite(f, w, air ? PART_AIR : claws ? PART_CLAWS : kick ? PART_KICK : PART_FIST, air ? 0.75 * fistR : fistR);
     const punching = w.punchT >= 0;
     const ext = punching ? (claws ? Math.min(1, w.punchT / 0.06) : punchExtension(w.punchT)) : 0;
@@ -1393,7 +1403,7 @@ export class FlWeaponsPainter {
         a = w.angle + (count === 1 ? 0 : (k === 0 ? -1 : 1) * 0.62);
         e = 0;
       }
-      const d = f.r + 0.6 * fistR + e * s.reach * f.r;
+      const d = f.r + 0.6 * fistR + e * reachOf(f, w) * f.r;
       const px = x + Math.cos(a) * d;
       const py = y + Math.sin(a) * d;
       if (active && e > 0.85 && !claws) this.drawSpeedLines(ctx, f, px, py, a, fistR, kick, alpha);
@@ -1411,7 +1421,7 @@ export class FlWeaponsPainter {
         ctx.drawImage(sprite.canvas, sprite.x0 * kk, sprite.y0 * kk, sprite.w * kk, sprite.h * kk);
         ctx.restore();
       }
-      if (claws && active && w.punchT < 0.15) this.drawSlashMarks(ctx, f, x, y, a, s.reach, w.punchT, alpha);
+      if (claws && active && w.punchT < 0.15) this.drawSlashMarks(ctx, f, x, y, a, reachOf(f, w), w.punchT, alpha);
       drawn++;
     }
     void fr;
@@ -1480,7 +1490,7 @@ export class FlWeaponsPainter {
       a = Math.atan2(hy - y, hx - x);
     } else {
       a = finale ? w.angle + f.finSpin : w.angle;
-      const d = f.r + s.reach * f.r;
+      const d = f.r + reachOf(f, w) * f.r;
       hx = x + Math.cos(a) * d;
       hy = y + Math.sin(a) * d;
     }
@@ -1523,7 +1533,7 @@ export class FlWeaponsPainter {
     }
     ctx.restore();
     if (flying) return 1; // the head is the projectile
-    const head = this.partSprite(f, w, PART_HEAD, s.size * f.r);
+    const head = this.partSprite(f, w, PART_HEAD, sizeOf(f, w) * f.r);
     if (head) {
       ctx.save();
       ctx.translate(hx, hy);
@@ -1538,8 +1548,8 @@ export class FlWeaponsPainter {
   /** Cards: the loaded blades orbiting the fighter on a faint ring. */
   private drawCards(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, w: FlWeaponState, x: number, y: number, alpha: number, finale: boolean): number {
     const s = w.spec;
-    const pr = s.size * f.r;
-    const d = s.reach * f.r;
+    const pr = sizeOf(f, w) * f.r;
+    const d = reachOf(f, w) * f.r;
     const n = Math.min(w.loaded, s.count);
     if (n <= 0) return 0;
     ctx.save();
@@ -1570,7 +1580,7 @@ export class FlWeaponsPainter {
     const uy = Math.sin(a);
     const x0 = x + ux * 0.9 * f.r;
     const y0 = y + uy * 0.9 * f.r;
-    const len = (0.6 + e * s.reach) * f.r;
+    const len = (0.6 + e * reachOf(f, w)) * f.r;
     const x1 = x + ux * (f.r + len);
     const y1 = y + uy * (f.r + len);
     const side = (1 - e) * 0.6 * f.r;
@@ -1580,8 +1590,8 @@ export class FlWeaponsPainter {
     ctx.globalAlpha *= alpha;
     // the lash as a filled taper along the curve, outlined in ink
     const N = 8;
-    const w0 = 0.14 * f.r;
-    const w1 = 0.03 * f.r;
+    const w0 = 0.14 * f.sizeK * f.r;
+    const w1 = 0.03 * f.sizeK * f.r;
     for (let pass = 0; pass < 2; pass++) {
       const extra = pass === 0 ? Math.max(1, 0.05 * f.r) : 0;
       ctx.beginPath();
@@ -1610,11 +1620,11 @@ export class FlWeaponsPainter {
       ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(1.2, 0.08 * f.r);
       ctx.beginPath();
-      ctx.arc(x1, y1, Math.max(2, 0.3 * f.r * (1 - 0.45 * e)), 0, TWO_PI);
+      ctx.arc(x1, y1, Math.max(2, 0.3 * f.sizeK * f.r * (1 - 0.45 * e)), 0, TWO_PI);
       ctx.stroke();
     } else if (cracking && e > 0.94) {
       ctx.fillStyle = "#ffffff";
-      starPath(ctx, x1, y1, 0.42 * f.r, 0.12 * f.r, 6, a);
+      starPath(ctx, x1, y1, 0.42 * f.sizeK * f.r, 0.12 * f.sizeK * f.r, 6, a);
       ctx.fill();
     }
     ctx.restore();
@@ -1624,10 +1634,11 @@ export class FlWeaponsPainter {
   /** A bomb in the hand (its own shape; a fuse's sparks on a stick of dynamite). */
   private drawHeldBomb(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, w: FlWeaponState, x: number, y: number, alpha: number): number {
     const s = w.spec;
+    const pr = s.size * f.shotK * f.r;
     const bx = x + Math.cos(w.angle) * 1.25 * f.r;
     const by = y + Math.sin(w.angle) * 1.25 * f.r;
-    fr.shot(ctx, s.shape, Math.max(1.5, s.size * f.r), f.row.weapons[w.index]?.color ?? f.row.accent, f, bx, by, 0, alpha);
-    if (s.shape === "dynamite") drawFuseSparks(ctx, bx + 0.5 * s.size * f.r, by - 1.6 * s.size * f.r, s.size * f.r, fr.now, alpha);
+    fr.shot(ctx, s.shape, Math.max(1.5, pr), f.row.weapons[w.index]?.color ?? f.row.accent, f, bx, by, 0, alpha);
+    if (s.shape === "dynamite") drawFuseSparks(ctx, bx + 0.5 * pr, by - 1.6 * pr, pr, fr.now, alpha);
     return 1;
   }
 
@@ -1636,7 +1647,7 @@ export class FlWeaponsPainter {
     const frame = Math.floor(fr.now / 50) % 3;
     const sprite = this.flameSprite(f, w, frame);
     if (sprite) this.put(ctx, sprite, f, x, y, w.angle, 1);
-    const range = f.r + w.spec.reach * f.r;
+    const range = f.r + reachOf(f, w) * f.r;
     const half = 0.5 * w.spec.spread * DEG;
     const count = fr.lite ? 4 : 8;
     ctx.save();
@@ -1653,11 +1664,11 @@ export class FlWeaponsPainter {
     ctx.restore();
   }
 
-  /** A fighter's first weapon at rest, scaled `k` around (x, y) (the VS card's and the boxes' portraits). */
+  /** A fighter's first weapon at rest, scaled `k` around (x, y) (the VS card's, the title's and the boxes' portraits: the roster's own size at every form). */
   drawPortraitWeapon(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, x: number, y: number, k: number, angle: number) {
     const w = f.weapons[0];
     if (!w) return;
-    const sprite = this.heldSprite(f, w);
+    const sprite = this.heldSprite(f, w, 0, true);
     if (sprite) {
       const kk = (f.r / bucketR(bucketOf(f.r * (this.px || 1)), this.px || 1)) * k;
       ctx.save();
@@ -1671,7 +1682,7 @@ export class FlWeaponsPainter {
     const raw = f.row.weapons[w.index];
     const part = s.kind === "claws" ? PART_CLAWS : s.kind === "chain" ? PART_HEAD : raw?.shape === "air" ? PART_AIR : raw?.shape === "kicks" ? PART_KICK : s.kind === "fists" ? PART_FIST : -1;
     if (part >= 0) {
-      const ps = this.partSprite(f, w, part, (part === PART_HEAD ? s.size : s.size) * f.r);
+      const ps = this.partSprite(f, w, part, s.size * f.r);
       if (!ps) return;
       const d = (1.2 + (part === PART_HEAD ? 0.4 : 0)) * f.r * k;
       ctx.save();

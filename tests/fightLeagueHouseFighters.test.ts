@@ -5,7 +5,7 @@
  */
 import fs from "fs";
 import path from "path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
 import { EV_TRANSFORM, FL_SHIELD_ARC_DEG, fistShape, headShape, bladeShape, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
@@ -17,7 +17,8 @@ import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simu
 import { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, drawFighterStill, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
 import { HOUSE_FORM, HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
-import type { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
+import { FlBodiesPainter } from "@/components/simulator/fightLeague/bodies";
+import { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
 import { FL_INK_GAP, colourGap, fillHouseInks, matchColours, mixColour, pigment, secondColour, type FlHouseInk, type FlHouseRow } from "@/components/simulator/fightLeague/houseColour";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { fakeCanvas, type FakeCall, type FakeContext } from "./fakeCanvas";
@@ -689,5 +690,84 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
       const code = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/fightLeague", file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect(code, file).not.toMatch(/Math\.random|Date\.|new Date|performance\.|Gradient|shadow|filter =|globalComposite/);
     }
+  });
+});
+
+describe("the heavy rules in every other look (weapons.ts, bodies.ts)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const FACTORS = [1, 2, 3].map((form) => ({ form: form as 1 | 2 | 3, reachK: FL2_STEPS[form - 1].reach, sizeK: 1.3 * FL2_STEPS[form - 1].size, shotK: 1.6 * FL2_STEPS[form - 1].size }));
+  const CARDS = FL_ROSTER.find((r) => r.weapons[0].kind === "cards")!.id;
+  /** The first fighter of `query`, its first weapon along x, and the old painter over sprite canvases that record. */
+  const old = (query: string) => {
+    vi.stubGlobal("document", { createElement: () => fakeCanvas(8, 8) });
+    const { view } = play(query);
+    const f = view.fighters[0];
+    f.weapons[0].angle = 0;
+    f.weapons[0].orbit = 0;
+    const fr = frameOf(view);
+    const shots: { x: number; pr: number }[] = [];
+    fr.shot = (_ctx, _shape, pr, _color, _f, x) => void shots.push({ x: (x - f.x) / f.r, pr: pr / f.r });
+    const painter = new FlWeaponsPainter();
+    painter.begin(view, 2);
+    return { view, f, fr, shots, painter };
+  };
+
+  it("draws a held weapon as far and as large as the form is played, and the first form's again when it comes back", () => {
+    // (how far from its own axis a sprite's outlines go)
+    const tall = (s: { canvas: unknown }) => Math.max(...(s.canvas as ReturnType<typeof fakeCanvas>).getContext("2d")!.calls.filter((c) => c.name === "moveTo" || c.name === "lineTo").map((c) => Math.abs(c.args[1] as number)));
+    for (const id of ["link", "thor", "godzilla"]) {
+      const { f, painter } = old(`fl1=${id}&fl2=loki`);
+      const w = f.weapons.find((x) => x.spec.kind === "sword" || x.spec.kind === "hammer" || x.spec.kind === "tail")!;
+      const first = painter.heldSprite(f, w)!;
+      const ends = FACTORS.map((k) => {
+        Object.assign(f, k);
+        const s = painter.heldSprite(f, w)!;
+        return (s.x0 + s.w) / (1 + w.spec.reach * k.reachK);
+      });
+      expect(ends[1], id).toBeGreaterThan(0.9);
+      const wide = painter.heldSprite(f, w)!;
+      expect(wide, id).not.toBe(first);
+      expect(tall(wide), id).toBeGreaterThan(1.3 * tall(first));
+      // (a portrait is the fighter's emblem: it never grows into the title under it)
+      expect(painter.heldSprite(f, w, 0, true), id).toBe(first);
+      Object.assign(f, { form: 1, reachK: 1, sizeK: 1, shotK: 1 });
+      expect(painter.heldSprite(f, w), id).toBe(first);
+    }
+  });
+
+  it("draws a fist, a loaded blade and a held bomb where the form's hit test has them", () => {
+    for (const k of FACTORS) {
+      const fist = old("fl1=saitama&fl2=loki");
+      Object.assign(fist.f, k);
+      const w = fist.f.weapons[0];
+      Object.assign(w, { punchT: 0.08, punchAngle: 0, punchSide: 0 });
+      const { calls } = record((ctx) => fist.painter.drawWeapons(ctx, fist.fr, fist.view, fist.f, fist.f.x, fist.f.y));
+      const far = Math.max(...calls.filter((c) => c.name === "translate").map((c) => ((c.args[0] as number) - fist.f.x) / fist.f.r));
+      expect(far).toBeCloseTo(1 + 0.6 * w.spec.size * k.sizeK + w.spec.reach * k.reachK, 1);
+
+      const cards = old(`fl1=${CARDS}&fl2=loki`);
+      Object.assign(cards.f, k);
+      const c = cards.f.weapons[0];
+      Object.assign(c, { loaded: c.spec.count, orbit: 0 });
+      record((ctx) => cards.painter.drawWeapons(ctx, cards.fr, cards.view, cards.f, cards.f.x, cards.f.y));
+      expect(cards.shots[0].x).toBeCloseTo(c.spec.reach * k.reachK, 6);
+      expect(cards.shots[0].pr).toBeCloseTo(c.spec.size * k.sizeK, 6);
+      const bomb = old("fl1=peely&fl2=loki");
+      Object.assign(bomb.f, k);
+      record((ctx) => bomb.painter.drawWeapons(ctx, bomb.fr, bomb.view, bomb.f, bomb.f.x, bomb.f.y));
+      expect(bomb.shots[0].pr).toBeCloseTo(bomb.f.weapons[0].spec.size * k.shotK, 6);
+    }
+  });
+
+  it("has no opener pose: a disc stands round while the classic opener would breathe it", () => {
+    const { view, f, fr } = old("fl1=thor&fl2=loki&theme=noir");
+    fr.openerAge = 1200;
+    const disc = (rules: "classic" | "heavy") => {
+      view.rules = rules;
+      const painter = new FlBodiesPainter() as unknown as { drawDisc(...a: unknown[]): void };
+      return record((ctx) => painter.drawDisc(ctx, fr, view, f, f.x, f.y, f.r, 1, -1)).calls.map((c) => c.name);
+    };
+    expect(disc("classic")).toContain("ellipse");
+    expect(disc("heavy")).not.toContain("ellipse");
   });
 });
