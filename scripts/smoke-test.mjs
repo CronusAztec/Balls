@@ -12687,6 +12687,7 @@ await smokeBlock("social-publish", async () => {
     // 4. YouTube straight from the browser: the App setup's client ID, Connect YouTube through the (stubbed) token client.
     await p1.locator("#publish-file-input").setInputFiles(clipFile);
     await p1.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready", null, { timeout: 10000 }).catch(() => {});
+    await p1.locator('[data-publish-field="hashtags"]').fill("#bouncingball #simulation", { timeout: 10000 }).catch(() => {}); // --- post-kit --- (room for #fyp and #reels)
     await block.getByTestId("publish-yt-settings").locator("summary").click();
     await p1.locator("#publish-yt-client").fill("1234567890-smoke.apps.googleusercontent.com");
     await block.getByRole("button", { name: "Save client ID" }).click();
@@ -26929,7 +26930,7 @@ await smokeBlock("export-result", async () => {
         // (S2 review) one row: the done line lies beside the buttons, not under them
         beside: (() => {
           const line = result.querySelector(".export-result-line")?.getBoundingClientRect();
-          const button = result.querySelector("button")?.getBoundingClientRect();
+          const button = result.querySelector('button:not([data-testid="export-result-check"])')?.getBoundingClientRect(); // (--- check-on-result --- the four ways on, not the note's link)
           return !!line && !!button && line.top < button.bottom;
         })(),
         tag: !!result.querySelector("[data-watermark-tag]"),

@@ -1132,6 +1132,19 @@ dialog.ui-dialog[open] {
     .export-result:not([data-whole]) .export-result-note > button {
       display: none;
     }
+    /* (the note last: a tap on the middle of the words folds the row, and its link has a finger's height of its own) */
+    .export-result[data-whole] .export-result-text:has(.export-result-note) {
+      display: flex;
+      flex-direction: column;
+    }
+    .export-result[data-whole] .export-result-note > button {
+      display: block;
+    }
+    @media (pointer: coarse) {
+      .export-result[data-whole] .export-result-note > button {
+        min-height: 44px;
+      }
+    }
     .export-result-line::before {
       content: " · ";
       color: var(--color-ink-3);
@@ -1472,9 +1485,16 @@ dialog.ui-dialog[open] {
     font-size: var(--text-sm);
     line-height: 18px;
   }
+  /* --- check-on-result --- the done line and the cut clip's line in one ruled row, so the block is as tall as a laptop's column takes */
+  .export-result-notes .export-result-line:has(+ .export-result-note) {
+    border-bottom: 0;
+    padding-bottom: 0;
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
   .export-result-notes .export-result-note {
     border-bottom: 1px solid var(--color-line);
-    padding: 7px 0 8px;
+    padding: 2px 0 8px;
     font-size: var(--text-sm);
     line-height: 18px;
   }
@@ -2363,6 +2383,18 @@ dialog.ui-dialog[open] {
     }
     .studio .export-result:not([data-whole]) .export-result-note > button {
       display: none;
+    }
+    .studio .export-result[data-whole] .export-result-text:has(.export-result-note) {
+      display: flex;
+      flex-direction: column;
+    }
+    .studio .export-result[data-whole] .export-result-note > button {
+      display: block;
+    }
+    @media (pointer: coarse) {
+      .studio .export-result[data-whole] .export-result-note > button {
+        min-height: 44px;
+      }
     }
     .studio:not(.studio-sheet-open) .export-result {
       position: fixed;
