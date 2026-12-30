@@ -2042,6 +2042,8 @@ export class FlFighter {
   reachK = 1;
   sizeK = 1;
   shotK = 1;
+  /** What a forced winner's balancing multiplies its melee reach and its breath by (`reachOf()`; 1 without one): for the house look, which draws the reach that hits. */
+  rigReach = 1;
   entrant = -1;
   boss = false;
   hcSpeed = 1;
@@ -3842,6 +3844,7 @@ export class FightLeagueMode implements GameMode {
     const share = mineMax > 0 ? mine / mineMax : 0;
     const behind = Math.max(0, Math.min(1, (best - share + 0.1) / 0.5));
     this.rigK = 0.3 + 0.7 * behind;
+    for (const f of this.view.fighters) f.rigReach = this.reachOf(f.team);
   }
 
   /** Melee reach factor of `team` under the rig. */
@@ -8230,6 +8233,11 @@ export class FightLeagueMode implements GameMode {
       }
       e.x2 = mapX(e.x2);
       e.y2 = mapY(e.y2);
+    }
+    // --- heavy-rules --- (where a blow landed: its chips and its number stand there)
+    for (const b of v.blows) {
+      b.x = mapX(b.x);
+      b.y = mapY(b.y);
     }
     // --- fl-overhaul --- (Stage 3) the visual state: trails, the finale's drift, decals
     for (const f of v.fighters) {

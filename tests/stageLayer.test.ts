@@ -175,7 +175,7 @@ describe("the layer over the stage's frame", () => {
 
   it("names every part of a head block in its key", () => {
     const base = headKey(head());
-    for (const over of [{ hook: "a" }, { hookAlpha: 0.5 }, { sub: "s" }, { counter: null }, { reserve: "00" }, { note: "n" }, { verdict: { text: "Out." } }, { tick: 1 }, { locale: "pl" }, { ink: { ...ink, text: "#000000" } }] as Partial<HeadFrame>[]) expect(headKey(head(over)), Object.keys(over)[0]).not.toBe(base);
+    for (const over of [{ hook: "a" }, { hookParts: [{ text: "Thor", swatch: "#b3b7c1" }] }, { hookParts: [{ text: "Thor", swatch: "#ff5a36" }] }, { hookAlpha: 0.5 }, { sub: "s" }, { counter: null }, { reserve: "00" }, { note: "n" }, { verdict: { text: "Out." } }, { tick: 1 }, { locale: "pl" }, { ink: { ...ink, text: "#000000" } }] as Partial<HeadFrame>[]) expect(headKey(head(over)), Object.keys(over)[0]).not.toBe(base);
     expect(headKey(null)).toBe("");
   });
 

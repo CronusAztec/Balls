@@ -1,4 +1,5 @@
-import { DC_CRACK, DC_SCAR, DC_SCORCH, EV_RIM, FL_DECAL_CAP, FL_EVENT_CAP, type FightLeagueView } from "@/lib/physics/modes/fightLeague";
+import { DC_CRACK, DC_SCAR, DC_SCORCH, EV_RIM, FL_DECAL_CAP, FL_EVENT_CAP, type FightLeagueView, type FlField } from "@/lib/physics/modes/fightLeague";
+import { CLIP } from "@/lib/clipLook";
 import type { FlFrame } from "./frame";
 import { matchDivision, withAlpha, type FlArenaLook, type FlStagePalette } from "./palette";
 import { TWO_PI, hash, makeSprite, newCanvas, polygonPath, type Sprite } from "./sprites";
@@ -15,6 +16,9 @@ import { TWO_PI, hash, makeSprite, newCanvas, polygonPath, type Sprite } from ".
  * The backdrop is rendered once per stage, size and scale on its own canvas (its gradient, stripes and vignette) and blitted
  * – the whole canvas on the page, only the bars round the square in an export: no gradient or pattern on a steady frame, no
  * full-frame shader fill a recorded frame; the plate is rebuilt only when the field, the scale, the stage or the style changes.
+ *
+ * --- heavy-rules --- In the house look (`fr.house`) it paints the floor and the lost ground only: the frame, the cracks and what an
+ * ability leaves are the look's own painters'.
  */
 
 /** A backdrop pre-rendered once per stage and size (and scale): one blit a frame instead of gradient and pattern fills. */
@@ -154,11 +158,11 @@ export class FlStagePainter {
     const side = 2 * half;
     const rim = Math.max(fr.pal.noir ? 1.5 : 2, fr.pal.rimK * side); // (--- fl-noir --- a thin white line)
     const division = matchDivision(view) ?? "none";
-    const key = `${field.kind}|${field.cx}|${field.cy}|${half}|${fr.px}|${fr.pal.stage}|${look.floor}|${look.rim}|${look.motif}|${look.glow}|${division}`;
+    const key = `${field.kind}|${field.cx}|${field.cy}|${half}|${fr.px}|${fr.pal.stage}|${look.floor}|${look.rim}|${look.motif}|${look.glow}|${division}|${fr.house ? 1 : 0}`;
     if (key !== this.plateKey) {
       this.plateKey = key;
       const pad = rim + (fr.pal.shadow ? 0.06 : 0.01) * side;
-      this.plate = makeSprite({ x0: field.cx - half - pad, y0: field.cy - half - pad, x1: field.cx + half + pad, y1: field.cy + half + pad }, fr.px, (g) => paintPlate(g, field.kind, field.cx, field.cy, half, rim, look, fr.pal));
+      this.plate = makeSprite({ x0: field.cx - half - pad, y0: field.cy - half - pad, x1: field.cx + half + pad, y1: field.cy + half + pad }, fr.px, (g) => paintPlate(g, field.kind, field.cx, field.cy, half, fr.house ? 0 : rim, look, fr.pal)); // (--- heavy-rules --- the house look's frame is the renderer's: it bends where a body strikes it)
     }
     if (this.plate) {
       const p = this.plate;
@@ -169,6 +173,10 @@ export class FlStagePainter {
     }
     // sudden death: the ground outside the shrinking arena is lost (dark, hatched) and the live rim marks the edge
     if (field.half < half - 0.5) {
+      if (fr.house) {
+        lostGround(ctx, field, half); // --- heavy-rules ---
+        return;
+      }
       ctx.save();
       ctx.beginPath();
       if (field.kind === "circle") {
@@ -211,7 +219,7 @@ export class FlStagePainter {
   /** The live overlays on the floor: the slow-time veil, the decals (skipped on noir: a scorch is invisible on black) and the rim flashes (inside the arena's clip). */
   drawOverlays(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView) {
     const field = view.field;
-    if (!field) return;
+    if (!field || fr.house) return; // --- heavy-rules --- (the house look has its own cracks, cuts, signs and walls: houseFx.ts)
     const now = fr.now;
     // slow time: a cool teal veil and a clock hand sweeping round the arena (a wipe in its first 400 ms)
     if (now < view.slowTimeUntil) {
@@ -322,6 +330,40 @@ export class FlStagePainter {
   }
 }
 
+/** --- heavy-rules --- The lost ground in the house look: what a health bar has lost is hatch, and so is this, a bone line round what is left. */
+const HATCH_STEP = 0.028;
+function lostGround(ctx: CanvasRenderingContext2D, field: FlField, half: number) {
+  const step = HATCH_STEP * 2 * half;
+  ctx.save();
+  ctx.beginPath();
+  if (field.kind === "circle") {
+    ctx.arc(field.cx, field.cy, half, 0, TWO_PI);
+    ctx.arc(field.cx, field.cy, field.half, 0, TWO_PI, true);
+  } else {
+    ctx.rect(field.cx - half, field.cy - half, 2 * half, 2 * half);
+    ctx.rect(field.cx + field.half, field.cy - field.half, -2 * field.half, 2 * field.half);
+  }
+  ctx.clip("evenodd");
+  ctx.strokeStyle = CLIP.hatch;
+  ctx.lineWidth = 0.4 * step;
+  ctx.beginPath();
+  for (let d = -2 * half; d < 2 * half; d += step) {
+    ctx.moveTo(field.cx - half + d, field.cy + half);
+    ctx.lineTo(field.cx + half + d, field.cy - half);
+  }
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = CLIP.bone;
+  const lw = 0.0045 * 2 * half;
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  if (field.kind === "circle") ctx.arc(field.cx, field.cy, field.half + lw / 2, 0, TWO_PI);
+  else ctx.rect(field.cx - field.half - lw / 2, field.cy - field.half - lw / 2, 2 * field.half + lw, 2 * field.half + lw);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** The plate: a soft drop shadow, the floor, the style's motif (clipped to the floor) and the rim (a neon glow line). */
 function paintPlate(g: CanvasRenderingContext2D, kind: string, cx: number, cy: number, half: number, rim: number, look: FlArenaLook, pal: FlStagePalette) {
   const side = 2 * half;
@@ -361,6 +403,7 @@ function paintPlate(g: CanvasRenderingContext2D, kind: string, cx: number, cy: n
     g.stroke();
     g.restore();
   }
+  if (!(rim > 0)) return; // --- heavy-rules ---
   g.lineWidth = rim;
   g.strokeStyle = look.rim;
   g.beginPath();

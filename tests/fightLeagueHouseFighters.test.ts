@@ -455,6 +455,7 @@ describe("a fighter's held weapon (houseWeapons.ts)", () => {
     fr.shot = (_ctx, shape, pr, _color, _f, x, y, _angle, alpha) => void shots.push({ shape, pr: pr / f.r, d: Math.hypot(x - f.x, y - f.y) / f.r, alpha });
     f.weapons[0].cd = 0;
     set?.(f, fr);
+    if (f.weapons[0].thrown >= 0) view.projectiles[f.weapons[0].thrown].active = true; // (thrown: it is in the air)
     const w = weapons();
     const { drawn } = record((ctx) => {
       w.drawWeapons(ctx, fr, view, f, f.x, f.y);
@@ -749,7 +750,11 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
     expect(lit().has(mixColour(CLIP.bone, CLIP.ground, 0.65))).toBe(true);
     f.disarmedUntil = -1;
     f.weapons[0].thrown = 0;
+    view.projectiles[0].active = true;
     expect(record((ctx) => expect(weapons().drawWeapons(ctx, fr, view, f, f.x, f.y)).toBe(0)).drawn).toEqual([]);
+    // (a match that is decided puts out what flies: the winner does not stand empty-handed)
+    view.projectiles[0].active = false;
+    expect(lit().has(CLIP.bone)).toBe(true);
     f.weapons[0].thrown = -1;
     const swing = (perFrame: number) => {
       const next = frameOf(view);

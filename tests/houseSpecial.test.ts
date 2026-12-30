@@ -288,6 +288,7 @@ describe("Fight League", () => {
     const { view, rec, over, head } = fightFrame(engine, true, layer);
     const winner = view.fighters.find((f) => f.team === view.winnerTeam)!;
     expect(head!.verdict).toMatchObject({ text: `${winner.row.name} wins.`, swatch: expect.stringMatching(HEX) });
+    expect(head!.verdict!.swatch).toBe((layer as unknown as { fr: { inks: { main: string }[] } }).fr.inks[winner.slot].main); // (the ball's own colour)
     expect(head!.counter).toEqual({ value: String(flHouseHp(winner)), label: "health left" });
     expect(flHouseHp(winner)).toBeGreaterThan(0);
     expect(layer.verdictTitle).toBe(`${winner.row.name} wins.`); // (the page's status region hears it)

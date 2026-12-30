@@ -112,7 +112,10 @@ type Inner = { begin(view: FightLeagueView, o: FightLeagueRenderOptions): void; 
 const options = (o: Partial<FightLeagueRenderOptions> = {}): FightLeagueRenderOptions => ({ dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS, ...o });
 
 const engineOf = (query: string, seed: number): PhysicsEngine => {
-  const s = settingsFromSearchParams(new URLSearchParams(query));
+  // (a key a test adds to a query stands for the one it began with: a link reads the first)
+  const params = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(query)) params.set(key, value);
+  const s = settingsFromSearchParams(params);
   return createEngineForSettings(physicsConfigOfSettings(s, { width: 450, height: 450 }), "fightLeague", modeSettingsOfSettings(s), seed);
 };
 const step = (engine: PhysicsEngine) => {

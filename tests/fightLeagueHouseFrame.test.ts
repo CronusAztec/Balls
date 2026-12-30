@@ -1085,6 +1085,22 @@ describe("the painters' rules", () => {
     expect(a.chrome.ctx.calls.length).toBeLessThan(80);
   });
 
+  it("shows the lost ground of a sudden death as hatch with a bone line, and nothing of the old floor: no veil, no scar, no flash on the wall", () => {
+    vi.stubGlobal("document", fakeDocument());
+    for (const arena of ["square", "circle"]) {
+      const engine = engineOf(`${HEAVY}&flHp=5000&flT=4&flA=${arena}`);
+      const view = engine.getFightLeagueView();
+      run(engine, 7);
+      expect(view.field!.half).toBeLessThan(view.field!.fullHalf - 1);
+      Object.assign(view, { slowTimeUntil: Infinity, slowTimeTeam: 0 });
+      const { world } = frameOf(engine);
+      const lines = new Set(world.shapes.filter((s) => s.name === "stroke").map((s) => s.stroke));
+      expect(lines.has(CLIP.hatch) && lines.has(CLIP.bone), arena).toBe(true);
+      for (const old of ["#3b0d0d", "#0d9488"]) expect(world.shapes.map((s) => s.fill), arena).not.toContain(old);
+      for (const old of ["#ef4444", "#ccfbf1", "rgba(220, 38, 38, 0.5)"]) expect([...lines], arena).not.toContain(old);
+    }
+  });
+
   it("writes no name over the arena, in no format, unless the link asks for the tags", () => {
     vi.stubGlobal("document", fakeDocument());
     const tag = vi.spyOn(HouseBodies.prototype, "drawTag");

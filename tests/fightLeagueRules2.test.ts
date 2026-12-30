@@ -343,6 +343,20 @@ describe("heavy rules: somebody always wins", () => {
     expect([view.finished, view.story.upset]).toEqual([true, false]);
   });
 
+  it("tells the picture how far a forced winner's balancing makes a weapon reach, and 1 without one", () => {
+    const plain = fight({}, 2);
+    const rigged = fight({}, 2, { forcedWinner: 1 });
+    step(plain.engine, 60);
+    step(rigged.engine, 60);
+    for (const f of plain.view.fighters) expect(f.rigReach).toBe(1);
+    for (const f of rigged.view.fighters) {
+      if (f.team === 1) expect(f.rigReach).toBeGreaterThan(1);
+      else expect(f.rigReach).toBeLessThan(1);
+      expect(f.rigReach).toBeGreaterThanOrEqual(0.88);
+      expect(f.rigReach).toBeLessThanOrEqual(1.16);
+    }
+  });
+
   it("keeps the forced winner's word: every side, in a duel, teams, four ways, a series, a bracket and a boss run", { timeout: 120_000 }, () => {
     const formats: { fl: Partial<FightLeagueSettings>; sides: number }[] = [
       { fl: { fighters: ["mario", "sonic", "random", "random"] }, sides: 2 },

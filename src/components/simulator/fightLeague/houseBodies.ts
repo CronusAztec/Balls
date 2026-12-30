@@ -29,7 +29,8 @@ import type { FlFighterRow, FlLook } from "@/lib/physics/modes/fightLeagueRoster
 import { CLIP } from "@/lib/clipLook";
 import { clipFont } from "../clipType";
 import type { FlBodiesPainter } from "./bodies";
-import { flDrawnName, type FlFrame } from "./frame";
+import type { FlFrame } from "./frame";
+import { flHouseName } from "./house";
 import { mixColour, pigment, secondColour, type FlHouseInk } from "./houseColour";
 import { drawHouseSwings, drawStillWeapon, houseInk, housePath, houseRadius, layHousePath, type HousePath } from "./houseWeapons";
 import { TWO_PI } from "./sprites";
@@ -309,9 +310,10 @@ export class HouseBodies {
     ctx.lineJoin = "round";
     ctx.lineWidth = 24;
     ctx.strokeStyle = CLIP.ground;
-    ctx.strokeText(flDrawnName(f.row), 0, 0);
+    const name = flHouseName(view, f);
+    ctx.strokeText(name, 0, 0);
     ctx.fillStyle = CLIP.bone;
-    ctx.fillText(flDrawnName(f.row), 0, 0);
+    ctx.fillText(name, 0, 0);
     ctx.restore();
   }
 

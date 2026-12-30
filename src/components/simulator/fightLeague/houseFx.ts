@@ -851,7 +851,7 @@ const OVER_CREST = 1.45;
 
 /** How far a name tag reaches from the body it stands under, or over at the arena's foot (radii; 0: no tag. Its places are `HouseBodies.drawTag()`'s). */
 function tagReach(view: FightLeagueView, field: FlField, f: FlFighter, over: boolean): number {
-  if (view.settings.tags !== "on" && (view.settings.tags === "off" || view.fighters.length < 3)) return 0;
+  if (view.settings.tags !== "on") return 0; // (this look draws them only for who asked for them)
   const size = Math.max(0.5, (0.024 * field.sqSide) / Math.max(1e-6, field.dk || 1) / f.r);
   if (f.y + (1.2 + size) * f.r > field.cy + field.half !== over) return 0;
   return over ? 1.85 + 0.75 * size : 1.3 + size;

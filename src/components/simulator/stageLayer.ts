@@ -50,7 +50,7 @@ export function headKey(head: HeadFrame | null): string {
   if (!head) return "";
   const c = head.counter;
   const v = head.verdict;
-  return [head.hook, head.hookAlpha ?? 1, head.sub, c ? `${c.value}|${c.unit ?? ""}|${c.label ?? ""}|${c.swatch ?? ""}` : "", head.reserve ?? "", head.note, v ? `${v.text}|${v.swatch ?? ""}|${v.alpha ?? 1}` : "", head.tick ?? 0, head.locale ?? "", head.ink.text, head.ink.quiet].join("\n");
+  return [head.hook, (head.hookParts ?? []).map((p) => p.swatch ?? "").join("|"), head.hookAlpha ?? 1, head.sub, c ? `${c.value}|${c.unit ?? ""}|${c.label ?? ""}|${c.swatch ?? ""}` : "", head.reserve ?? "", head.note, v ? `${v.text}|${v.swatch ?? ""}|${v.alpha ?? 1}` : "", head.tick ?? 0, head.locale ?? "", head.ink.text, head.ink.quiet].join("\n");
 }
 
 export class StageLayer {

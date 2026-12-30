@@ -29,9 +29,8 @@
  *   lane `hits`) is the same object.
  * No clock, no random number, nothing allocated a frame.
  *
- * One reach is not drawn: with a forced winner the hit test's own balancing (`reachOf()` in fightLeague.ts) lengthens a melee weapon
- * and a breath by up to 16 % for the chosen side and shortens them by up to 12 % for the other. The view does not carry that
- * factor, so a rigged fight shows the weapon's plain reach, as every other look does.
+ * With a forced winner the hit test's own balancing lengthens a melee weapon and a breath for the chosen side and shortens them for
+ * the other (`reachOf()` in fightLeague.ts): `f.rigReach`, drawn here as it hits. The other looks show the plain reach.
  *
  * Order in a frame: `drawWeapons()` of every standing fighter under all bodies, `drawShields()` over them.
  */
@@ -1039,7 +1038,7 @@ const turn = (a: number) => a - TWO_PI * Math.round(a / TWO_PI);
 
 /** A weapon as it is drawn: its reach and size (radii) with the form's growth and a loaded giant hit in them. */
 const GIANT = 1.6;
-const reachOf = (f: FlFighter, w: FlWeaponState) => w.spec.reach * f.reachK * (f.giantLeft > 0 ? GIANT : 1);
+const reachOf = (f: FlFighter, w: FlWeaponState) => w.spec.reach * f.reachK * f.rigReach * (f.giantLeft > 0 ? GIANT : 1);
 const sizeOf = (f: FlFighter, w: FlWeaponState) => w.spec.size * f.sizeK * (f.giantLeft > 0 ? GIANT : 1);
 
 /** The angle the rules have a weapon at: a loaded blade's place on its orbit, the way a ball that is its own weapon goes, else the weapon's own – the winner's head still turns in the classic finale. */
@@ -1110,7 +1109,7 @@ export function drawHouseSwings(ctx: CanvasRenderingContext2D, fr: FlFrame, view
       const i = f.slot * WEAPONS + j;
       k.past.note(i, fr.now, w.angle);
       const orbit = kind === "hammer" || kind === "chain";
-      if (!shown || w.thrown >= 0 || fr.now < f.disarmedUntil || !Number.isNaN(fr.pose[f.slot])) continue;
+      if (!shown || away(view, w) || fr.now < f.disarmedUntil || !Number.isNaN(fr.pose[f.slot])) continue;
       if (!orbit && !(kind === "sword" ? w.sweepT > 0 : w.swingT >= 0)) continue;
       const back = Math.max(-WEDGE_MAX, Math.min(WEDGE_MAX, k.past.turned(i, fr.now, orbit ? ORBIT_BACK_MS : SWEEP_BACK_MS)));
       if (Math.abs(back) < WEDGE_MIN) continue;
@@ -1216,7 +1215,7 @@ export class HouseWeapons {
   drawShields(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, x: number, y: number): number {
     let n = 0;
     for (const w of f.weapons) {
-      if (w.spec.kind !== "shield" || w.thrown >= 0) continue;
+      if (w.spec.kind !== "shield" || away(view, w)) continue;
       const kit = kitOf(this.kits, fr, f, w, "shield", 0, 0);
       put(ctx, kit, tonesOf(fr, f, fr.now < f.disarmedUntil || fr.now < w.guardUntil), x, y, angleOf(fr, view, f, w), houseRadius(fr, view, f), 0, 1, false);
       n++;
@@ -1309,7 +1308,7 @@ const TONGUES = [0.66, 0.58, 0.74] as const;
 /** A breath: one flat flame of three tongues and a lighter one in it, from the jaws to the end of the rules' reach and inside their cone. */
 function drawFlame(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, w: FlWeaponState, x: number, y: number, r: number, angle: number): void {
   if (!(fr.now >= w.inhaleUntil && fr.now < w.onUntil) || fr.now < f.disarmedUntil) return;
-  const range = (1 + w.spec.reach * f.reachK) * r;
+  const range = (1 + w.spec.reach * f.reachK * f.rigReach) * r;
   const half = (0.5 * w.spec.spread * Math.PI) / 180;
   const live = Math.min(1, (fr.now - w.inhaleUntil) / FLAME_MS, (w.onUntil - fr.now) / FLAME_MS);
   const beat = fr.still ? 0 : Math.floor(fr.now / 80) % 3;
@@ -1387,18 +1386,19 @@ function drawAim(ctx: CanvasRenderingContext2D, color: string, x: number, y: num
   ctx.restore();
 }
 
+/** Whether `w` is on its way: thrown, and still in the air. (A match that is decided puts out every shot: the weapon is in the hand again.) */
+const away = (view: FightLeagueView, w: FlWeaponState) => w.thrown >= 0 && !!view.projectiles[w.thrown]?.active;
+
 /** One swung weapon; 1 when it was drawn (a thrown hammer leaves the hand empty). */
 function drawSwung(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponState, kind: HouseSwung, x: number, y: number, r: number, tones: HouseTones, kits: (Kit | undefined)[]): number {
   const s = w.spec;
   const reach = reachOf(f, w);
   const size = sizeOf(f, w);
-  if (w.thrown >= 0) {
+  if (away(view, w)) {
     if (s.kind !== "chain") return 0;
     const p = view.projectiles[w.thrown];
-    if (p?.active) {
-      drawTaut(ctx, x, y, p.x, p.y, r, tones);
-      return 1;
-    }
+    drawTaut(ctx, x, y, p.x, p.y, r, tones);
+    return 1;
   }
   const worn = kind === "fist" || kind === "boot" || kind === "claws";
   const kit = kitOf(kits, fr, f, w, kind, worn ? 1 + 1.6 * size : 1 + reach, size);

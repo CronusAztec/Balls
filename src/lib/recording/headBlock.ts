@@ -850,7 +850,7 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, frame: 
           say(part.text, g.x0 + words, y);
         });
       });
-    } else for (let i = 0; i < lay.lines.length; i++) say(lay.lines[i], i === 0 ? x : g.x0, first + i * step);
+    } else for (let i = 0; i < lay.lines.length; i++) say(lay.lines[i], i === 0 || head.verdict?.slide ? x : g.x0, first + i * step); // (--- heavy-rules --- a fight's: the names stand under each other, clear of the square)
     top = Math.min(top, first - 0.76 * lay.size);
     if (head.sub && !lay.verdict) {
       // the quiet line over the hook's first line: on two lines when one does not hold it, the last nearest the hook
