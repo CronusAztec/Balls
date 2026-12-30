@@ -5429,6 +5429,7 @@
   },
   "Publish": {
     "intro": "Comparte el clip terminado en TikTok, Instagram y YouTube con el menú de compartir o una descarga. Para enviarlo con un clic, conecta tus cuentas a través de un relay o, en YouTube, con tu propio ID de cliente de Google.",
+    "guide": "Guía: qué dicen las plataformas, con fuentes",
     "noClip": "Todavía no hay clip. Graba un vídeo, haz una exportación rápida, un lote o el render del planificador de clips – cada clip terminado aparece aquí – o elige un archivo de vídeo.",
     "sources": {
       "recording": "Grabación",

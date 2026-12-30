@@ -5429,6 +5429,7 @@
   },
   "Publish": {
     "intro": "Share the finished clip to TikTok, Instagram and YouTube with the share sheet or a download. To send in one click, connect accounts through a relay, or your own Google client ID for YouTube.",
+    "guide": "Guide: what the platforms say, with sources",
     "noClip": "No clip yet. Record a video, run a fast export, a batch or the clip planner's render – every finished clip lands here – or choose a video file.",
     "sources": {
       "recording": "Recording",

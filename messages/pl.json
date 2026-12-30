@@ -5429,6 +5429,7 @@
   },
   "Publish": {
     "intro": "Udostępnij gotowy klip na TikToku, Instagramie i YouTube przez arkusz udostępniania lub pobranie. Aby wysyłać jednym kliknięciem, połącz konta przez relay albo, dla YouTube, własny identyfikator klienta Google.",
+    "guide": "Poradnik: co mówią platformy, ze źródłami",
     "noClip": "Nie ma jeszcze klipu. Nagraj wideo, uruchom szybki eksport, serię albo renderowanie planera klipów – każdy gotowy klip trafia tutaj – lub wybierz plik wideo.",
     "sources": {
       "recording": "Nagranie",

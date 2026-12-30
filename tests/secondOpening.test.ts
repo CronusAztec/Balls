@@ -151,7 +151,14 @@ describe("the words of it", () => {
       expect(messages.FastExport.resultOther.length).toBeLessThanOrEqual(32);
       expect(messages.FastExport.resultOpening).toContain("{line}");
       expect(messages.Controls.clipHookOther.trim()).toBeTruthy();
+      expect(messages.Publish.guide.trim()).toBeTruthy();
     }
     expect(new Set(Object.values(LOCALES).map((m) => m.FastExport.resultOther)).size).toBe(3);
+  });
+
+  it("Publish links the guide once, in a tab of its own: the block's clips live in the page's memory", () => {
+    const publish = read("src/components/simulator/sections/PublishSection.tsx");
+    expect(publish.match(/"\/tiktok-ball-videos"/g)).toHaveLength(1);
+    expect(publish).toMatch(/<a href=\{pageUrl\(locale, "\/tiktok-ball-videos"\)\} target="_blank" rel="noopener"/);
   });
 });

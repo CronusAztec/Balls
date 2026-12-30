@@ -17,7 +17,7 @@ import { postNotes, tiktokMarkNote } from "@/lib/publish/notes"; // --- post-kit
 import { defaultDraft, madeClipWords, type ClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (madeClipWords)
 import { FEW_HASHTAG_PLATFORMS, POST_RULES, PUBLISH_PLATFORMS, VISIBILITIES, type PublishPlatform, type Visibility } from "@/lib/publish/platforms";
 import { copyText, downloadBlob } from "@/lib/publish/share"; // --- copy-words --- · --- post-kit --- (downloadBlob)
-import { SITE_NAME } from "@/lib/site";
+import { SITE_NAME, pageUrl /* --- sourced-guide --- */ } from "@/lib/site";
 import { getDesktop, isDesktopApp } from "@/lib/desktop/bridge"; // --- desktop-exe --- · --- clip-editor --- (getDesktop: in the Windows app the cut is saved to the Library)
 import { gate } from "@/lib/billing/unlock"; // --- paywall-gate --- Publish sends videos: a Pro feature (a free visitor gets the Unlock dialog)
 import LockBadge from "@/components/billing/LockBadge"; // --- paywall-gate ---
@@ -661,7 +661,13 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
         {t("publish")}
         <Tooltip text={t("publishTip")} />
       </span>
-      <p className="text-xs text-ink-3 leading-snug">{p("intro")}</p>
+      <p className="text-xs text-ink-3 leading-snug">
+        {p("intro")}{" "}
+        {/* --- sourced-guide --- (in a tab of its own: the block's clips live in this page's memory) */}
+        <a href={pageUrl(locale, "/tiktok-ball-videos")} target="_blank" rel="noopener" className="text-link" data-testid="publish-guide">
+          {p("guide")}
+        </a>
+      </p>
 
       <ClipCard s={s} clip={clip} p={p} t={t} games={games} />
 
