@@ -22,7 +22,7 @@ import { playFightEvent } from "@/lib/audio/flDispatch";
 import { unzip } from "@/lib/recording/unzip";
 import { zipStore } from "@/lib/recording/zip";
 import { ToneGenerator } from "@/lib/audio/toneGenerator";
-import { FL_STRUCK_LUFS, flStruckTier } from "@/lib/audio/flStruck"; // --- struck ---
+import { FL_STRUCK_LUFS, FL_STRUCK_VERDICT_AFTER, flStruckTier } from "@/lib/audio/flStruck"; // --- struck ---
 import { FL_STRUCK_LEVELS } from "@/lib/audio/flStruckLevels";
 import { FL_STRUCK_MATERIALS, FL_STRUCK_VARIANTS, FL_STRUCK_WEIGHTS, flStruckBlow, flStruckPitch, flStruckRows } from "@/lib/audio/flStruckRecipes";
 import { FL_STRUCK_ROOM_SEC, flStruckRoom } from "@/lib/audio/flStruckRoom";
@@ -1048,6 +1048,62 @@ describe("the struck set in a fight (fightLeague.ts, flStruck.ts)", () => {
     expect(struck({ flCue: "match", flRow: "finalKo", flId: "loki" }).voices[0].recipe).toMatch(/^last\(/);
   });
 
+  // (the weapon's change, an ability's rise and the end)
+  it("clangs twice, 60 ms apart, on the step a weapon grows – in this set alone", { timeout: 60_000 }, () => {
+    const engine = fightEngine({ ...HEAVY_DUEL, fighters: ["thor", "goku"] } as Partial<FightLeagueSettings>, 11);
+    const v = engine.getFightLeagueView();
+    const form = v.fighters.map((f) => f.form);
+    let grown = 0;
+    while (!v.finished && engine.getElapsedMs() < 90_000) {
+      engine.update(STEP, 0);
+      const events = engine.consumeSoundEvents().filter((e) => e.flCue === "grow");
+      const changed = v.fighters.filter((f, i) => f.form > form[i]);
+      expect(events.map((e) => [e.flFighter, e.flForm]).sort()).toEqual(changed.map((f) => [f.slot, f.form]).sort());
+      for (const f of v.fighters) form[f.slot] = f.form;
+      for (const e of events) {
+        const [voice] = struck(e).voices;
+        expect(voice.delay).toBe(0);
+        // thor's hammer rings as steel, goku's hands duller; both strike again at 60 ms
+        expect(voice.recipe).toMatch(e.flFighter === 0 ? /^growSteel\(300\) .* x2\/60 .* @60$/ : /^growBody\(280\) .* x2\/60 .* @60$/);
+        for (const set of SETS) expect(resolveFlSound(e, NO_FL_CLIPS, set)!.voices.length).toBe(0);
+        grown++;
+      }
+    }
+    expect(grown).toBeGreaterThanOrEqual(3);
+  });
+
+  it("rises once, low, while an ability's ring closes, and ends on the last blow alone: no call, no fanfare, no chord, then the verdict", { timeout: 60_000 }, () => {
+    const events = play(fightEngine({ ...HEAVY_DUEL, fighters: ["thor", "loki"] } as Partial<FightLeagueSettings>, 11));
+    const rise = events.filter((t) => t.ev.flCue === "telegraph").map((t) => struck(t.ev).voices);
+    expect(rise.length).toBeGreaterThan(0);
+    for (const voices of rise) expect(voices.map((v) => v.recipe!.split("(")[0])).toEqual(["rise"]);
+    const at = events.find((t) => t.ev.flCue === "blow" && t.ev.flKo === 2)!.ms;
+    const end = events.filter((t) => t.ms >= at - 1e-6);
+    const heard = (from: Timed[]) => from.flatMap((t) => (t.ev.flCue ? struck(t.ev).voices : []).map((v) => v.recipe!.split("(")[0]));
+    // (an ability whose release is that very blow sounds with it, ducked)
+    expect(heard(end.filter((t) => t.ms < at + 1e-6)).filter((r) => r !== "release")).toEqual(["last"]);
+    expect(heard(end.filter((t) => t.ms > at + 1e-6))).toEqual(["verdict"]);
+    // the verdict waits for the blow to be gone, and stands under it
+    const win = struck(end.find((t) => t.ev.flRow === "win")!.ev).voices[0];
+    expect(win.after).toBe(FL_STRUCK_VERDICT_AFTER);
+    expect(win.recipe).toMatch(/ @250/);
+    // the chord under the card: gone with this set, there with every other
+    expect(end.some((t) => t.ev.loop === "chord")).toBe(false);
+    const other = play(fightEngine({ ...HEAVY_DUEL, sound: "signature", fighters: ["thor", "loki"] } as unknown as Partial<FightLeagueSettings>, 11));
+    expect(other.some((t) => t.ev.loop === "chord")).toBe(true);
+    // and every other cue is the same, whatever the set
+    expect(cues(other).map(cueKey)).toEqual(cues(events).map(cueKey));
+    for (const ev of cues(events)) if (ev.flCue === "announcer") expect(struck(ev).voices.length).toBe(0);
+  });
+
+  it("keeps the verdict for a series' last game", { timeout: 60_000 }, () => {
+    const events = play(fightEngine({ ...HEAVY_DUEL, bestOf: 3, fighters: ["batman", "joker"] } as Partial<FightLeagueSettings>, 5), 120_000);
+    const heard = cues(events).flatMap((e) => struck(e).voices).map((v) => v.recipe!.split("(")[0]);
+    expect(heard.filter((r) => r === "last").length).toBeGreaterThanOrEqual(2);
+    expect(heard.filter((r) => r === "verdict").length).toBe(1);
+    expect(heard[heard.length - 1]).toBe("verdict");
+  });
+
 });
 
 describe("the struck set in the mixer", () => {
@@ -1094,6 +1150,16 @@ describe("the struck set in the mixer", () => {
     const starts = [...g.graph.sources.slice(from[0]).map((s) => s.startArgs[0]), ...g.graph.oscillators.slice(from[1]).map((o) => o.startAt)];
     expect(starts.length).toBeGreaterThan(2);
     for (const at of starts) expect(at).toBeCloseTo(1.5, 6);
+  });
+
+  it("holds the verdict until the last blow has rung out", async () => {
+    const g = await tone("struck");
+    g.tone.playFightCue(cue({ flCue: "blow", flFighter: 0, flId: "thor", flWeapon: "hammer", flShare: 0.2, flKo: 2, flVariant: 0 }));
+    const from = [g.graph.sources.length, g.graph.oscillators.length];
+    g.tone.playFightCue(cue({ flCue: "match", flRow: "win", flFighter: 0, flId: "thor" }));
+    const starts = [...g.graph.sources.slice(from[0]).map((s) => s.startArgs[0]), ...g.graph.oscillators.slice(from[1]).map((o) => o.startAt)];
+    expect(starts.length).toBeGreaterThan(4);
+    expect(Math.min(...starts)).toBeCloseTo(1 + FL_STRUCK_VERDICT_AFTER, 6);
   });
 });
 
@@ -1167,6 +1233,76 @@ describe("fight league sound rendered in Chromium", () => {
         // --- ai-guard --- JBL_REQUIRE_BROWSER=1 (the core guard sets it) makes a missing Chromium a failure, never a silent skip
         if (process.env.JBL_REQUIRE_BROWSER === "1") throw new Error(`JBL_REQUIRE_BROWSER=1: Chromium did not start for the rendered fight sound checks: ${String(err)}`);
         console.warn("Chromium is not available – the rendered fight sound checks are skipped:", err);
+        return ctx.skip();
+      }
+      throw err;
+    } finally {
+      await browser?.close();
+    }
+  });
+
+  // --- struck ---
+  it("plays the struck set as loud as its classes say: movement, light, heavy, last, a silence, then the verdict – and clips nothing", { timeout: 120_000 }, async (ctx) => {
+    let browser: import("playwright").Browser | null = null;
+    try {
+      const esbuild = await import("esbuild");
+      const bundle = await esbuild.build({
+        stdin: { contents: 'import { ToneGenerator } from "@/lib/audio/toneGenerator"; import { loudestWindow } from "@/lib/audio/flPhoneLoudness"; window.flTone = { ToneGenerator, loudestWindow };', resolveDir: ROOT, loader: "ts" },
+        bundle: true, write: false, format: "iife", platform: "browser", target: "es2020", logLevel: "error",
+        alias: { "@": path.join(ROOT, "src") },
+        define: { "process.env.NEXT_PUBLIC_BASE_PATH": '""', "process.env.NEXT_PUBLIC_SITE_URL": '""', "process.env.NEXT_PUBLIC_SITE_DOMAIN": '""', "process.env.NODE_ENV": '"production"' },
+      });
+      const { chromium } = await import("playwright");
+      browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+      const page = await browser.newPage();
+      await page.setContent("<!doctype html><html><body></body></html>");
+      await page.addScriptTag({ content: bundle.outputFiles[0].text });
+      const rows = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const lib = (window as any).flTone;
+        const out: { weapon: string; levels: Record<string, number>; peak: number; onsetMs: number }[] = [];
+        for (const [id, flWeapon] of [["cloud", "sword"], ["thor", "hammer"], ["ryu", "fists"], ["wolverine", "claws"], ["jinx", "gun"], ["harrypotter", "wand"], ["walterwhite", "bomb"]]) {
+          const rate = 48000;
+          const off = new OfflineAudioContext(2, 7 * rate, rate);
+          const clock = { t: 0 };
+          const tone = new lib.ToneGenerator();
+          tone.setFightSoundSettings({ set: "struck", announcer: true });
+          const twin = await tone.createOfflineTwin(off, () => clock.t);
+          const base = { type: "hit", wallIndex: 0, melody: false, flFighter: 0, flId: id, flWeapon };
+          const cues: [number, object][] = [[1, { flCue: "swing" }], [2, { flCue: "blow", flShare: 0.06, flVariant: 0 }], [3, { flCue: "blow", flShare: 0.2, flVariant: 1 }], [4, { flCue: "blow", flShare: 0.2, flKo: 2, flVariant: 2 }], [4.02, { flCue: "match", flRow: "win" }]];
+          for (const [t, ev] of cues) {
+            clock.t = t;
+            twin.playFightCue({ ...base, ...ev });
+          }
+          const buf = await off.startRendering();
+          const ch = [buf.getChannelData(0), buf.getChannelData(1)];
+          const at = (from: number, to: number, full = false) => lib.loudestWindow(ch.map((c) => c.slice(Math.round(from * rate), Math.round(to * rate))), rate, full);
+          let peak = 0;
+          for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v));
+          let first = Math.round(2.9 * rate);
+          while (first < 4 * rate && Math.abs(ch[0][first]) < 0.01) first++;
+          out.push({ weapon: flWeapon, levels: { move: at(1, 1.9), light: at(2, 2.9), heavy: at(3, 3.9), last: at(4, 4.7), gap: at(4.55, 4.78), verdict: at(4.79, 6.9), lastFull: at(4, 4.7, true), verdictFull: at(4.79, 6.9, true) }, peak, onsetMs: (1000 * first) / rate - 3000 });
+        }
+        return out;
+      });
+      expect(rows.length).toBe(7);
+      for (const r of rows) {
+        const l = r.levels;
+        const line = `${r.weapon} ${JSON.stringify(l)} peak ${r.peak} onset ${r.onsetMs}`;
+        expect(l.light - l.move, line).toBeGreaterThan(3);
+        expect(l.heavy - l.light, line).toBeGreaterThan(4);
+        expect(l.last - l.heavy, line).toBeGreaterThan(4);
+        expect(l.last - l.verdict, line).toBeGreaterThan(5);
+        expect(l.lastFull - l.verdictFull, line).toBeGreaterThan(4); // (and on headphones)
+        expect(l.gap, line).toBeLessThan(l.verdict - 20);
+        expect(r.peak, line).toBeLessThan(0.98);
+        // (the limiter of the master bus looks ahead 6 ms, on every sound alike)
+        expect(r.onsetMs >= 0 && r.onsetMs < 12, line).toBe(true);
+      }
+    } catch (err) {
+      if (!browser) {
+        if (process.env.JBL_REQUIRE_BROWSER === "1") throw new Error(`JBL_REQUIRE_BROWSER=1: Chromium did not start for the struck set's rendered check: ${String(err)}`);
+        console.warn("Chromium is not available – the struck set's rendered check is skipped:", err);
         return ctx.skip();
       }
       throw err;

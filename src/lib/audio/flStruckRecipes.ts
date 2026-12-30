@@ -174,8 +174,8 @@ export const FL_STRUCK_MARKS = {
   growSteel: "growSteel(300) wn bp2700q.9 lp6000 d10 p.26 x2/60 + bar 494 [.15/170 .09/110 .035/60] + bar 392 [.2/235 .11/150 .04/80] @60",
   growBody: "growBody(280) pn bp1500q.8 d10 p.4 x2/60 + tri 440>415/40 lp2000 e1/150 p.26 + tri 349>330/40 lp2000 e1/215 p.32 @60",
   /** The verdict: two low struck notes, a falling fifth. A draw, the clock at its end: the lower one alone. */
-  verdict: "verdict(1060) bar R*0.75 [.2/520 .035/200] + sin R*1.5 e2/260 p.07 + pn bp700q.8 d14 p.25 + bar R*0.5 [.26/800 .045/280] @250 + sin R e2/520 p.13 @250 + pn bp600q.8 d16 p.28 @250",
-  note: "note(810) bar R*0.5 [.26/800 .045/280] + sin R e2/520 p.13 + pn bp600q.8 d16 p.28",
+  verdict: "verdict(1000) bar R*0.75 [.13/480 .05/200] + sin R*1.5 e2/340 p.14 + sin R*2.25 e2/160 p.05 + pn bp900q.8 d14 p.25 + bar R*0.5 [.12/740 .06/280] @250 + sin R e2/620 p.2 @250 + sin R*1.5 e2/300 p.07 @250 + pn bp800q.8 d16 p.28 @250",
+  note: "note(750) bar R*0.5 [.12/740 .06/280] + sin R e2/620 p.2 + sin R*1.5 e2/300 p.07 + pn bp800q.8 d16 p.28",
   /** The classic opening's card and its count, the clock's last seconds, a round. */
   count: "count(70) wn bp1800q1 lp5000 d7 p.3 + sin 523>494/30 e1/68 p.3",
   /** A power that stays on: a low bed of air, held. */

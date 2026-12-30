@@ -6346,6 +6346,9 @@ export class FightLeagueMode implements GameMode {
     if (step < f.form) return;
     this.setForm(f, step);
     f.formMs = now;
+    // --- struck --- its own cue, on the step the picture starts from (`formMs`)
+    const w = f.weapons[0];
+    this.snd.urgentCue(this.cue(f, "grow", { flVariant: step, flWeapon: w?.spec.kind, flStyle: w && w.spec.style !== "plain" ? w.spec.style : undefined }));
   }
 
   /**
@@ -7066,6 +7069,7 @@ export class FightLeagueMode implements GameMode {
     const v = this.view;
     if (this.sndEndChord || !v.finished || ctx.getElapsedMs() < flHoldStartMs(v) - 1e-6) return;
     this.sndEndChord = true;
+    if (v.settings.sound === "struck") return; // --- struck --- (two struck notes are the verdict of that set)
     ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "chord", frequency: FL_END_CHORD_HZ, level: 1, melody: false, ringVoice: "extra" });
   }
 
@@ -7995,7 +7999,7 @@ export class FightLeagueMode implements GameMode {
         call("draw");
         break;
       case FB_WIN:
-        match("win", f, chord());
+        match("win", f, v.rules === "heavy" && !v.finished ? { ...chord(), flVariant: 1 } : chord()); // (--- struck --- 1: a game of a show that goes on)
         call("wins", 0.3);
         break;
       case FB_PERFECT:
