@@ -9,15 +9,16 @@ import pl from "../messages/pl.json";
 import es from "../messages/es.json";
 import type { Translate } from "@/components/simulator/ControlPrimitives";
 import FightLeagueSection from "@/components/simulator/sections/FightLeagueSection";
-import { FL_GROUPS, FL_GROUP_IDS, FL_GROUP_LABELS, FL_UNGROUPED, FL_WEAPON_WORDS, flGroupFighters, flGroupOfValue, flGroupRandoms, flSwapPatch, flWeaponWords } from "@/components/simulator/sections/fightLeaguePanel";
+import { FL_FORMATS, FL_GROUPS, FL_GROUP_IDS, FL_GROUP_LABELS, FL_MATCHUPS, FL_UNGROUPED, FL_WEAPON_WORDS, flCardName, flDeal, flFormatOf, flFormatPatch, flGroupFighters, flGroupOfValue, flGroupRandoms, flHoldsMatchup, flMatchPatch, flMatchupPatch, flPresetRowPatch, flRulesPatch, flSwapPatch, flWeaponWords } from "@/components/simulator/sections/fightLeaguePanel";
 import { isFlSlotValue, flRandomToken } from "@/lib/physics/modes/fightLeague";
-import { FL_BY_ID, FL_DIVISIONS, FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flFold, searchFighters } from "@/lib/physics/modes/fightLeagueSearch";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 
 /*
  * --- fight-panel --- The Fight League panel: its fighters (the groups of the picker, the words for the weapons, the search in
- * the panel's own language, the swap). The pictures are drawn by `drawFighterStill()` (tests/houseBodies.test.ts).
+ * the panel's own language, the swap), its formats and its matchups. The pictures are drawn by `drawFighterStill()` (tests/houseBodies.test.ts).
  */
 
 // The components are compiled with the classic JSX transform here (tsconfig keeps JSX for Next): React must be global.
@@ -116,5 +117,93 @@ describe("the fighters of the panel", () => {
     const teams = fight({ flMatch: "2v2", flFighterA: "thor", flFighterB: "hulk", flFighterC: "batman", flFighterD: "joker" });
     expect(flSwapPatch(teams)).toMatchObject({ flFighterA: "batman", flFighterB: "joker", flFighterC: "thor", flFighterD: "hulk" });
     expect(flSwapPatch(fight({ flMatch: "ffa4" }))).toEqual({});
+  });
+});
+
+/** The page's random numbers, in a fixed order. */
+const dice = (seed: number) => () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+
+describe("the four formats", () => {
+  it("write the whole row under the heavy rules, and only the match under the classic ones", () => {
+    const heavy = { flRules: "heavy" } as const;
+    expect(flFormatPatch("duel", heavy)).toEqual({ flMatch: "1v1", flBestOf: 1, flHp: 140, ballRadius: 12 });
+    // (the pairs of a best of three are balanced at exactly this health, in the square)
+    expect(flFormatPatch("series", heavy)).toEqual({ flMatch: "1v1", flBestOf: 3, flHp: 70, ballRadius: 12, flArena: "square" });
+    expect(flFormatPatch("team", heavy)).toEqual({ flMatch: "2v2", flBestOf: 1, flHp: 170, ballRadius: 10 });
+    expect(flFormatPatch("ffa", heavy)).toEqual({ flMatch: "ffa4", flBestOf: 1, flHp: 170, ballRadius: 10 });
+    for (const f of FL_FORMATS) {
+      expect(flFormatOf(fight(flFormatPatch(f, heavy)))).toBe(f);
+      expect(Object.keys(flFormatPatch(f, { flRules: "classic" })).sort()).toEqual(["flBestOf", "flMatch"]);
+    }
+    expect([flFormatOf(fight({ flMatch: "3v3" })), flFormatOf(fight({ flMatch: "1v1", flBestOf: 5 })), flFormatOf(fight({ flMatch: "bracket" }))]).toEqual([null, null, null]);
+  });
+
+  it("give a bracket and a boss rush their own health under the heavy rules, and a change of rules the values it plays with", () => {
+    const heavy = fight({ flRules: "heavy", flHp: 140, ballRadius: 12 });
+    expect(flMatchPatch("bracket", heavy)).toEqual({ flMatch: "bracket", flHp: 40, ballRadius: 12, flBracketSize: 4 });
+    expect(flMatchPatch("boss", heavy)).toEqual({ flMatch: "boss", flFighterA: "gerald", flHp: 40, ballRadius: 12, flBossWaves: 4 });
+    expect(flMatchPatch("1v1", { ...heavy, flHp: 200 })).toEqual({ flMatch: "1v1" });
+    expect(flMatchPatch("3v3", fight())).toEqual({ flMatch: "3v3" });
+    expect(flRulesPatch("heavy", fight())).toEqual({ flRules: "heavy", flHp: 140, ballRadius: 12 });
+    const plain = defaultSettings("fightLeague");
+    expect(flRulesPatch("classic", heavy)).toEqual({ flRules: "classic", flHp: plain.flHp, ballRadius: plain.ballRadius });
+    // a preset of the gallery keeps its own size, and the health on the page while its match stays
+    const bracket = FL_PRESETS.find((p) => p.id === "marvel-8")!;
+    expect(flPresetRowPatch(bracket, heavy)).toMatchObject({ flMatch: "bracket", flHp: 40, flBracketSize: 8 });
+    expect(flPresetRowPatch(FL_PRESETS[0], { ...heavy, flHp: 200 })).not.toHaveProperty("flHp");
+  });
+});
+
+describe("the matchups", () => {
+  it("are nine, each of one division, and keep the best of three on the page", () => {
+    expect(FL_MATCHUPS).toHaveLength(9);
+    for (const pair of FL_MATCHUPS) {
+      expect(row(pair[0]).division, pair.join()).toBe(row(pair[1]).division);
+      expect(Object.keys(FL2_SERIES_PAIRS), pair.join()).toContain(pair.join("|"));
+    }
+    const series = fight({ flRules: "heavy", ...flFormatPatch("series", { flRules: "heavy" }) });
+    const met = { ...series, ...flMatchupPatch(["vader", "luke"], series) };
+    expect(met).toMatchObject({ flFighterA: "vader", flFighterB: "luke", flBestOf: 3, flHp: 70 });
+    expect(flHoldsMatchup(["vader", "luke"], met)).toBe(true);
+    expect(flHoldsMatchup(["vader", "luke"], { ...met, ...flSwapPatch(met) })).toBe(true);
+    const four = fight({ flRules: "heavy", ...flFormatPatch("ffa", { flRules: "heavy" }) });
+    expect(flMatchupPatch(["hulk", "ironman"], four)).toMatchObject({ flMatch: "1v1", flBestOf: 1, flHp: 140, ballRadius: 12 });
+  });
+
+  it("show on small cards the name a fighter goes by", () => {
+    expect(["luke", "vader", "obiwan", "captainamerica", "thor"].map((id) => flCardName(row(id)))).toEqual(["Luke", "Vader", "Obi-Wan", "Captain America", "Thor"]);
+  });
+
+  it("are replaced by the gallery with See all, and the block says which format is on", () => {
+    const html = panel(fight({ flMatch: "1v1" }));
+    expect((html.match(/data-testid="fl-matchup-/g) ?? []).length).toBe(9);
+    expect(html).toContain('data-testid="fl-see-all"');
+    expect(html).not.toContain('data-testid="fl-preset-card-');
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-testid="fl-format-duel"/);
+    expect((panel(fight(), { search: "flPresetGallery" }).match(/data-testid="fl-preset-card-/g) ?? []).length).toBe(FL_PRESETS.length);
+  });
+});
+
+describe("Surprise me", () => {
+  it("deals fighters of one division for the format on the page, never the ones on it", () => {
+    for (const rules of ["classic", "heavy"] as const) {
+      for (const format of FL_FORMATS) {
+        const s = fight({ flRules: rules, ...flFormatPatch(format, { flRules: rules }), flFighterA: "thor", flFighterB: "loki" });
+        const roll = dice(7);
+        for (let i = 0; i < 60; i++) {
+          const patch = flDeal(s, roll);
+          const after = { ...s, ...patch };
+          const ids = [after.flFighterA, after.flFighterB, after.flFighterC, after.flFighterD].slice(0, format === "team" || format === "ffa" ? 4 : 2);
+          expect(flFormatOf(after), format).toBe(format);
+          expect(new Set(ids).size, ids.join()).toBe(ids.length);
+          expect(new Set(ids.map((id) => row(id).division)).size, ids.join()).toBe(1);
+          expect(ids.join()).not.toBe("thor,loki");
+          expect(after.flHp).toBe(s.flHp);
+          if (rules === "heavy" && format === "series") expect(Object.keys(FL2_SERIES_PAIRS)).toContain(ids.join("|"));
+          else if (rules === "heavy") expect(ids.filter((id) => id === "mario" || id === "captainamerica")).toEqual([]);
+        }
+      }
+    }
+    expect(flFormatOf({ ...fight(), ...flDeal(fight({ flMatch: "boss" }), dice(3)) })).toBe("duel");
   });
 });

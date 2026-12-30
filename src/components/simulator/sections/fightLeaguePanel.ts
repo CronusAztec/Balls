@@ -1,11 +1,15 @@
-import type { SimulatorSettings } from "@/lib/settings";
-import type { FlMatch } from "@/lib/physics/modes/fightLeague";
-import { FL_BY_ID, FL_CONFERENCES, FL_DIVISIONS, FL_ROSTER, fightersOf, weaponOf, type FlConference, type FlDivision, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
+import type { FlMatch, FlRules } from "@/lib/physics/modes/fightLeague";
+import { FL_BY_ID, FL_CONFERENCES, FL_DIVISIONS, FL_ROSTER, fightersOf, weaponOf, type FlConference, type FlDivision, type FlFighterRow, type FlPreset } from "@/lib/physics/modes/fightLeagueRoster";
+import { FL2_SERIES_HP, FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
+import { flBestOfGames } from "@/lib/physics/modes/fightLeagueShow";
 import { houseHeldOf, houseSwungOf } from "../fightLeague/houseWeapons";
+import { flPresetPatch } from "./fightLeaguePresetMatch";
 
 /*
  * --- fight-panel --- What the Fight League panel shows, without React (the section, the picker and the tests share it): the
- * seven groups of the fighter picker, and the word for what a fighter carries. A word follows the drawing (houseWeapons.ts),
+ * seven groups of the fighter picker, the word for what a fighter carries, the four formats, the nine matchups, and the patches
+ * their buttons write. A word follows the drawing (houseWeapons.ts),
  * not the kind of the rules: a fighter whose hand throws light has an energy shot, not a "gun". The words themselves are the
  * messages `FightLeague.weapon_<id>`; the pictures come from `drawFighterStill()`.
  */
@@ -107,4 +111,106 @@ export function flSwapPatch(s: SimulatorSettings): Partial<SimulatorSettings> {
     }
   });
   return patch as Partial<SimulatorSettings>;
+}
+
+/* ------------------------------------------------------------------ the formats */
+
+/** The four format buttons (their words: `Controls.flPresetFormat_<id>`). The other matches stay under More fight settings. */
+export const FL_FORMATS = ["duel", "series", "team", "ffa"] as const;
+export type FlFormat = (typeof FL_FORMATS)[number];
+const FORMAT_MATCH: Readonly<Record<FlFormat, { flMatch: FlMatch; flBestOf: number }>> = { duel: { flMatch: "1v1", flBestOf: 1 }, series: { flMatch: "1v1", flBestOf: 3 }, team: { flMatch: "2v2", flBestOf: 1 }, ffa: { flMatch: "ffa4", flBestOf: 1 } };
+
+/** The format the settings hold (null: one that has no button). */
+export function flFormatOf(s: Pick<SimulatorSettings, "flMatch" | "flBestOf">): FlFormat | null {
+  if (s.flMatch === "2v2") return "team";
+  if (s.flMatch === "ffa4") return "ffa";
+  if (s.flMatch !== "1v1") return null;
+  const games = flBestOfGames(s.flBestOf);
+  return games === 1 ? "duel" : games === 3 ? "series" : null;
+}
+
+/**
+ * What a match needs under a set of rules, so that a clip of it lasts 11 to 30 s: health, ball size, and for a bracket or a boss
+ * rush how many fight (measured for the heavy rules, 80 shows a row). A best of three is even at exactly this health and in the
+ * square: its pairs are balanced there (`FL2_SERIES_PAIRS`). The classic rules ask for nothing: the health and the ball size on the page stay.
+ */
+export function flMatchValues(match: FlMatch, bestOf: number, rules: FlRules): Partial<SimulatorSettings> {
+  if (rules !== "heavy") return {};
+  if (match === "bracket") return { flHp: 40, ballRadius: 12, flBracketSize: 4 };
+  if (match === "boss") return { flHp: 40, ballRadius: 12, flBossWaves: 4 };
+  if (match !== "1v1") return { flHp: 170, ballRadius: 10 };
+  return flBestOfGames(bestOf) > 1 ? { flHp: FL2_SERIES_HP, ballRadius: 12, flArena: "square" } : { flHp: 140, ballRadius: 12 };
+}
+
+/** What a change of rules writes: the heavy rules' values for the match on the page, or the mode's own health and ball size. */
+export function flRulesPatch(rules: FlRules, s: SimulatorSettings): Partial<SimulatorSettings> {
+  const plain = defaultSettings("fightLeague");
+  return { flRules: rules, ...(rules === "heavy" ? flMatchValues(s.flMatch, s.flBestOf, rules) : { flHp: plain.flHp, ballRadius: plain.ballRadius }) };
+}
+
+/** What a format button writes: the whole row, match, matches to win, health and ball size. */
+export function flFormatPatch(format: FlFormat, s: Pick<SimulatorSettings, "flRules">): Partial<SimulatorSettings> {
+  const row = FORMAT_MATCH[format];
+  return { ...row, ...flMatchValues(row.flMatch, row.flBestOf, s.flRules) };
+}
+
+/** What a match of More fight settings writes. (--- fl-overhaul --- Stage 5: Gerald is the boss unless one is chosen) */
+export function flMatchPatch(match: FlMatch, s: SimulatorSettings): Partial<SimulatorSettings> {
+  const boss = match === "boss" && (s.flFighterA === "thor" || !FL_BY_ID.has(s.flFighterA));
+  return { flMatch: match, ...(boss ? { flFighterA: "gerald" } : {}), ...(match === s.flMatch ? {} : flMatchValues(match, s.flBestOf, s.flRules)) };
+}
+
+/** What a preset of the gallery writes: its own patch, and the health of its match where the match changes. */
+export function flPresetRowPatch(p: FlPreset, s: SimulatorSettings): Partial<SimulatorSettings> {
+  const same = p.match === s.flMatch && flBestOfGames(p.bestOf ?? 1) === flBestOfGames(s.flBestOf);
+  return { ...(same ? {} : flMatchValues(p.match, p.bestOf ?? 1, s.flRules)), ...flPresetPatch(p, s) };
+}
+
+/* ------------------------------------------------------------------ the matchups, and a deal */
+
+/** The nine matchups on show, two fighters of one division each. */
+export const FL_MATCHUPS: readonly (readonly [string, string])[] = [
+  ["thor", "loki"], ["vader", "luke"], ["batman", "joker"],
+  ["godzilla", "kingkong"], ["naruto", "sasuke"], ["cloud", "sephiroth"],
+  ["superman", "batman"], ["hulk", "ironman"], ["spiderman", "venom"],
+];
+
+/** Two fighters meet: a duel, or the best of three the page holds. */
+export function flMatchupPatch([a, b]: readonly [string, string], s: SimulatorSettings): Partial<SimulatorSettings> {
+  const bestOf = flFormatOf(s) === "series" ? 3 : 1;
+  return flPresetRowPatch({ id: "", label: "", fighters: [a, b], match: "1v1", format: "duel", bestOf }, s);
+}
+
+/** Whether the settings hold these two against each other, in either order. */
+export function flHoldsMatchup([a, b]: readonly [string, string], s: SimulatorSettings): boolean {
+  return s.flMatch === "1v1" && ((s.flFighterA === a && s.flFighterB === b) || (s.flFighterA === b && s.flFighterB === a));
+}
+
+/** Fighters a deal leaves out under the heavy rules: half of their duels run past 23 s. */
+const SLOW: ReadonlySet<string> = new Set(["captainamerica", "mario"]);
+
+/**
+ * "Surprise me": fighters of one division for the format on the page (`random`: the page's own numbers; the patch holds concrete
+ * ids, so the run itself stays the seed's). A best of three under the heavy rules deals one of its balanced pairs. A match
+ * without a button deals a duel. Never the fighters already on the page.
+ */
+export function flDeal(s: SimulatorSettings, random: () => number): Partial<SimulatorSettings> {
+  const pick = <T,>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+  const format = flFormatOf(s) ?? "duel";
+  const heavy = s.flRules === "heavy";
+  if (format === "series" && heavy) {
+    const pairs = Object.keys(FL2_SERIES_PAIRS).map((k) => k.split("|") as [string, string]).filter((p) => !flHoldsMatchup(p, s));
+    return { ...flMatchupPatch(pick(pairs), s), ...flFormatPatch("series", s) };
+  }
+  const count = format === "team" || format === "ffa" ? 4 : 2;
+  const pools = FL_DIVISIONS.map((d) => fightersOf(d).filter((r) => !r.custom && !(heavy && SLOW.has(r.id))).map((r) => r.id)).filter((ids) => ids.length > count && !ids.includes(s.flFighterA));
+  const pool = [...pick(pools)];
+  const ids = Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  return { ...flPresetPatch({ id: "", label: "", fighters: ids, match: FORMAT_MATCH[format].flMatch, format: "duel", bestOf: FORMAT_MATCH[format].flBestOf }, s), ...(flFormatOf(s) === format ? {} : flFormatPatch(format, s)) };
+}
+
+/** The short name a small card has room for: the part of the full name that the clip's uppercase short name stands for ("LUKE" of Luke Skywalker). */
+export function flCardName(row: Pick<FlFighterRow, "name" | "short">): string {
+  const at = row.short ? ` ${row.name} `.toUpperCase().indexOf(` ${row.short.toUpperCase()} `) : -1;
+  return at < 0 || !row.short ? row.name : row.name.slice(at, at + row.short.length);
 }

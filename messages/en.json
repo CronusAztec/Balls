@@ -2482,7 +2482,7 @@
     "flPresetFormat_boss": "Boss rush",
     "flPresetFormat_rework": "Reworks",
     "flSurprise": "Surprise me",
-    "flSurpriseTip": "Picks a division and two of its fighters for a duel.",
+    "flSurpriseTip": "Picks fighters of one division for the format on the page.",
     "flShows": "Shows",
     "flShowsTip": "A best-of series, a bracket or a boss rush plays as one run: every match with its VS card, then a short card between matches. The recording and Find Simulation follow the whole show.",
     "flBestOf": "Best Of",

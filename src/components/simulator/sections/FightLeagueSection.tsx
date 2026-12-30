@@ -10,8 +10,9 @@ import { FL_ARENAS, FL_MATCHES, FL_RANDOM, flPanelValue, type FlArena, type FlMa
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, customFightersVersion, fightersOf, subscribeCustomFighters } from "@/lib/physics/modes/fightLeagueRoster";
 // --- fl-overhaul --- (Stage 2) the fighter picker, its random tokens and the list view behind a toggle
 import FighterPicker from "./FighterPicker";
-import { flSides, flSwapPatch } from "./fightLeaguePanel"; // --- fight-panel ---
+import { flDeal, flMatchPatch, flPresetRowPatch, flSides, flSwapPatch } from "./fightLeaguePanel"; // --- fight-panel ---
 import { IconSwap } from "@/components/ui/icons";
+import { buttonClass } from "@/components/ui/Button";
 import { flRandomToken, parseFlRandom } from "@/lib/physics/modes/fightLeague";
 import { FL_CONFERENCE_IDS } from "@/lib/physics/modes/fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the spectacle's options
@@ -20,8 +21,9 @@ import { FL_ARENA_STYLES, FL_STAGES, FL_TAG_MODES, type FlArenaStyle, type FlSta
 import { FL_SOUND_OPTIONS, type FlSoundOption } from "@/lib/physics/modes/fightLeague";
 import FlCustomSoundsPanel from "./FlCustomSoundsPanel";
 // --- fl-overhaul --- (Stage 5) the shows (series, brackets, boss rushes), the preset gallery and slots E and F
-import FightLeagueShowsSection, { FIGHT_LEAGUE_SHOW_KEYS, FightLeaguePresetGallery } from "./FightLeagueShowsSection";
-import { flCurrentPreset, flPanelSlots, flPresetPatch } from "./fightLeaguePresetMatch";
+import FightLeagueShowsSection, { FIGHT_LEAGUE_SHOW_KEYS } from "./FightLeagueShowsSection";
+import { FIGHT_LEAGUE_MATCHUP_KEYS, FormatButtons, Matchups } from "./FightLeagueMatchups"; // --- fight-panel ---
+import { flCurrentPreset, flPanelSlots } from "./fightLeaguePresetMatch";
 // --- fl-overhaul --- (Stage 6) the creator tools: Make a clip and the tier list card
 import FightLeagueCreatorSection, { FIGHT_LEAGUE_CREATOR_KEYS } from "./FightLeagueCreatorSection";
 import { Overridden, SlowMotionOffNote } from "./UnlimitedSection"; // --- slow-motion ---
@@ -47,7 +49,7 @@ const SOUND_LABELS: Record<FlSoundOption, string> = { signature: "flSoundSignatu
 /** --- heavy-rules --- The sets the panel offers: "struck" (a link's `flSnd=struck`) joins them once it has sounds of its own. */
 const SOUND_CHOICES = FL_SOUND_OPTIONS.filter((o) => o !== "struck");
 // --- fight-panel --- the native lists
-FIGHT_LEAGUE_KEYS.push("flPickerList");
+FIGHT_LEAGUE_KEYS.push("flPickerList", ...FIGHT_LEAGUE_MATCHUP_KEYS);
 // (Stage 5) the shows' controls and the gallery (the search finds them too)
 FIGHT_LEAGUE_KEYS.push(...FIGHT_LEAGUE_SHOW_KEYS);
 // (Stage 6) the creator tools (Make a clip, the tier list)
@@ -133,23 +135,26 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
   const applyPreset = (id: string) => {
     const p = FL_PRESETS.find((x) => x.id === id);
     if (!p) return;
-    update(flPresetPatch(p, s)); // (--- fl-overhaul --- Stage 5: slots A–F, a series' length, entrants, a rework's handicaps)
+    update(flPresetRowPatch(p, s)); // (--- fl-overhaul --- Stage 5: slots A–F, a series' length, entrants, a rework's handicaps)
   };
   // --- fl-overhaul --- (Stage 5) a boss rush's handicaps: slot A the boss's, slot B every challenger's
   const handicapSlots = s.flMatch === "boss" ? 2 : slots;
   const statValue = (stat: (typeof STATS)[number]["key"], slot: number) => s[`fl${stat}${SLOT_LETTERS[slot]}` as StatField];
   return (
     <div className="space-y-3 pt-2" data-testid="fight-league-section">
-      {!search && (
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-ink-3">{t("flTitle")}</p>
-          <p className="text-xs text-ink-3 leading-relaxed">{t("flDesc")}</p>
-        </div>
-      )}
       {/* --- fight-panel --- */}
       <Searchable search={search} matches={matches} labelKey="flFighters">
         <FighterCells t={t} settings={s} update={update} />
       </Searchable>
+      <Searchable search={search} matches={matches} labelKey="flSurprise">
+        <button type="button" onClick={() => update(flDeal(s, Math.random))} title={t("flSurpriseTip")} className={buttonClass({ block: true, wrap: true })} data-testid="fl-surprise">
+          {t("flSurprise")}
+        </button>
+      </Searchable>
+      <Searchable search={search} matches={matches} labelKey="flFormat">
+        <FormatButtons t={t} settings={s} update={update} />
+      </Searchable>
+      <Matchups t={t} search={search} matches={matches} settings={s} update={update} />
       <Searchable search={search} matches={matches} labelKey="flPreset">
         <div className="space-y-1.5">
           <label className="flex items-center text-md text-ink-2" htmlFor="fl-preset">
@@ -166,8 +171,6 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
           </select>
         </div>
       </Searchable>
-      {/* --- fl-overhaul --- (Stage 5) the preset gallery: format chips, cards, Surprise me */}
-      <FightLeaguePresetGallery t={t} search={search} matches={matches} settings={s} update={update} />
       <Searchable search={search} matches={matches} labelKey="flMatch">
         <div className="space-y-2">
           <label className="flex items-center text-md text-ink-2">
@@ -176,7 +179,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
           </label>
           <div className={`${segBox} grid grid-cols-4`} role="group" aria-label={t("flMatch")}>
             {FL_MATCHES.map((m) => (
-              <button type="button" key={m} onClick={() => update(m === "boss" && (s.flFighterA === "thor" || parseFlRandom(s.flFighterA)) ? { flMatch: m, flFighterA: "gerald" } /* --- fl-overhaul --- (Stage 5: Gerald is the boss unless one is chosen) */ : { flMatch: m })} aria-pressed={s.flMatch === m} className={segCell(s.flMatch === m)} data-testid={`fl-match-${m}`}>
+              <button type="button" key={m} onClick={() => update(flMatchPatch(m, s))} aria-pressed={s.flMatch === m} className={segCell(s.flMatch === m)} data-testid={`fl-match-${m}`}>
                 {t(MATCH_LABELS[m])}
               </button>
             ))}

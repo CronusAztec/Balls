@@ -61,7 +61,7 @@ interface Item {
 }
 
 /** A fighter's body as a CSS ball (`size` px): the body colour, the accent as a ring; "?" for random. --- plate-redesign --- Flat, as the clip's house look draws a fighter. */
-export function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: number }) {
+function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: number }) {
   if (!row) {
     return (
       <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-line-strong bg-surface-2 font-semibold text-ink-2" style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }}>
@@ -83,8 +83,8 @@ export function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: 
   );
 }
 
-/** A fighter drawn as the clip draws it, `size` px square (`flip`: its weapon to the left); a "?" for a random pick. */
-export function FighterStill({ row, size, flip = false }: { row: FlFighterRow | null; size: number; flip?: boolean }) {
+/** A fighter drawn as the clip draws it, `size` px square (`flip`: its weapon to the left; `fluid`: as wide as its box, sharp up to `size`); a "?" for a random pick. */
+export function FighterStill({ row, size, flip = false, fluid = false }: { row: FlFighterRow | null; size: number; flip?: boolean; fluid?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -96,16 +96,17 @@ export function FighterStill({ row, size, flip = false }: { row: FlFighterRow | 
     ctx.setTransform(flip ? -dpr : dpr, 0, 0, dpr, flip ? canvas.width : 0, 0);
     drawFighterStill(ctx, row, size);
   }, [row, size, flip]);
+  const box = fluid ? { width: "100%", aspectRatio: "1" } : { width: size, height: size };
   if (!row) {
     return (
-      <span aria-hidden="true" className="flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <span aria-hidden="true" className="flex shrink-0 items-center justify-center" style={box}>
         <span className="flex items-center justify-center rounded-full border border-dashed border-line-strong font-semibold text-ink-2" style={{ width: Math.round(size * 0.46), height: Math.round(size * 0.46), fontSize: Math.round(size * 0.22) }}>
           ?
         </span>
       </span>
     );
   }
-  return <canvas ref={ref} aria-hidden="true" className="block shrink-0" style={{ width: size, height: size }} />;
+  return <canvas ref={ref} aria-hidden="true" className="block shrink-0" style={box} />;
 }
 
 /** The name of a random pick ("Random · Anime"), and the words for what a fighter carries. */

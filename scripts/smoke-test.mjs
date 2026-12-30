@@ -19347,6 +19347,7 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
 {
   // The preset gallery: the bracket chip lists the five brackets, a card applies its format (flM=bracket, the size, the pool).
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-see-all").click(); // --- fight-panel --- (the gallery stands behind See all)
   const gallery = page.getByTestId("fl-preset-gallery");
   await gallery.getByTestId("fl-preset-format-bracket").click();
   const cards = await gallery.locator('[data-testid^="fl-preset-card-"]').count();

@@ -2482,7 +2482,7 @@
     "flPresetFormat_boss": "Boss rush",
     "flPresetFormat_rework": "Przeróbki",
     "flSurprise": "Zaskocz mnie",
-    "flSurpriseTip": "Wybiera dywizję i dwóch jej zawodników do pojedynku.",
+    "flSurpriseTip": "Losuje zawodników z jednej dywizji do wybranego formatu.",
     "flShows": "Turnieje",
     "flShowsTip": "Seria do kilku wygranych, drabinka albo boss rush toczy się jako jeden przebieg: każdy mecz z własną kartą VS, a między meczami krótka plansza. Nagranie i Znajdź symulację obejmują cały turniej.",
     "flBestOf": "Do wygranych",
