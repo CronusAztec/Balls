@@ -59,7 +59,7 @@ import { DEFAULT_FL_SHOW_LABELS } from "./fightLeague/frame";
 import { FB_DOUBLE_KO, FB_DRAW, FB_WIN, PK_BOMB, flWinnerShownMs } from "@/lib/physics/modes/fightLeague"; // (--- fl-overhaul --- Stage 7: PK_BOMB)
 // --- plate-redesign --- the chrome of the house look (fightLeague/house.ts): the places, the health bars, the head block's words
 import { handCounter, handHook, handHookParts, handVerdict, type HeadHookPart } from "@/lib/recording/headBlock";
-import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE, FL_HOUSE_TALL, FlHouseHudPainter, flHouseBeaten, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseLayout, flHouseMatchup, flHouseName, flHouseSide, type FlHouseLayout } from "./fightLeague/house";
+import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE, FL_HOUSE_STAGE_FAN, FL_HOUSE_TALL, FlHouseHudPainter, flHouseBeaten, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseLayout, flHouseMatchup, flHouseName, flHouseSide, type FlHouseLayout } from "./fightLeague/house";
 import { textFont } from "./clipType";
 import { houseFrame } from "./ringHouseRenderer";
 // --- heavy-rules --- the house look's own painters of the fight (each file's head is its contract)
@@ -195,9 +195,11 @@ export class FightLeagueLayer {
   private house = false;
   // --- heavy-rules --- the frame the look is laid out for, set by the page before a frame is drawn: `tall` (9:16: the head block has a
   // bar of its own over the world's square) or not (it has a strip there), and whether the clip asks its question (the setting
-  // `clipHook`; without it the names stand on the head's quiet line). The places of the frame being drawn, the hook of the match in play
+  // `clipHook`; without it the names stand on the head's quiet line), and whether it is a clip's (`clip`) or the stage's own, whose badge
+  // keeps the picture's very corners. The places of the frame being drawn, the hook of the match in play
   tall = true;
   question = true;
+  clip = false;
   private place: FlHouseLayout = FL_HOUSE_TALL;
   private readonly wordBox = { cx: 0, y: 0, px: 0, w: 0 };
   private hookParts: HeadHookPart[] = [];
@@ -1003,7 +1005,8 @@ export class FightLeagueLayer {
       at.w = word.w * S;
       this.houseFx.drawAbilityWord(ctx, fr, view, at);
     }
-    if (!this.tall) this.drawFanLine(ctx, L.fanMade, ox + fan.x * S, oy + fan.y * S, fan.px * S, fan.w * S);
+    // (on the stage the line stands in the middle, between the badge's two corners)
+    if (!this.tall) this.drawFanLine(ctx, L.fanMade, ox + (this.clip ? fan.x : 0.5) * S, oy + fan.y * S, fan.px * S, (this.clip ? fan.w : FL_HOUSE_STAGE_FAN) * S, this.clip ? "left" : "center");
     // (the schedule of the moments is still read, for the page's data and the verdict's time; `quiet`: nothing of it is drawn)
     const kind = this.cards.drawCentre(ctx, fr, view, L, this.hudLayout(view, S, this.tall), ox, oy);
     this.handHouse(view, L, kind, teamBanner);
@@ -1012,12 +1015,12 @@ export class FightLeagueLayer {
     return box.y;
   }
 
-  /** --- legal-audit --- The permanent fan-made line in the house look: on one line from `x`, on the baseline `y`, smaller where it would pass `w`. */
-  private drawFanLine(ctx: CanvasRenderingContext2D, words: string, x: number, y: number, px: number, w: number) {
+  /** --- legal-audit --- The permanent fan-made line in the house look: on one line from `x` (or about it), on the baseline `y`, smaller where it would pass `w`. */
+  private drawFanLine(ctx: CanvasRenderingContext2D, words: string, x: number, y: number, px: number, w: number, align: "left" | "center" = "left") {
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.fillStyle = FL_HOUSE_STAGE.hud.source;
-    ctx.textAlign = "left";
+    ctx.textAlign = align;
     ctx.textBaseline = "alphabetic";
     ctx.font = textFont(px, 500);
     const wide = ctx.measureText(words).width;

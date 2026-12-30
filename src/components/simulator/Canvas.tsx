@@ -2114,6 +2114,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // clip's shape (a phone's open sheet shows the square alone, under a strip); and whether the clip asks its question
         const flOut = exportSizeRef.current;
         flLayer.tall = flOut ? !headPlace(flOut.width, flOut.height).strip : frameLayer ? frameLayer.hasBar() : !headPreview(size.width, size.height, Math.min(size.width, size.height), cy).overSquare;
+        flLayer.clip = !!flOut;
         flLayer.question = !!houseHookRef.current || !!loopHudRef.current;
         flLayer.applyWorld(ctx, flView, flRender, Math.min(size.width, size.height));
       }

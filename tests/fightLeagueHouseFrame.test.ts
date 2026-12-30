@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FightLeagueLayer, DEFAULT_FIGHT_LEAGUE_LABELS, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
-import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_LOST_MS, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide } from "@/components/simulator/fightLeague/house";
+import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE_FAN, FL_HOUSE_LOST_MS, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide } from "@/components/simulator/fightLeague/house";
 import { FL_HOUSE_OPENING, flHouseOpeningAngle, flHouseOpeningZoom } from "@/components/simulator/fightLeague/houseFinish";
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
@@ -19,11 +19,11 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import { FL_BLOW_CAP } from "@/lib/physics/modes/fightLeague";
 import { FL_HITSTOP_FACTOR } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
-import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, type HeadFrame } from "@/lib/recording/headBlock";
+import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, headStage, type HeadFrame } from "@/lib/recording/headBlock";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { BADGE_SWITCH_MS, badgeMetrics } from "@/lib/watermark/layout";
-import { LiveHud, mapLiveHud, placeVideoBadge, type LivePlacement, type LiveRecording } from "@/lib/watermark/liveLayout";
+import { LiveHud, liveBadgeBox, mapLiveHud, placeLiveBadge, placeVideoBadge, type LivePlacement, type LiveRecording } from "@/lib/watermark/liveLayout";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
@@ -180,6 +180,33 @@ describe("where the fight lies in a clip", () => {
         }
       }
       expect(corners, shape).toEqual(["bottom-left", "bottom-right"]);
+    }
+  });
+});
+
+describe("the stage's own picture in a square or wide frame", () => {
+  it("keeps the fan-made line whole between the badge's two bottom corners, on a phone too; a clip keeps the line at the arena's edge", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    const lineOf = (clip: boolean) => {
+      const layer = new FightLeagueLayer();
+      layer.tall = false;
+      layer.clip = clip;
+      const { chrome } = frameOf(engine, layer);
+      const lines = chrome.shapes.filter((s) => s.name === "fillText");
+      expect(lines).toHaveLength(1);
+      return lines[0].args[0] / SIDE;
+    };
+    expect(lineOf(true)).toBeCloseTo(flHouseLayout(false).fan.x, 6);
+    expect(lineOf(false)).toBeCloseTo(0.5, 6);
+    for (const side of [320, 343, 518, 900]) {
+      const box = liveBadgeBox({ area: { x: 0, y: 0, width: side, height: side } });
+      const width = Math.ceil(4.6 * box.height);
+      const half = (FL_HOUSE_STAGE_FAN / 2) * headStage(side, side, side, side / 2)!.shrink * side;
+      for (const clipMs of [0, BADGE_SWITCH_MS]) {
+        const spot = placeLiveBadge(box, width, box.height, clipMs, null, { x: 0, y: 0, width: 0, height: 0, corner: "bottom-left", free: false });
+        expect(spot.x + spot.width <= side / 2 - half || spot.x >= side / 2 + half, `${side} at ${clipMs}`).toBe(true);
+      }
     }
   });
 });
