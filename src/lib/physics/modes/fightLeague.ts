@@ -2006,6 +2006,14 @@ export class FlFighter {
   // bracket or a boss rush (an index into `view.show.entrants`; −1 otherwise), the boss (its PHASE 2 – the one rule here), the
   // handicaps it plays with (its slot's: the VS card's BUFFED / NERFED tags and the win chance's hiding)
   sizeScale = 1;
+  // --- heavy-rules --- its weapon's form (1–3; it grows as the fighter is hurt and never goes back) and when it last changed (ms,
+  // −Infinity: never), and what the heavy rules multiply its weapon by – the reach, the width of what it swings, the radius of
+  // what it throws –: the very factors the hit test uses, for the painters. Under the classic rules 1, never and 1, 1, 1.
+  form: 1 | 2 | 3 = 1;
+  formMs = -Infinity;
+  reachK = 1;
+  sizeK = 1;
+  shotK = 1;
   entrant = -1;
   boss = false;
   hcSpeed = 1;
@@ -2451,6 +2459,8 @@ export interface FightLeagueView {
   /** Bumped on every restart, so renderers drop per-run caches. */
   generation: number;
   settings: FightLeagueSettings;
+  /** --- heavy-rules --- The rules this run plays by (the settings' at its init: a change waits for the restart, as `settings` may not). */
+  rules: FlRules;
   field: FlField | null;
   match: FlMatch;
   teamCount: number;
@@ -2616,6 +2626,7 @@ function createView(): FightLeagueView {
   return {
     generation: 0,
     settings: DEFAULT_FIGHT_LEAGUE_SETTINGS,
+    rules: "classic", // --- heavy-rules ---
     field: null,
     match: "1v1",
     teamCount: 2,
@@ -2975,6 +2986,7 @@ export class FightLeagueMode implements GameMode {
     const v = this.view;
     v.generation++;
     v.settings = s;
+    v.rules = s.rules ?? "classic"; // --- heavy-rules ---
     // --- fl-overhaul --- (Stage 5) the format (its show), the match type its bouts play and the run's sides (≤ 6)
     v.format = s.match;
     v.match = boutMatch(s.match);

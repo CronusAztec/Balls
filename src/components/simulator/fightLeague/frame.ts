@@ -240,6 +240,21 @@ export class FlFrame {
    * noir stage is in its intro; Infinity on the other stages and once the intro is over.
    */
   openerAge = Infinity;
+  // --- heavy-rules --- What the painters of the house look (houseBodies.ts, houseWeapons.ts, houseColour.ts, houseFx.ts,
+  // houseProjectiles.ts, houseFinish.ts) share beside the above. The rules are the view's (`view.rules`), never the look's.
+  /** The frame is in the house look (the theme "plate": `houseFrame()` is open): the house painters draw the fight, on any stage. */
+  house = false;
+  /** Reduced motion (`o.reducedMotion`): nothing moves for show – chips and wedges stand still, the weapon grows in one step. */
+  still = false;
+  /** Ms since the match in play began (`now` − its `matchStartMs`): the first frame is 0, a later match of a show starts over. */
+  openMs = 0;
+  /**
+   * Ms since the last blow of a decided match, −1 before the verdict: the finish's clock. After a knock-out whose hit stop the
+   * page's camera ran (`o.koStopMs`) it is real time, so the stop never stretches the finish; by the clock, under reduced motion,
+   * with Impact frames off or without a page camera it is `view.timeMs` − `view.finishMs`. It never goes back within a match. Under the
+   * classic rules the verdict waits FL_KO_GRACE_MS after the blow, so the first value there may be over 0.
+   */
+  endMs = -1;
   /**
    * Draws a projectile-shaped sprite (`shape` of radius `pr` in `color`, the owner `f`'s palette) at (x, y) along `angle`
    * – the projectiles' painter, handed to the weapons' (orbiting cards, a bomb in the hand, a portrait's shot).

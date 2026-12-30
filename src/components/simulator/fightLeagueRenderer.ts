@@ -146,6 +146,9 @@ export const DEFAULT_FIGHT_LEAGUE_LABELS: FightLeagueLabels = {
 /** The arena unit's share of the field (the effects' size), as the mode uses it. */
 const UNIT_FRAC = 0.065;
 
+/** --- heavy-rules --- A knock-out this close to a lethal heavy hit (ms, two steps) is that hit's: the page's camera stopped on it. A burn's or a poison's has none. */
+const BLOW_KO_MS = 34;
+
 /**
  * --- fl-heavy --- (Stop The World) The camera's cue for a frame: the page camera's slow-motion dip
  * (`cam.dip(dipMs, factor, rampInMs)`) that is the heavy hit's hit stop – a freeze through the page's wall clock, never the
@@ -241,6 +244,8 @@ export class FightLeagueLayer {
   private readonly cue: FlCameraCue = { dipMs: FL_HITSTOP_MS, factor: FL_HITSTOP_FACTOR, rampInMs: 0, lethal: false };
   /** --- fl-heavy --- The newest lethal EV_HEAVY's time this frame (NaN: none, not noir, or Impact Frames off): the ink flip's event. */
   private lethalT = NaN;
+  /** --- heavy-rules --- The newest lethal blow of the match in play that the page's camera stopped on (NaN: none, or no stop runs): the finish's real clock. */
+  private lastBlowT = NaN;
 
   /** The body colour of a fighter ball (the ball faces). */
   readonly bodyColor = (ball: { id: number }): string => {
@@ -347,6 +352,8 @@ export class FightLeagueLayer {
     this.cards.quiet = house;
     this.fx.quiet = house;
     fr.glow.flat = house;
+    fr.house = house; // --- heavy-rules --- (the house painters' switch and their reduced motion)
+    fr.still = !!o.reducedMotion;
     const key = `${view.generation}|${view.timeMs}|${dpr}|${dk}|${view.eventSerial}|${view.settings.stage}|${view.settings.arenaStyle}|${house ? 1 : 0}`;
     if (key === this.frameKey) {
       this.realNow(o); // (the page's real clock moves on through a hit stop while the simulation's stands still)
@@ -355,6 +362,7 @@ export class FightLeagueLayer {
     this.frameKey = key;
     fr.now = view.timeMs;
     fr.fxNow = flEffectNow(view, view.timeMs);
+    fr.openMs = view.timeMs - view.show.matchStartMs; // --- heavy-rules ---
     fr.dpr = dpr;
     fr.px = dpr * dk;
     fr.pal = house ? FL_HOUSE_STAGE : stagePalette(view.settings.stage);
@@ -448,6 +456,7 @@ export class FightLeagueLayer {
     let px = view.finale.x;
     let py = view.finale.y;
     this.lethalT = NaN;
+    this.lastBlowT = NaN; // --- heavy-rules ---
     fr.heavyT = NaN;
     fr.heavyHitT.fill(-Infinity);
     const impactOn = view.settings.impact !== false && !o.reducedMotion;
@@ -457,6 +466,7 @@ export class FightLeagueLayer {
       for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
         const e = view.events[s % FL_EVENT_CAP];
         if (e.kind !== EV_HEAVY) continue;
+        if (e.aux === 2 && impactOn && e.t <= now && e.t >= view.show.matchStartMs && !(e.t < this.lastBlowT)) this.lastBlowT = e.t; // --- heavy-rules ---
         if (e.aux === 2 && fr.pal.noir && !house /* --- plate-redesign --- (no ink flip in the house look: a whole-arena flash) */ && impactOn && e.t <= now && !(e.t < this.lethalT)) this.lethalT = e.t;
         // the newest heavy hit (the camera's latest cue) and each victim's newest (its white flash is capped)
         if (e.t <= now && !(e.t < fr.heavyT)) fr.heavyT = e.t;
@@ -496,6 +506,10 @@ export class FightLeagueLayer {
     const fr = this.fr;
     const hs = o.heavyStopMs;
     fr.heavyStopMs = hs !== undefined && hs >= 0 && fr.heavyT <= fr.now && fr.view?.settings.impact !== false && !o.reducedMotion ? hs : NaN;
+    // --- heavy-rules --- the finish's clock: real time from the last blow's stop, else the simulation's from the verdict
+    const v = fr.view;
+    if (!v || !v.matchOver) fr.endMs = -1;
+    else fr.endMs = !v.byTime && Math.abs(v.lastKoMs - this.lastBlowT) <= BLOW_KO_MS && o.koStopMs !== undefined && o.koStopMs >= 0 && o.koStopMs < Infinity ? o.koStopMs : Math.max(0, fr.now - v.finishMs);
     const t = this.lethalT;
     if (!(t <= fr.now)) {
       fr.flip = false;
