@@ -999,7 +999,9 @@ export class FlProjectilesPainter {
         ctx.moveTo(p.x, p.y);
         const len = p.trail.length >> 1;
         const count = Math.min(p.trailCount, tracer ? 3 : len);
-        let maxD = tracer ? 1.5 * (view.fighters[p.owner]?.r ?? 10) : Infinity;
+        // --- heavy-rules --- (`shotK`: a grown gun's tracer keeps its proportions; `p.r` and a beam's `b.width` hold the factors already)
+        const by = view.fighters[p.owner];
+        let maxD = tracer ? 1.5 * (by?.r ?? 10) * (by?.shotK ?? 1) : Infinity;
         let lx = p.x;
         let ly = p.y;
         for (let k = 0; k < count; k++) {

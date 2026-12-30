@@ -10,7 +10,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import type { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HOUSE_BEND, HOUSE_CAST_MS, HOUSE_CHIP_MS, HOUSE_CRACKS, HOUSE_NUMBER_MS, HOUSE_WEDGE_MS, HOUSE_WORD_MS, designPx, houseNumberPx, houseNumberText, type HouseFx } from "@/components/simulator/fightLeague/houseFx";
+import type { FlFxPainter } from "@/components/simulator/fightLeague/fx";
 import type { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
+import type { FlProjectilesPainter } from "@/components/simulator/fightLeague/projectiles";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { CLIP, clipMix } from "@/lib/clipLook";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
@@ -959,6 +961,60 @@ describe("an ability", () => {
     expect(spies.length).toBeGreaterThan(10);
     for (const part of ["drawFloor", "drawUnder", "drawSigns", "drawChips", "drawNumbers", "word"] as const) s.at(0, part);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("the old painters under the heavy rules", () => {
+  /** A fight in a look of old, a bullet, a hammer and a beam in the air, and what the old painters draw of them. */
+  const scene = (factors: Partial<Pick<FlFighter, "shotK" | "sizeK">>, size: number) => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf("mode=fightLeague&flRu=heavy&fl1=thor&fl2=loki", 3);
+    const view = engine.getFightLeagueView();
+    while (view.timeMs < 900) step(engine);
+    const layer = new FightLeagueLayer() as unknown as Inner & { projectiles: FlProjectilesPainter; fx: FlFxPainter };
+    layer.begin(view, options());
+    expect(layer.fr.house).toBeFalsy();
+    for (const p of view.projectiles) p.active = false;
+    Object.assign(view.fighters[0], factors);
+    [["bullet", PK_SHOT], ["hammer", PK_HAMMER]].forEach(([shape, kind], i) => {
+      const p = view.projectiles[i];
+      Object.assign(p, { active: true, kind, shape, owner: 0, weapon: -1, team: 0, born: 0, x: 200, y: 100 + 100 * i, vx: 500, vy: 0, r: 5 * size, giant: 0, spin: 0, trailHead: 0, trailCount: 3 });
+      for (let k = 0; k < p.trail.length / 2; k++) [p.trail[2 * k], p.trail[2 * k + 1]] = [200 - 400, p.y];
+    });
+    const b = view.beams[0];
+    Object.assign(b, { active: true, owner: 0, ability: false, born: view.timeMs - 100, until: view.timeMs + 100, width: 8 * size, x0: 50, y0: 300, x1: 400, y1: 300 });
+    const shot = vi.spyOn(layer.projectiles, "shotSprite");
+    const rec = recorder();
+    layer.projectiles.drawBeams(rec.g, layer.fr, view);
+    layer.projectiles.drawProjectiles(rec.g, layer.fr, view);
+    return { view, layer, rec, r: view.fighters[0].r, sizes: shot.mock.calls.map((c) => c[1]), strokes: rec.drawn.filter((d) => d.kind === "stroke") };
+  };
+
+  it("draw a shot and a beam as large as they hit, once and not twice grown, and a tracer in proportion", () => {
+    const one = scene({ shotK: 1, sizeK: 1 }, 1);
+    const big = scene({ shotK: 1.6, sizeK: 1.3 }, 1.6);
+    expect(one.sizes).toEqual([5, 5]);
+    expect(big.sizes).toEqual([8, 8]);
+    const beamWidth = (s: typeof one) => s.strokes.filter((d) => d.points.length === 2 && d.points[0][1] === 300)[1].width;
+    expect([beamWidth(one), beamWidth(big)]).toEqual([8, 12.8].map((v) => expect.closeTo(v, 6)));
+    const tracer = (s: typeof one) => s.strokes.find((d) => d.points[0][1] === 100 && d.points.every((p) => p[1] === 100))!;
+    const long = (s: typeof one) => 200 - tracer(s).points.at(-1)![0];
+    expect(long(one)).toBeCloseTo(1.5 * one.r, 6);
+    expect(long(big)).toBeCloseTo(1.6 * 1.5 * big.r, 6);
+    expect(tracer(big).width / tracer(one).width).toBeCloseTo(1.6, 6);
+  });
+
+  it("draw no opening under the heavy rules, and the same as ever under the classic ones", () => {
+    const { view, layer } = scene({}, 1);
+    const drawn = (rules: FightLeagueView["rules"], openerAge: number) => {
+      view.rules = rules;
+      const rec = recorder();
+      layer.fx.drawOpener(rec.g, Object.assign(Object.create(layer.fr) as FlFrame, { openerAge, pal: { ...layer.fr.pal, noir: true } }), view);
+      return rec.drawn.length;
+    };
+    const ages = Array.from({ length: 80 }, (_, i) => 20 * i);
+    expect(ages.reduce((n, a) => n + drawn("heavy", a), 0)).toBe(0);
+    expect(ages.reduce((n, a) => n + drawn("classic", a), 0)).toBeGreaterThan(20);
   });
 });
 
