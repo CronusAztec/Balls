@@ -167,6 +167,8 @@ import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOv
 import { clipFindTarget, clipPacingFindSec, isBareStudioVisit, nextFindTarget, pageFindSec, type ClipFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
 import { pageDecimal, withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import { cardLinkPatch, modeChangeStart, notePlainLook, plainLookKept, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- --- plate-redesign --- (startSettings: a first visit; modeChangeStart: a mode picked on the page)
+import { OPEN_SETTING_EVENT } from "@/lib/siteDesign"; // --- sourced-guide ---
+import { wantedSetting } from "@/lib/studioOpen"; // --- sourced-guide ---
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
 import { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
@@ -4143,6 +4145,17 @@ export default function Simulator() {
   // button started (0: none), so the answer of that very search, and of no other, brings the stage back (below)
   const searchCount = useRef(0);
   const findGoSearch = useRef(0);
+
+  // --- sourced-guide --- (lib/studioOpen.ts) the guide's links open one setting: once the engine is ready the panel shows it, as
+  // for a press on the strip's readouts (its listener is on by then: the panel's effects run before the page's)
+  const [openAtLoad] = useState(() => wantedSetting(searchParams.toString()));
+  const openedAtLoad = useRef(false);
+  useEffect(() => {
+    if (!openAtLoad || !engineReady || openedAtLoad.current) return;
+    openedAtLoad.current = true;
+    window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: openAtLoad }));
+  }, [openAtLoad, engineReady]);
+  // --- end sourced-guide ---
 
   // --- play-on-arrival --- (round two C2, J-1) A click on one of the site's own ways into the studio (lib/playOnArrival.ts: a
   // mode card, a picture of the hero, a look, a mode page's Open in the studio, the gallery's Try it, the hero's Open the studio)
