@@ -253,6 +253,52 @@ describe("the chips and the wedges of a blow", () => {
     }
   });
 
+  // --- heavy-rules --- (the merged look's review: no chip and no bracket crosses a health)
+  it("pass behind every body, and so do the signs of a neighbour: nothing they paint lies on a disc", () => {
+    const s = stage();
+    const [a, b] = s.view.fighters;
+    const field = s.view.field!;
+    Object.assign(a, { x: field.cx, y: field.cy, invulnUntil: -Infinity });
+    Object.assign(b, { x: field.cx + 1.7 * a.r, y: field.cy });
+    /** The discs cut out of what each fill and stroke of the part painted. */
+    const holes = (part: "drawChips" | "drawSigns") => {
+      s.inner.frameKey = "";
+      beginHouse(450, "#e9e7e0", "#0b0b0d", s.view.timeMs);
+      s.inner.begin(s.view, options());
+      const { ctx, g } = recorder();
+      s.inner.houseFx[part](g, s.inner.fr, s.view);
+      endHouse();
+      const open: number[][] = [];
+      let path: number[] = [];
+      const cut: number[][] = [];
+      let n = 0;
+      for (const c of ctx.calls) {
+        if (c.name === "save") open.push([...(open.at(-1) ?? [])]);
+        else if (c.name === "restore") open.pop();
+        else if (c.name === "beginPath") path = [];
+        else if (c.name === "arc") path = c.args.slice(0, 3) as number[];
+        else if (c.name === "clip") {
+          expect(c.args[0]).toBe("evenodd");
+          open.at(-1)!.push(path[0]);
+          expect(path[2]).toBeGreaterThanOrEqual(a.r);
+        } else if (c.name === "fill" || c.name === "stroke") {
+          n++;
+          cut.push(open.at(-1) ?? []);
+        }
+      }
+      expect(open).toEqual([]);
+      expect(n).toBeGreaterThan(0);
+      return cut;
+    };
+    s.blow(0.1, { dx: 1, dy: 0 });
+    s.event(EV_CLASH, { x: (a.x + b.x) / 2, y: a.y });
+    for (const cut of holes("drawChips")) expect(cut).toEqual([a.x, b.x].map((x) => expect.closeTo(x, 6)));
+    b.frozenUntil = Infinity;
+    for (const cut of holes("drawSigns")) expect(cut).toEqual([expect.closeTo(a.x, 6)]); // (its own body keeps its brackets)
+    b.x = a.x + 6 * a.r;
+    for (const cut of holes("drawSigns")) expect(cut).toEqual([]);
+  });
+
   it("show as long under reduced motion, and stand still", () => {
     const s = stage(HEAVY, true);
     s.blow(0.2);
@@ -1171,6 +1217,21 @@ describe("an ability", () => {
     s.b.frozenUntil = Infinity;
     expect(strokes(s.at(0, "drawSigns")).filter((d) => d.colour === CLIP.bone)).toHaveLength(0);
     expect(fills(s.at(0, "drawSigns"))).toHaveLength(1);
+  });
+
+  // --- heavy-rules --- (the merged look's review: a web shot after shot held the ring for two thirds of a fight)
+  it("says that a shot slows for 300 ms, once a slow, however many follow; an ability's slow as long as it lasts", () => {
+    const s = quiet();
+    const rings = (ms: number) => strokes(s.at(ms, "drawSigns")).filter((d) => d.colour === CLIP.bone).length;
+    s.b.slowUntil = s.now + 500;
+    expect([0, 150, 290].map(rings)).toEqual([1, 1, 1]);
+    s.b.slowUntil = s.now + 1200; // (the next shot, while the first one's slow lasts)
+    expect([300, 600, 1190].map(rings)).toEqual([0, 0, 0]);
+    expect(rings(1200)).toBe(0);
+    s.b.slowUntil = s.now + 3000;
+    expect([1300, 1500, 1600].map(rings)).toEqual([1, 1, 0]);
+    Object.assign(s.view, { slowTimeUntil: s.now + 5000, slowTimeTeam: s.a.team });
+    expect([1700, 2900].map(rings)).toEqual([1, 1]);
   });
 
   it("puts a plus over a healed body for 300 ms, over the chevrons if it has them", () => {

@@ -58,7 +58,7 @@ import { FL2_HEAVY, FL2_MEDIUM } from "@/lib/physics/modes/fightLeagueRules2";
 import { clipFont } from "../clipType";
 import type { FightLeagueLabels, FlFrame } from "./frame";
 import type { FlFxPainter } from "./fx";
-import type { HouseBodies } from "./houseBodies";
+import { HOUSE_BODY_GAP, type HouseBodies } from "./houseBodies";
 import type { FlHouseInk } from "./houseColour";
 import { FL_HOUSE_FINISH, FL_HOUSE_STILL } from "./houseFinish";
 import { TWO_PI } from "./sprites";
@@ -123,6 +123,29 @@ function fillFan(ctx: CanvasRenderingContext2D, fan: readonly number[], x: numbe
     ctx.closePath();
   }
   ctx.fill();
+}
+
+/**
+ * Leaves the standing bodies but `own` out of what is drawn next round (`x`, `y`), nothing of it farther off than `reach`: a chip or a sign
+ * that would cross a health goes behind that body. True where it had to: the caller restores the context.
+ */
+function behindBodies(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, x: number, y: number, reach: number, own: FlFighter | null): boolean {
+  let cut = false;
+  for (const f of view.fighters) {
+    if (!f.alive || f === own) continue;
+    const fx = fr.x(f);
+    const fy = fr.y(f);
+    const r = (1 + HOUSE_BODY_GAP) * f.r;
+    if (Math.hypot(fx - x, fy - y) >= reach + r) continue;
+    if (!cut) ctx.save();
+    cut = true;
+    ctx.beginPath();
+    ctx.rect(x - reach, y - reach, 2 * reach, 2 * reach);
+    ctx.moveTo(fx + r, fy);
+    ctx.arc(fx, fy, r, 0, TWO_PI);
+    ctx.clip("evenodd");
+  }
+  return cut;
 }
 
 /** How far on a shape of `ms` is at `age`. */
@@ -906,6 +929,8 @@ function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 const RING = 1.25;
 const RING_LINE = 0.1;
 const SLOW_DASHES = 7;
+/** A shot that slows shows its ring this long, once a slow (ms). */
+const SLOW_MS = 300;
 const DAZE_DASHES = 14;
 const DAZE_TURN_MS = 260;
 const PLUS_H = 0.62;
@@ -1074,15 +1099,20 @@ class Signs {
   /** Until when a slot's plus shows. */
   private readonly healUntil = new Float64Array(FL_MAX_SLOTS).fill(-Infinity);
   private readonly under = new Uint8Array(FL_MAX_SLOTS);
+  /** Since when a shot has slowed a slot (NaN: none has). */
+  private readonly slowFrom = new Float64Array(FL_MAX_SLOTS).fill(NaN);
 
   clear(): void {
     this.heldFrom.fill(NaN);
+    this.slowFrom.fill(NaN);
     this.healUntil.fill(-Infinity);
     this.under.fill(0);
   }
 
-  /** Reads the frame of `f`: a hold's beginning. */
+  /** Reads the frame of `f`: a hold's and a slow's beginning. */
   read(f: FlFighter, now: number): void {
+    if (!f.alive || !(now < f.slowUntil)) this.slowFrom[f.slot] = NaN;
+    else if (Number.isNaN(this.slowFrom[f.slot])) this.slowFrom[f.slot] = now;
     if (!f.alive || !held(f, now)) this.heldFrom[f.slot] = NaN;
     else if (Number.isNaN(this.heldFrom[f.slot])) this.heldFrom[f.slot] = now;
   }
@@ -1108,18 +1138,26 @@ class Signs {
       const x = fr.x(f);
       const y = fr.y(f);
       const from = this.heldFrom[f.slot];
-      // (one ring a body, and none dashed inside the brackets)
-      if (now < f.invulnUntil || now < f.reflectUntil) drawRing(ctx, x, y, f.r, 1, 1, 0);
-      else if (Number.isNaN(from) && now < f.confusedUntil) drawRing(ctx, x, y, f.r, DAZE_DASHES, 0.45, fr.still ? 0 : now / DAZE_TURN_MS);
-      else if (Number.isNaN(from) && (now < f.slowUntil || (slows && f.team !== view.slowTimeTeam))) drawRing(ctx, x, y, f.r, SLOW_DASHES, 0.66, 0);
-      if (!Number.isNaN(from)) drawBrackets(ctx, x, y, f.r, fr.still ? BRACKETS[1] : BRACKETS[0] + (BRACKETS[1] - BRACKETS[0]) * ease((now - from) / HOLD_MS));
+      const free = Number.isNaN(from);
+      const whole = now < f.invulnUntil || now < f.reflectUntil;
+      // (an ability slows as long as its ring shows; a shot that slows – a web, ice, hit after hit – says so once, or the ring would never go)
+      const slow = now - this.slowFrom[f.slot] < SLOW_MS || (slows && f.team !== view.slowTimeTeam);
       const strong = bursts(f, now, f.dmgMulUntil, f.dmgMul) || bursts(f, now, f.atkMulUntil, f.atkMul);
       const healed = now < this.healUntil[f.slot];
-      if (!strong && !healed) continue;
-      // (both at once stand one over the other)
-      const foot = this.footOf(fr, view, field, f, (strong ? CHEVRONS_H : 0) + (healed ? PLUS_H + (strong ? 0.12 : 0) : 0));
-      if (strong) drawChevrons(ctx, x, foot, f.r);
-      if (healed) drawPlus(ctx, x, foot - (strong ? CHEVRONS_H + 0.12 : 0) * f.r, f.r);
+      if (free && !whole && !slow && !(now < f.confusedUntil) && !strong && !healed) continue;
+      const cut = behindBodies(ctx, fr, view, x, y, 3 * f.r, f);
+      // (one ring a body, and none dashed inside the brackets)
+      if (whole) drawRing(ctx, x, y, f.r, 1, 1, 0);
+      else if (free && now < f.confusedUntil) drawRing(ctx, x, y, f.r, DAZE_DASHES, 0.45, fr.still ? 0 : now / DAZE_TURN_MS);
+      else if (free && slow) drawRing(ctx, x, y, f.r, SLOW_DASHES, 0.66, 0);
+      if (!free) drawBrackets(ctx, x, y, f.r, fr.still ? BRACKETS[1] : BRACKETS[0] + (BRACKETS[1] - BRACKETS[0]) * ease((now - from) / HOLD_MS));
+      if (strong || healed) {
+        // (both at once stand one over the other)
+        const foot = this.footOf(fr, view, field, f, (strong ? CHEVRONS_H : 0) + (healed ? PLUS_H + (strong ? 0.12 : 0) : 0));
+        if (strong) drawChevrons(ctx, x, foot, f.r);
+        if (healed) drawPlus(ctx, x, foot - (strong ? CHEVRONS_H + 0.12 : 0) * f.r, f.r);
+      }
+      if (cut) ctx.restore();
     }
   }
 }
@@ -1200,7 +1238,7 @@ export class HouseFx {
 
   /**
    * The signs on a fighter that an ability leaves, over the bodies, in bone, and the only place they are drawn (lane `fighters` leaves
-   * them out of its body): corner brackets round a held one – frozen, choked, trapped or pinned –, two chevrons over a stronger or
+   * them out of its body; behind every other body): corner brackets round a held one – frozen, choked, trapped or pinned –, two chevrons over a stronger or
    * faster striking one, a plus over a healed one, a ring round an invulnerable or reflecting one, a dashed ring round a slowed or
    * a confused one. A disarmed fighter's sign is its faint weapon, a loaded giant hit's its large one (houseWeapons.ts); a burst
    * of speed leaves copies (`drawFloor()`). None once the match is decided, but the brackets of a grip that dealt the last blow, while
@@ -1208,11 +1246,17 @@ export class HouseFx {
    */
   drawSigns(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     if (view.field && !decided(fr, view)) this.signs.draw(ctx, fr, view, view.field);
+    const last = lastStroke(fr, view) > 0 && fr.endMs < (fr.still ? FL_HOUSE_STILL.cut : FL_HOUSE_FINISH.hold) ? lastBlow(view) : null;
+    const f = last ? view.fighters[last.slot] : undefined;
+    if (!last || !f || weaponOf(last) >= 0 || f.heldBy !== last.by) return;
+    const cut = behindBodies(ctx, fr, view, f.x, f.y, 3 * f.r, null);
+    drawBrackets(ctx, f.x, f.y, f.r, BRACKETS[1]);
+    if (cut) ctx.restore();
   }
 
   /**
    * The chips of the blows off the place struck, in the victim's colour (two under FL2_MEDIUM, three from it on); four of bone where
-   * a shot was blocked or two weapons met; five of its owner's colour where a summoned body or a trap went.
+   * a shot was blocked or two weapons met; five of its owner's colour where a summoned body or a trap went. They pass behind every body.
    */
   drawChips(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
@@ -1225,15 +1269,21 @@ export class HouseFx {
       if (!f || age >= ms || b.ko === 2 || (light && !throwsChips(view, s, b, ms))) continue;
       const x = b.x - 0.92 * f.r * b.dx;
       const y = b.y - 0.92 * f.r * b.dy;
-      fillFan(ctx, light ? LIGHT_FAN : MEDIUM_FAN, x, y, Math.atan2(b.dy, b.dx), (light ? 1.3 : 1.9) * f.r, (light ? 0.17 : 0.24) * f.r, runOf(fr, age, ms), fr.inks[b.slot].main);
+      const long = (light ? 1.3 : 1.9) * f.r;
+      const cut = behindBodies(ctx, fr, view, x, y, long, null);
+      fillFan(ctx, light ? LIGHT_FAN : MEDIUM_FAN, x, y, Math.atan2(b.dy, b.dx), long, (light ? 0.17 : 0.24) * f.r, runOf(fr, age, ms), fr.inks[b.slot].main);
+      if (cut) ctx.restore();
     }
     for (let s = view.eventSerial - 1; s >= 0 && s >= view.eventSerial - FL_EVENT_CAP; s--) {
       const e = view.events[s % FL_EVENT_CAP];
       const age = fr.now - e.t;
       if (!(age >= 0 && age < POP_MS)) continue; // (an event may be told ahead of its time)
+      if (e.kind !== EV_POP && ((e.kind !== EV_BLOCK && e.kind !== EV_CLASH) || age >= WARD_MS)) continue;
       const r = view.fighters[e.slot]?.r ?? fr.unit;
+      const cut = behindBodies(ctx, fr, view, e.x, e.y, 1.1 * r, null);
       if (e.kind === EV_POP) fillFan(ctx, POP_FAN, e.x, e.y, 0, 1.1 * r, 0.12 * r, runOf(fr, age, POP_MS), fr.inks[e.slot]?.main ?? CLIP.bone);
-      else if ((e.kind === EV_BLOCK || e.kind === EV_CLASH) && age < WARD_MS) fillFan(ctx, WARD_FAN, e.x, e.y, 0, 0.8 * r, 0.08 * r, runOf(fr, age, WARD_MS), CLIP.bone);
+      else fillFan(ctx, WARD_FAN, e.x, e.y, 0, 0.8 * r, 0.08 * r, runOf(fr, age, WARD_MS), CLIP.bone);
+      if (cut) ctx.restore();
     }
   }
 
