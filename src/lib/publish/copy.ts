@@ -17,7 +17,8 @@ import { LIMITS, PUBLISH_PLATFORMS } from "./platforms";
  * first) and says where its words came from (PublishDraft.source). Suggest writes it again by the same rule.
  *
  * --- post-kit --- A clip made by hand that shows a question opens with that question, as its title and as the caption's first line,
- * where the title was the mode's name. The rest of the caption then asks nothing more: one question a post, the clip's.
+ * where the title was the mode's name. The rest of the caption then asks nothing more: one question a post, the clip's. Where the line
+ * is a statement (the second opening's "Every ring has only one gap"), the caption does not say it again.
  */
 
 /** The page's own strings for clips the bot did not plan: the title ({mode}) and the credit ({site}). */
@@ -131,6 +132,30 @@ const withoutQuestions = (text: string) =>
     .filter((sentence) => !sentence.endsWith("?"))
     .join(" ");
 
+/** The words of a text that carry it, cut to the stem that survives a plural or a case ("rings" and "ring", "pierścień" and "pierścieni"). */
+const stemsOf = (text: string) => new Set((text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/\p{L}{3,}/gu) ?? []).map((word) => word.slice(0, 4)));
+
+/** How much of the opening line's words a text has, and how much of the text they are: 0 to 1 each. */
+function sharedWords(line: string, text: string): { ofLine: number; ofText: number } {
+  const said = stemsOf(line);
+  const own = stemsOf(text);
+  const both = [...said].filter((word) => own.has(word)).length;
+  return { ofLine: said.size ? both / said.size : 0, ofText: own.size ? both / own.size : 0 };
+}
+
+/**
+ * A description without the sentences that only say the opening line again (the shared words are most of either, or half of both); one
+ * that shares a word or two and goes on to say more stays, and so does a description with nothing else to say.
+ */
+const withoutRepeats = (line: string, text: string) =>
+  text
+    .split(/(?<=[.!?…])\s+/)
+    .filter((sentence) => {
+      const { ofLine, ofText } = sharedWords(line, sentence);
+      return ofLine + ofText < 1;
+    })
+    .join(" ") || text;
+
 /** The question as a title YouTube takes: a longer one is cut at a space. */
 function titleOfQuestion(question: string): string {
   const max = LIMITS.youtube.title;
@@ -157,11 +182,15 @@ export function defaultDraft(input: { copy: BotCopy; strings: DefaultCopyStrings
   const title = question ? titleOfQuestion(question) : fillTemplate(input.strings.title, vars).trim();
   const recipe = recipeForMode(input.mode);
   const description = (input.modeDescription ?? "").trim();
-  const lines = question ? [question, withoutQuestions(description)] : [description]; // --- post-kit ---
+  // --- post-kit ---
+  const states = question !== "" && !question.endsWith("?");
+  const rest = question ? withoutQuestions(description) : description;
+  const lines = question ? [question, states ? withoutRepeats(question, rest) : rest] : [rest];
+  // --- end post-kit ---
   if (recipe) {
     for (const field of question ? ["keywords"] : ["keywords", "postQuestion"]) {
       const text = recipeText(input.copy, recipe, field);
-      if (text && !hasPlaceholder(text)) lines.push(text);
+      if (text && !hasPlaceholder(text) && !(states && sharedWords(question, text).ofLine >= 0.5)) lines.push(text);
     }
   }
   lines.push(fillTemplate(input.strings.caption, vars).trim());

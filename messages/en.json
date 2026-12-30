@@ -5466,7 +5466,7 @@
     },
     "sharedNote": "One set of words for every platform. A platform tab changes that platform's copy only. YouTube always gets #Shorts. TikTok gets #fyp and Instagram gets #reels while the post has fewer than five hashtags.",
     "notes": {
-      "hashtags": "Keep it to five hashtags. Instagram has announced a limit of five a post.",
+      "hashtags": "Keep it to five hashtags. {tab, select, tiktok {Buffer reports that TikTok allows no more.} other {Instagram has announced a limit of five a post.}}",
       "reelLength": "Instagram does not recommend reels over 3 minutes to people who do not follow you.",
       "shortMusic": "YouTube blocks a Short over 1 minute while its music has a copyright claim.",
       "tiktokMark": "TikTok does not allow apps that post for you to add their own mark. Upload this free clip by hand."
@@ -7976,7 +7976,7 @@
     "journey": "Every stage plays by new rules",
     "blueprint": "The rules decide how it ends",
     "runner": "Every landing plays a note",
-    "fightLeague": "Every fighter is armed",
+    "fightLeague": "Each fights their own way",
     "mergeRing": "Two of a kind become one",
     "perfectFit": "No empty square is allowed",
     "spiralGlass": "Every lap adds a ball",

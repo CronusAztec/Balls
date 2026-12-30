@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createTranslator } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -64,6 +65,14 @@ describe("the words of a clip that shows a question", () => {
     }
   });
 
+  it("say a statement once: no sentence of the caption repeats the second opening's line, and the caption is never the line alone", () => {
+    const say = (messages: (typeof MESSAGES)[keyof typeof MESSAGES], mode: string) => draftOf(messages, mode, { question: (messages.ClipHooksAlt as Record<string, string>)[mode] }).caption.split("\n\n");
+    expect(say(en, "classic").slice(0, 2)).toEqual(["Every ring has only one gap", "Every ring it slips through breaks."]);
+    for (const [locale, word] of [["en", /\bgap/g], ["pl", /szczelin/g], ["es", /hueco/g]] as const) expect(say(MESSAGES[locale], "classic").join(" ").match(word), locale).toHaveLength(1);
+    expect(say(en, "territory").join(" ").match(/One bounce can flip the board/g)).toHaveLength(1);
+    for (const [locale, messages] of Object.entries(MESSAGES)) for (const mode of MODE_IDS) expect(say(messages, mode).length, `${locale} ${mode}`).toBeGreaterThanOrEqual(3);
+  });
+
   it("stay the mode's without one, and a planned clip keeps its plan's words", () => {
     for (const question of [undefined, null, "  "]) expect(draftOf(en, "paint", { question })).toEqual(draftOf(en, "paint"));
     expect(draftOf(en, "paint").title).toBe("Name · ball physics simulation");
@@ -115,6 +124,10 @@ describe("hashtags within five", () => {
       expect(captionToPaste(plan), platform).toBe(plan.post.caption.replace(all.join(" "), kept.join(" ")));
       expect(captionFileText(plan, en.ViralBot), platform).toContain(captionToPaste(plan));
     }
+    // the planner's Copy caption puts those very words on the clipboard
+    const section = read("src/components/simulator/sections/BotSection.tsx");
+    expect(section.match(/clipboard\.writeText\(/g)).toHaveLength(1);
+    expect(section).toContain("navigator.clipboard.writeText(captionToPaste(clip));");
   });
 });
 
@@ -163,6 +176,20 @@ describe("the notes", () => {
     expect(LIMITS.instagram.hashtags).toBe(30);
     expect(POST_RULES.hashtags).toBe(5);
     resetPublishClips();
+  });
+
+  it("give TikTok's reason for five hashtags on TikTok's tab, and Instagram's on the others", () => {
+    for (const [locale, messages] of Object.entries(MESSAGES)) {
+      const t = createTranslator({ locale, messages: messages as typeof en, namespace: "Publish" });
+      const said = (tab: string) => t("notes.hashtags", { tab });
+      expect(said("tiktok"), locale).toContain("TikTok");
+      expect(said("tiktok"), locale).not.toContain("Instagram");
+      for (const tab of ["all", "instagram"]) {
+        expect(said(tab), locale).toContain("Instagram");
+        expect(said(tab), locale).not.toContain("TikTok");
+      }
+    }
+    expect(read("src/components/simulator/sections/PublishSection.tsx")).toContain('p(`notes.${note}`, { tab: platform ?? "all" })');
   });
 
   it("have their words in every language, and the block shows them", () => {
@@ -251,28 +278,6 @@ describe("the cover picture", () => {
     expect(near).toBeLessThan(9);
   });
 
-  it("is drawn from the finished file at its own size, so a free clip's has its watermark, and the file is let go", async () => {
-    const blob = new Blob(["clip"], { type: "video/mp4" });
-    const picture = new Blob(["jpeg"], { type: "image/jpeg" });
-    const video = { videoWidth: 1080, videoHeight: 1920 } as HTMLVideoElement;
-    const release = vi.fn();
-    const drawImage = vi.fn();
-    const seek = vi.fn(async () => {});
-    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }), toBlob: (cb: (b: Blob | null) => void, type: string) => cb(type === "image/jpeg" ? picture : null) } as unknown as HTMLCanvasElement;
-    const open = vi.fn(async () => ({ video, durationSec: 12, release }));
-    const deps: CoverDeps = { open, seek, canvas: () => canvas };
-    await expect(coverPicture({ blob, mode: "classic", beats: { payoffSec: 8, cutGapSec: null } as never }, deps)).resolves.toBe(picture);
-    expect(open).toHaveBeenCalledWith(blob);
-    expect(seek).toHaveBeenCalledWith(video, coverSecOf({ mode: "classic", beats: { payoffSec: 8, cutGapSec: null } as never }, 12));
-    expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 1080, 1920);
-    expect(release).toHaveBeenCalledTimes(1);
-    // a file the browser cannot read is let go too, and the block says so
-    await expect(coverPicture({ blob, mode: null }, { ...deps, seek: async () => Promise.reject(new Error("no")) })).rejects.toThrow();
-    expect(release).toHaveBeenCalledTimes(2);
-    expect(coverFileName("jumpingballslive-export.mp4")).toBe("jumpingballslive-export-cover.jpg");
-    expect(read("src/components/simulator/sections/PublishSection.tsx")).toContain("coverPicture(x)");
-  });
-});
   it("keeps a question open: it comes before the verdict on the picture, and before the run's end where no verdict is known, for every mode", () => {
     for (const mode of MODE_IDS) {
       for (const durationSec of [6, 12.5, 40]) {
@@ -338,3 +343,25 @@ describe("the cover picture", () => {
     resetPublishClips();
   });
 
+  it("is drawn from the finished file at its own size, so a free clip's has its watermark, and the file is let go", async () => {
+    const blob = new Blob(["clip"], { type: "video/mp4" });
+    const picture = new Blob(["jpeg"], { type: "image/jpeg" });
+    const video = { videoWidth: 1080, videoHeight: 1920 } as HTMLVideoElement;
+    const release = vi.fn();
+    const drawImage = vi.fn();
+    const seek = vi.fn(async () => {});
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }), toBlob: (cb: (b: Blob | null) => void, type: string) => cb(type === "image/jpeg" ? picture : null) } as unknown as HTMLCanvasElement;
+    const open = vi.fn(async () => ({ video, durationSec: 12, release }));
+    const deps: CoverDeps = { open, seek, canvas: () => canvas };
+    await expect(coverPicture({ blob, mode: "classic", beats: { payoffSec: 8, cutGapSec: null } as never }, deps)).resolves.toBe(picture);
+    expect(open).toHaveBeenCalledWith(blob);
+    expect(seek).toHaveBeenCalledWith(video, coverSecOf({ mode: "classic", beats: { payoffSec: 8, cutGapSec: null } as never }, 12));
+    expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 1080, 1920);
+    expect(release).toHaveBeenCalledTimes(1);
+    // a file the browser cannot read is let go too, and the block says so
+    await expect(coverPicture({ blob, mode: null }, { ...deps, seek: async () => Promise.reject(new Error("no")) })).rejects.toThrow();
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(coverFileName("jumpingballslive-export.mp4")).toBe("jumpingballslive-export-cover.jpg");
+    expect(read("src/components/simulator/sections/PublishSection.tsx")).toContain("coverPicture(x)");
+  });
+});

@@ -79,6 +79,9 @@ describe("the other line a clip can open with", () => {
       ["box", { boxCountdown: 0 }],
       ["box", { boxShapeCount: 1 }],
       ["beatMachine", { bmSource: "original" }],
+      ["collide", { cpSizeSpread: 0 }],
+      ["territory", { tyPowers: "none,none,none,none" }],
+      ["territory", { tyTeams: 2, tyPowers: "vortex,painter,bomber,ghost" }], // (the third team does not play)
     ];
     for (const [mode, patch] of untrue) {
       const lines = linesOf(mode);

@@ -5466,7 +5466,7 @@
     },
     "sharedNote": "Un solo texto para todas las plataformas. La pestaña de una plataforma solo cambia su versión. YouTube siempre recibe #Shorts. TikTok recibe #fyp e Instagram #reels mientras la publicación tenga menos de cinco hashtags.",
     "notes": {
-      "hashtags": "Usa cinco hashtags como máximo. Instagram ha anunciado un límite de cinco por publicación.",
+      "hashtags": "Usa cinco hashtags como máximo. {tab, select, tiktok {Según Buffer, TikTok no admite más.} other {Instagram ha anunciado un límite de cinco por publicación.}}",
       "reelLength": "Instagram no recomienda reels de más de 3 minutos a quienes no te siguen.",
       "shortMusic": "YouTube bloquea un Short de más de 1 minuto mientras su música tenga una reclamación de derechos de autor.",
       "tiktokMark": "TikTok no permite que las aplicaciones que publican por ti añadan su propia marca. Sube este clip gratuito a mano."
@@ -7939,7 +7939,7 @@
     "drawingMachine": "¿Qué va a dibujar?"
   },
   "ClipHooksAlt": {
-    "classic": "Un solo hueco por anillo",
+    "classic": "Cada anillo, un solo hueco",
     "accumulation": "Las congeladas cierran el paso",
     "multiply": "Cada escape suma pelotas",
     "target": "Solo cuenta el siguiente",
@@ -7976,7 +7976,7 @@
     "journey": "Cada etapa tiene sus reglas",
     "blueprint": "Las reglas deciden el final",
     "runner": "Cada aterrizaje toca una nota",
-    "fightLeague": "Cada uno pelea con su arma",
+    "fightLeague": "Cada uno pelea a su manera",
     "mergeRing": "Dos iguales forman otra mayor",
     "perfectFit": "No puede quedar ni un hueco",
     "spiralGlass": "Cada vuelta añade una bola",

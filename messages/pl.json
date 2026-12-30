@@ -5466,7 +5466,7 @@
     },
     "sharedNote": "Jeden tekst dla wszystkich platform. Karta platformy zmienia tylko jej wersję. YouTube zawsze dostaje #Shorts. TikTok dostaje #fyp, a Instagram #reels, dopóki post ma mniej niż pięć hashtagów.",
     "notes": {
-      "hashtags": "Zostaw najwyżej pięć hashtagów. Instagram zapowiedział limit pięciu w poście.",
+      "hashtags": "Zostaw najwyżej pięć hashtagów. {tab, select, tiktok {Według firmy Buffer TikTok nie pozwala na więcej.} other {Instagram zapowiedział limit pięciu w poście.}}",
       "reelLength": "Instagram nie poleca rolek dłuższych niż 3 minuty osobom, które cię nie obserwują.",
       "shortMusic": "YouTube blokuje Shorta dłuższego niż minuta, dopóki jego muzyka jest objęta roszczeniem praw autorskich.",
       "tiktokMark": "TikTok nie pozwala aplikacjom, które publikują za ciebie, dodawać własnego znaku. Prześlij ten darmowy klip ręcznie."
@@ -7976,7 +7976,7 @@
     "journey": "Każdy etap ma inne zasady",
     "blueprint": "O końcu decydują zasady",
     "runner": "Każde lądowanie gra nutę",
-    "fightLeague": "Każdy walczy własną bronią",
+    "fightLeague": "Każdy walczy po swojemu",
     "mergeRing": "Dwie takie same łączą się w jedną",
     "perfectFit": "Nie może zostać pusta kratka",
     "spiralGlass": "Każde okrążenie dodaje kulkę",

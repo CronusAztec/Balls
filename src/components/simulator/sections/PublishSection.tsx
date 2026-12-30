@@ -299,7 +299,7 @@ function CaptionEditor({ s, clip, p, modeName, regenerate, loopStyle }: { s: Pub
         <ul className="space-y-1 text-xs leading-snug text-warn" data-testid="publish-notes">
           {notes.map((note) => (
             <li key={note} data-publish-note={note}>
-              {p(`notes.${note}`)}
+              {p(`notes.${note}`, { tab: platform ?? "all" }) /* (TikTok's own tab gives TikTok's reason) */}
             </li>
           ))}
         </ul>

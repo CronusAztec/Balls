@@ -10,6 +10,7 @@ import { houseLookDraws, isHouseLook } from "@/lib/clipLook";
 import { showsClipHook } from "@/lib/loop/loopSettings";
 import { capitalFirst } from "@/lib/recording/clipText";
 import { stageHp } from "@/lib/physics/modes/glass"; // --- second-opening ---
+import { parseTyPowers } from "@/lib/physics/modes/territory"; // --- second-opening ---
 import type { ModeId } from "@/lib/physics/types"; // --- second-opening ---
 import type { SimulatorSettings } from "@/lib/settings";
 
@@ -73,6 +74,8 @@ const LINE_HOLDS: Partial<Record<ModeId, (s: SimulatorSettings) => boolean>> = {
   glass: (s) => stageHp(s.glassHp, s.glassStages - 1) > stageHp(s.glassHp, 0), // Thicker glass waits below
   brickRebuild: (s) => s.brEvery > 0, // Fewer bricks, more balls
   box: (s) => s.boxCountdown > 0 && s.boxShapeCount > 1, // Which one hits zero first?
+  collide: (s) => s.cpSizeSpread > 0, // Smaller orbs ring higher
+  territory: (s) => parseTyPowers(s.tyPowers).slice(0, s.tyTeams >= 3 ? 4 : 2).includes("bomber"), // One bounce can flip the board (a playing team's bomber)
   beatMachine: (s) => s.bmSource === "tune", // How many notes do you need?
 };
 
