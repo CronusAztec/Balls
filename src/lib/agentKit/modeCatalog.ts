@@ -120,8 +120,9 @@ export function commonPrefix(keys: readonly string[]): string | null {
 
 /**
  * The keys of the mode's own block (the app AI's mode settings), in the settings' order. --- unlimited-sizes --- The whole
- * block: the growth caps the assistant's prompt leaves out (PROMPT_HIDDEN: cpRingCount, pdMaxTempo, flBoutCap) are fields of
- * the mode a slider and a link set, so they are listed and their links checked too.
+ * block: the growth caps the assistant's prompt leaves out (PROMPT_HIDDEN: cpRingCount, pdMaxTempo, flBoutCap; and
+ * --- heavy-rules --- Fight League's flRules) are fields of the mode the panel and a link set, so they are listed and their
+ * links checked too.
  */
 function modeBlockKeys(defaults: SimulatorSettings): string[] {
   return modeBlockSettings(defaults).map(([key]) => key);

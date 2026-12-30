@@ -219,6 +219,14 @@ export type FlSoundOption = (typeof FL_SOUND_OPTIONS)[number];
 export function isFlSoundOption(value: unknown): value is FlSoundOption {
   return typeof value === "string" && (FL_SOUND_OPTIONS as readonly string[]).includes(value);
 }
+// --- heavy-rules --- The rules a fight plays by (link key `flRu`): "classic", every fight of every link made before the
+// setting, or "heavy" (fightLeagueRules2.ts: fewer and heavier blows, a hurt fighter's weapon grows). A setting of its own:
+// no theme and no look ever turns it on, and any other value reads as classic.
+export const FL_RULES = ["classic", "heavy"] as const;
+export type FlRules = (typeof FL_RULES)[number];
+export function isFlRules(value: unknown): value is FlRules {
+  return typeof value === "string" && (FL_RULES as readonly string[]).includes(value);
+}
 /** A fighter slot's value: a roster id, "random" or (--- fl-overhaul ---) a random token ("random:<division>", "random:<conference>"). */
 export function isFlSlotValue(value: unknown): value is string {
   return value === FL_RANDOM || isFlFighterId(value) || parseFlRandom(value) !== null;
@@ -352,6 +360,11 @@ export interface FightLeagueSettings {
    * `FL_BOUT_CAP_SEC` (45) when absent, present only when the setting differs, so a default settings object is unchanged.
    */
   boutCap?: number;
+  /**
+   * --- heavy-rules --- The rules (URL `flRu`): present only when they are the heavy ones, so a settings object of the classic
+   * rules – every one made before the setting – is unchanged.
+   */
+  rules?: "heavy";
   /** The VS card's win chance (URL `flOd`; presentational). */
   odds: boolean;
   // --- end fl-overhaul ---
@@ -513,6 +526,7 @@ export interface FightLeagueFields {
   flOdds: boolean;
   // --- end fl-overhaul ---
   flBoutCap: number; // --- unlimited-sizes --- (URL `flBc`)
+  flRules: FlRules; // --- heavy-rules --- (URL `flRu`)
 }
 
 const SLOT_LETTERS = FL_SLOT_LETTERS; // (--- fl-overhaul --- Stage 5: A–F)
@@ -590,6 +604,7 @@ export function resolveFightLeagueSettings(config: Partial<FightLeagueSettings> 
     cardSec: Number.isFinite(cardSec) ? Math.round(1000 * atLeastMin(cardSec, R.flCardSec)) / 1000 : d.cardSec,
     odds: typeof c.odds === "boolean" ? c.odds : d.odds,
     ...(bout !== FL_BOUT_CAP_SEC ? { boutCap: bout } : {}), // --- unlimited-sizes ---
+    ...(c.rules === "heavy" ? { rules: "heavy" as const } : {}), // --- heavy-rules --- (nothing under the classic rules)
   };
 }
 
@@ -634,6 +649,7 @@ export function fightLeagueSettingsOf(source: FightLeagueFields): FightLeagueSet
     cardSec: source.flCardSec,
     odds: source.flOdds,
     ...(source.flBoutCap !== undefined && source.flBoutCap !== FL_BOUT_CAP_SEC ? { boutCap: source.flBoutCap } : {}), // --- unlimited-sizes --- (nothing at the default)
+    ...(source.flRules === "heavy" ? { rules: "heavy" as const } : {}), // --- heavy-rules --- (nothing under the classic rules)
   };
 }
 
@@ -678,6 +694,7 @@ export function fightLeagueSettingFields(s: FightLeagueSettings): FightLeagueFie
     flCardSec: s.cardSec,
     flOdds: s.odds,
     flBoutCap: s.boutCap ?? FL_BOUT_CAP_SEC, // --- unlimited-sizes ---
+    flRules: s.rules ?? "classic", // --- heavy-rules ---
   } as FightLeagueFields;
   for (let i = 0; i < FL_SLOTS; i++) {
     out[multField("Speed", i)] = s.speed[i];
@@ -688,10 +705,14 @@ export function fightLeagueSettingFields(s: FightLeagueSettings): FightLeagueFie
   return out;
 }
 
-/** The defaults of the feature's fields (--- unlimited-sizes --- but the bout cap, `flBoutCap`: settings.ts adds it, out of the core defaults' literal). */
-export function defaultFightLeagueFields(): Omit<FightLeagueFields, "flBoutCap"> {
-  const { flBoutCap, ...fields } = fightLeagueSettingFields(DEFAULT_FIGHT_LEAGUE_SETTINGS);
+/**
+ * The defaults of the feature's fields (--- unlimited-sizes --- but the bout cap, `flBoutCap`, and --- heavy-rules --- the rules,
+ * `flRules`: settings.ts adds them, out of the core defaults' literal).
+ */
+export function defaultFightLeagueFields(): Omit<FightLeagueFields, "flBoutCap" | "flRules"> {
+  const { flBoutCap, flRules, ...fields } = fightLeagueSettingFields(DEFAULT_FIGHT_LEAGUE_SETTINGS);
   void flBoutCap;
+  void flRules;
   return fields;
 }
 
@@ -741,7 +762,7 @@ NUMERIC_KEYS.flBc = "flBoutCap"; // --- unlimited-sizes --- (a bracket's and a b
 /** --- fl-overhaul --- (Stage 3) The spectacle's switches (URL key → field; "1" / "0") and options (URL key → field). */
 const FL_SWITCH_KEYS: Readonly<Record<string, "flSlowMo" | "flImpact" | "flDmgNumbers" | "flPlates" | "flAnnouncer" | "flCustomSounds" | "flOdds">> = { flSm: "flSlowMo", flIf: "flImpact", flDn: "flDmgNumbers", flPp: "flPlates", flAnn: "flAnnouncer" /* --- fl-overhaul --- (Stage 4) */, flCS: "flCustomSounds", flOd: "flOdds" /* --- fl-overhaul --- (Stage 5) */ };
 /** The feature's URL keys (for tools and the tests). */
-export const FIGHT_LEAGUE_URL_KEYS: readonly string[] = ["fl1", "fl2", "fl3", "fl4", "flM", "flDiv", "flA", "flH", "flSD", "flSt", "flAs", "flTg", "flSnd" /* --- fl-overhaul --- (Stage 4) */, "fl5", "fl6", "flE", "flSd" /* --- fl-overhaul --- (Stage 5) */, ...Object.keys(FL_SWITCH_KEYS), ...Object.keys(NUMERIC_KEYS)];
+export const FIGHT_LEAGUE_URL_KEYS: readonly string[] = ["fl1", "fl2", "fl3", "fl4", "flM", "flDiv", "flA", "flH", "flSD", "flSt", "flAs", "flTg", "flSnd" /* --- fl-overhaul --- (Stage 4) */, "fl5", "fl6", "flE", "flSd" /* --- fl-overhaul --- (Stage 5) */, "flRu" /* --- heavy-rules --- */, ...Object.keys(FL_SWITCH_KEYS), ...Object.keys(NUMERIC_KEYS)];
 // --- fl-overhaul --- (Stage 7) the URL key → field maps of the number fields and the switches, read-only (the README's settings
 // table, lib/physics/modes/fightLeagueDocs.ts)
 export const FL_NUMERIC_URL_FIELDS: Readonly<Record<string, keyof FightLeagueFields>> = NUMERIC_KEYS;
@@ -778,6 +799,7 @@ export function writeFightLeagueParams(settings: FightLeagueFields, base: FightL
   // --- fl-overhaul --- (Stage 5) a bracket's or a boss rush's entrant list and the seeding, only where they differ
   if (settings.flEntrants !== base.flEntrants) params.set("flE", settings.flEntrants);
   if (settings.flSeeding !== base.flSeeding) params.set("flSd", settings.flSeeding);
+  if (settings.flRules !== base.flRules) params.set("flRu", settings.flRules); // --- heavy-rules --- (no classic fight's link carries it)
   for (const [key, field] of Object.entries(FL_SWITCH_KEYS)) if (settings[field] !== base[field]) params.set(key, settings[field] ? "1" : "0");
   for (const [key, field] of Object.entries(NUMERIC_KEYS)) if (settings[field] !== base[field]) params.set(key, formatNumber(settings[field] as number));
 }
@@ -813,6 +835,8 @@ export function readFightLeagueParams(params: URLSearchParams, settings: FightLe
   if (entrants !== null) next.flEntrants = sanitizeFlEntrants(entrants);
   const seeding = params.get("flSd");
   if (isFlSeeding(seeding)) next.flSeeding = seeding;
+  const rules = params.get("flRu"); // --- heavy-rules --- (an unknown value keeps the default: classic)
+  if (isFlRules(rules)) next.flRules = rules;
   for (const [key, field] of Object.entries(FL_SWITCH_KEYS)) {
     const raw = params.get(key);
     if (raw === "1" || raw === "0") next[field] = raw === "1";
@@ -2917,7 +2941,11 @@ export class FightLeagueMode implements GameMode {
   }
   /** Applied on the next init (the Simulator restarts the fight when one changes); the HUD at once. */
   setSettings(patch: Partial<FightLeagueSettings>) {
-    this.settings = resolveFightLeagueSettings({ ...this.settings, ...patch });
+    const next: Partial<FightLeagueSettings> = { ...this.settings, ...patch };
+    // --- heavy-rules --- a whole settings object (the page's, the finder's) names its rules only when they are heavy, so one
+    // that names none is classic: without this a fight once heavy would stay heavy. A partial patch keeps them.
+    if (patch.fighters && patch.match && !("rules" in patch)) delete next.rules;
+    this.settings = resolveFightLeagueSettings(next);
     // (--- fl-overhaul --- Stage 3: the spectacle follows live too – the drawing only)
     const s = this.settings;
     this.view.settings = { ...this.view.settings, hud: s.hud, stage: s.stage, arenaStyle: s.arenaStyle, shake: s.shake, slowMo: s.slowMo, impact: s.impact, dmgNumbers: s.dmgNumbers, plates: s.plates, tags: s.tags, odds: s.odds /* --- fl-overhaul --- (Stage 5: the VS card's win chance) */ };

@@ -1260,6 +1260,7 @@ Character names belong to their respective owners; this is an unaffiliated fan s
 | `fl6` | `flFighterF` | random | – |
 | `flE` | `flEntrants` | (empty) | – |
 | `flSd` | `flSeeding` | rating | – |
+| `flRu` | `flRules` | classic | – |
 | `flSm` | `flSlowMo` | 1 | – |
 | `flIf` | `flImpact` | 1 | – |
 | `flDn` | `flDmgNumbers` | 1 | – |

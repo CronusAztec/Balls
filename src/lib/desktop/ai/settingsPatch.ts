@@ -9,6 +9,7 @@ import { QUANTIZE_GRIDS, SCALE_IDS } from "@/lib/audio/scales";
 import { HIT_SOUND_MODES } from "@/lib/audio/sampler";
 import { FACE_STYLES } from "@/lib/character/character";
 import { GROW_LAWS, GROW_ON_FILL } from "@/lib/physics/modes/grow"; // --- low-findings ---
+import { FL_RULES } from "@/lib/physics/modes/fightLeague"; // --- heavy-rules ---
 import type { JsonSchema } from "./jsonSchema";
 import { LC_LAYOUTS } from "@/lib/physics/landClaimPyramid"; // --- land-claim-pyramid ---
 import { WT_MODELS, WT_SOURCES } from "@/lib/physics/waveTank"; // --- wave-tank ---
@@ -33,8 +34,9 @@ type Settings = Record<string, unknown>;
  * --- unlimited-sizes --- The growth caps a mode's block holds (lib/physics/growthCaps.ts and the modes' own: the ring's bodies,
  * the top tempo, the bout cap): expert ceilings the assistant's prompt leaves out, so a page's block stays inside the prompt
  * budget (`MAX_RELEVANT_SETTINGS` of settingsFilter.ts) exactly as before. A patch that names one is still validated and taken.
+ * --- heavy-rules --- Fight League's rules (`flRules`) stay out for the same reason.
  */
-export const PROMPT_HIDDEN: ReadonlySet<string> = new Set(["cpRingCount", "pdMaxTempo", "flBoutCap"]);
+export const PROMPT_HIDDEN: ReadonlySet<string> = new Set(["cpRingCount", "pdMaxTempo", "flBoutCap", "flRules" /* --- heavy-rules --- */]);
 
 export const PATCH_EXCLUDED = new Set(["teams", "obstacles", "captions", "keyframes", "arenas", "wallBreakSound", "hitSampleId", "beatMarkers", "journeyStages", "bdKinds", "pickupTypes", "mpGateMix", "prCustom", "blSpec" /* --- blueprint --- a whole spec in a link code: written by the Blueprint tools, validated, never patched */]);
 /** At most this many settings in one patch. */
@@ -66,6 +68,7 @@ export const SETTING_OPTIONS: Record<string, readonly (string | number)[]> = {
   sbLife: SB_LIFE_RULES, // --- string-battle-alive --- (the String Battle's life rule: alive while a thread holds, or the lives; sbDuel is its duel switch)
   scoreboardPosition: SCOREBOARD_POSITIONS, // --- low-findings-2 --- (a core setting: the teams scoreboard's corner)
   srSong: SONG_RING_SONGS, // --- song-ring --- (Song Ring's tune: the five built-in phrases, or the seed's pick)
+  flRules: FL_RULES, // --- heavy-rules --- (Fight League's rules: classic or heavy; out of the prompt, a patch that names it is checked)
   blPreset: BLUEPRINT_PRESET_IDS, // --- review fix (blueprint) --- (Mode Lab's game: the catalog's ids, so a model's grammar and a refusal name them)
 };
 
