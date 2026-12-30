@@ -313,7 +313,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
         // (--- insights --- with the cut's hook and genes: a trim of it is a cut of those genes)
         library = publishLibraryOf(meta);
       } else downloadExport(result.blob, result.format.extension, name.replace(/\.[a-z0-9]+$/i, ""));
-      const cutClip = offerPublishClip({ blob: result.blob, name, source: "edit", durationSec: result.durationSec, mode: source.mode ?? null, game: source.game ?? null /* --- lab-stage-name --- (the cut keeps its clip's game) */, seed: source.seed ?? null, botClipId: source.botClipId ?? null, loopCaption: source.loopCaption ?? null, library, ...cutMarks(kit, result.spec) /* --- post-kit --- (its cover stays before the end card and the verdict) */ });
+      const cutClip = offerPublishClip({ blob: result.blob, name, source: "edit", ...cutMarks(kit, result.spec) /* --- post-kit --- (its cover stays before the end card and the verdict) */, durationSec: result.durationSec, mode: source.mode ?? null, game: source.game ?? null /* --- lab-stage-name --- (the cut keeps its clip's game) */, seed: source.seed ?? null, botClipId: source.botClipId ?? null, loopCaption: source.loopCaption ?? null, library });
       setPublishClipKit(cutClip.id, { ...kit, watermarked: result.watermarked || kit?.watermarked }); // --- post-kit ---
       setRender({ status: "done", result, where });
     } catch (err) {
