@@ -13,7 +13,7 @@ import type { LoopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-
 import { sealWatermark, type WatermarkSeal } from "@/lib/watermark/seal";
 import { drawEditFrame, fanMadeLine } from "@/lib/clipEdit/draw";
 import { composeCutSpec, cutFileTrim, editCutJobId } from "@/lib/clipEdit/propose"; // --- cut-reedit ---
-import { endingPlace, endingSecOf, hasCutRule, hookOnQuestion /* --- post-kit --- */, keepEnding, openingCut, rememberedEdit, ruleCut, ruleCutParts, type ClipBeats, type RuleCutParts } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
+import { endingPlace, endingSecOf, hasCutRule, cutOnQuestion /* --- post-kit --- */, keepEnding, openingCut, rememberedEdit, ruleCut, ruleCutParts, type ClipBeats, type RuleCutParts } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
 import { clipEditErrorKey, liveProgress, openSourceVideo, renderClipEdit, seekVideo, type ClipEditProgress, type ClipEditResult } from "@/lib/clipEdit/render";
 import { genesOfEditorCut } from "@/lib/insights/genes"; // --- insights ---
 import { shownHookOf } from "@/lib/insights/score"; // --- insights --- (review fix) the hook the clip shows: its cut is told apart from that
@@ -112,11 +112,13 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
     return parseClipEdit({ ...loadClipEdit(undefined, defaults), ...initialSpec }, defaults);
   });
   const cutFile = source.cutFile === true;
-  const clearsHook = !!kit?.question && remembered.hook === t("ideas.escape") && !initialSpec?.hook; // --- post-kit --- (the clip shows its own question, and the hook remembered is the default one)
+  const ownQuestion = !!kit?.question && !cutFile; // --- post-kit ---
   // --- cut-keeps-ending --- a clip with beats opened for the first time opens on the rule's cut (never with a cut handed in,
   // never a cut file's trim, never beside the app's AI); `remembered` is what My last cut brings back
   const ruleOn = !!beats && !cutFile && !desktop?.suggest;
-  const [spec, setSpec] = useState<ClipEditSpec>(() => hookOnQuestion(openingCut(ruleOn && !initialSpec ? beats : null, remembered, !!beats && !openedBeats.has(beats)), clearsHook ? kit?.question : null, remembered.hook));
+  // --- post-kit --- (a clip that shows its own question opens with no default hook over it and no default crop-in; never with a cut handed in)
+  const [opening] = useState(() => cutOnQuestion(openingCut(ruleOn && !initialSpec ? beats : null, remembered, !!beats && !openedBeats.has(beats)), initialSpec ? null : kit?.question, t("ideas.escape")));
+  const [spec, setSpec] = useState<ClipEditSpec>(opening.spec);
   const specRef = useRef(spec);
   specRef.current = spec;
   // --- cut-keeps-ending --- (review fix) which of the start and the length on screen are the rule's (it opened on the rule's cut,
@@ -124,7 +126,8 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   const [openedOnRule] = useState(() => ruleOn && !initialSpec && !!beats && !openedBeats.has(beats) && hasCutRule(beats));
   // (closing fix: and whether the card is the rule's, a loop's cut having none)
   const fromRuleRef = useRef<RuleCutParts>(openedOnRule && beats ? ruleCutParts(beats) : { startSec: false, lengthSec: false });
-  if (clearsHook && fromRuleRef.current.hook === undefined) fromRuleRef.current = { ...fromRuleRef.current, hook: true }; // --- post-kit --- (the empty hook is the editor's, so the remembered one stays remembered until the user types)
+  // --- post-kit --- (the empty hook and the full frame are the editor's until the user sets them: what was remembered stays)
+  if (opening.parts.hook && fromRuleRef.current.hook === undefined) fromRuleRef.current = { ...fromRuleRef.current, ...opening.parts };
   const savedRef = useRef(remembered);
   const [hadStored] = useState(() => hasStoredClipEdit());
   const [suggestion, setSuggestion] = useState<SuggestState>({ status: "idle" });
@@ -218,24 +221,24 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
       .then(() => {
         if (token !== drawToken.current) return;
         const { video } = opened;
-        drawEditFrame(ctx, { image: video, width: video.videoWidth || canvas.width, height: video.videoHeight || canvas.height }, canvas.width, canvas.height, fitted, timeline, tSec, card, { seal, clipMs: tSec * 1000, fanMade, cutFile, fanMadeBurned });
+        drawEditFrame(ctx, { image: video, width: video.videoWidth || canvas.width, height: video.videoHeight || canvas.height, ownQuestion /* --- post-kit --- */ }, canvas.width, canvas.height, fitted, timeline, tSec, card, { seal, clipMs: tSec * 1000, fanMade, cutFile, fanMadeBurned });
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrub, fitted.startSec, fitted.lengthSec, fitted.zoom, fitted.hook, fitted.url, fitted.cardSec, durationSec, rendering, card.title, card.note, fanMade, cutFile, fanMadeBurned, seal]);
+  }, [scrub, fitted.startSec, fitted.lengthSec, fitted.zoom, fitted.hook, fitted.url, fitted.cardSec, durationSec, rendering, card.title, card.note, fanMade, cutFile, fanMadeBurned, ownQuestion, seal]);
 
   // --- ai-cut --- the user's own edits are what is remembered (not the cut the dialog opened on, not the AI's proposal;
   // --- cut-reedit --- nor a trim of a cut file, made on its neutral spec)
   const set = <K extends keyof ClipEditSpec>(key: K, value: ClipEditSpec[K]) => {
     const shown = { ...specRef.current, [key]: value };
     specRef.current = shown;
-    if (key === "hook") fromRuleRef.current = { ...fromRuleRef.current, hook: false }; // --- post-kit --- (theirs now, an empty one too)
+    if (key === "hook" || key === "zoom") fromRuleRef.current = { ...fromRuleRef.current, [key]: false }; // --- post-kit --- (theirs now, an empty hook too)
     // --- cut-keeps-ending --- (review fix) a start or a length the user sets is theirs; the rule's start and length stay out of
     // what is remembered, so a hook typed on the rule's cut keeps the cut remembered before
     if (key === "startSec" || key === "lengthSec" || key === "cardSec") fromRuleRef.current = { ...fromRuleRef.current, [key]: false };
     const next = rememberedEdit(savedRef.current, shown, fromRuleRef.current);
     savedRef.current = next;
     if (!source.cutFile) saveClipEdit(next);
-    if (next.hook !== shown.hook) return setSpec(shown); // --- post-kit ---
+    if (next.hook !== shown.hook || next.zoom !== shown.zoom) return setSpec(shown); // --- post-kit ---
     if (next.startSec !== shown.startSec || next.lengthSec !== shown.lengthSec || next.cardSec !== shown.cardSec) return setSpec(shown); // (the rule's start, length or card stays on screen)
     setSpec(next);
   };
@@ -243,7 +246,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   // --- cut-keeps-ending --- the rule's tools: each sets the cut on screen, marks whose its start and length are, and has the
   // line it leaves said through the live region (--- review fix --- a screen reader hears what the cut keeps now)
   const ruleTool = (next: ClipEditSpec, fromRule: RuleCutParts) => {
-    fromRuleRef.current = { ...fromRule, hook: fromRuleRef.current.hook }; // (--- post-kit --- no tool of the rule touches the hook)
+    fromRuleRef.current = { ...fromRule, hook: fromRuleRef.current.hook, zoom: fromRuleRef.current.zoom }; // (--- post-kit --- no tool of the rule touches the hook or the crop-in)
     specRef.current = next;
     setSpec(next);
     setLatest("suggest");
@@ -280,7 +283,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
     setLatest("render"); // --- clip-a11y --- the live region says this outcome next
     setRender({ status: "rendering", progress: { phase: "prepare", progress: 0, frame: 0, frames: 0 } });
     try {
-      const result = await renderClipEdit({ source: source.blob, spec: fitted, card, fanMade, cutFile, fanMadeBurned, signal: controller.signal, onProgress: (progress) => setRender({ status: "rendering", progress }) });
+      const result = await renderClipEdit({ source: source.blob, spec: fitted, card, fanMade, cutFile, fanMadeBurned, ownQuestion /* --- post-kit --- */, signal: controller.signal, onProgress: (progress) => setRender({ status: "rendering", progress }) });
       // --- cut-cancel --- a Cancel that came while the file was finished: nothing is saved, downloaded or offered
       if (!result || controller.signal.aborted) return setRender({ status: "idle" });
       setSaving(true);
@@ -318,7 +321,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
       abortRef.current = null;
       setSaving(false);
     }
-  }, [source, fitted, card, fanMade, cutFile, fanMadeBurned, desktop, t, kit]);
+  }, [source, fitted, card, fanMade, cutFile, fanMadeBurned, desktop, t, kit, ownQuestion]);
 
   const number = (key: ClipEditNumberKey, label: string, format: (v: number) => string, sourceTop?: number) => {
     // --- review fix (unlimited-sizes) --- the comfort range, then the wide track: to the source's own end for the start and the

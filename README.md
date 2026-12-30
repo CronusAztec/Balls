@@ -2081,6 +2081,8 @@ it still offers the third and explains the other two in a line each.
   loaded song, and a watermarked clip about to go to a TikTok account. The rules behind them, with their sources and dates, are
   `POST_RULES` in `lib/publish/platforms.ts`. **Save cover picture** (`lib/publish/cover.ts`) saves one frame of the finished file
   as a JPEG, so a free clip's cover has its watermark.
+  The Clip editor opens on such a clip with no default hook over the question, no default crop-in and the address on the end card
+  only; what the visitor set stays.
 - **Path A – YouTube straight from the browser** (`lib/publish/youtube.ts`): Google Identity Services
   (`https://accounts.google.com/gsi/client`, loaded when the block mounts with a client ID, so the click can open its popup
   at once) asks for an access token with `youtube.upload` (and `youtube.readonly`, for the channel's name and avatar from

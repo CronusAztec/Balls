@@ -6,8 +6,9 @@ import pl from "../messages/pl.json";
 import es from "../messages/es.json";
 import { captionFileText, captionToPaste } from "@/lib/bot/output";
 import { planTemplate } from "@/lib/bot/planner";
-import { DEFAULT_CLIP_EDIT } from "@/lib/clipEdit/spec";
-import { hookOnQuestion, rememberedEdit } from "@/lib/clipEdit/propose";
+import { DEFAULT_CLIP_EDIT, clipTimeline } from "@/lib/clipEdit/spec";
+import { drawEditFrame } from "@/lib/clipEdit/draw";
+import { cutOnQuestion, rememberedEdit } from "@/lib/clipEdit/propose";
 import { clipQuestionOf } from "@/lib/clipQuestion";
 import { defaultCaption } from "@/lib/captions";
 import { MODE_IDS } from "@/lib/physics/types";
@@ -199,15 +200,38 @@ describe("what a clip is offered with", () => {
 });
 
 describe("a cut of a clip that shows a question", () => {
-  it("opens with no default hook over it, keeps a typed one, and never remembers the empty hook as the visitor's", () => {
-    const spec = { ...DEFAULT_CLIP_EDIT, hook: "Will it escape?" };
-    expect(hookOnQuestion(spec, "Will it get out?", "Will it escape?")).toEqual({ ...spec, hook: "" });
-    expect(hookOnQuestion(spec, undefined, "Will it escape?")).toBe(spec);
-    const typed = { ...spec, hook: "Mine" };
-    expect(hookOnQuestion(typed, "Will it get out?", "Will it escape?")).toBe(typed);
-    const shown = { ...hookOnQuestion(spec, "Will it get out?", "Will it escape?"), zoom: 1.5 };
-    expect(rememberedEdit(spec, shown, { startSec: false, lengthSec: false, hook: true })).toMatchObject({ hook: "Will it escape?", zoom: 1.5 });
-    expect(rememberedEdit(spec, shown, { startSec: false, lengthSec: false, hook: false }).hook).toBe("");
+  const hook = "Will it escape?";
+  const spec = { ...DEFAULT_CLIP_EDIT, hook };
+
+  it("opens with no default hook over it and the whole frame, and keeps what the visitor set", () => {
+    const opened = cutOnQuestion(spec, "Will it get out?", hook);
+    expect(opened).toEqual({ spec: { ...spec, hook: "", zoom: 1 }, parts: { hook: true, zoom: true } });
+    expect(cutOnQuestion({ ...spec, zoom: 1.6 }, "Will it get out?", hook)).toEqual({ spec: { ...spec, hook: "", zoom: 1.6 }, parts: { hook: true } });
+    for (const kept of [cutOnQuestion(spec, undefined, hook), cutOnQuestion({ ...spec, hook: "Mine" }, "Will it get out?", hook)]) expect(kept.parts).toEqual({});
+    expect(cutOnQuestion(spec, undefined, hook).spec).toBe(spec);
+    // neither is remembered as the visitor's until they set it
+    const none = { startSec: false, lengthSec: false };
+    expect(rememberedEdit(spec, { ...opened.spec, cardSec: 3 }, { ...none, ...opened.parts })).toEqual({ ...spec, cardSec: 3 });
+    expect(rememberedEdit(spec, opened.spec, { ...none, hook: false, zoom: false })).toEqual(opened.spec);
+  });
+
+  it("has the address on its end card and not over the question; a hook brings it back under it", () => {
+    const words = (hookText: string, ownQuestion: boolean, tSec: number) => {
+      const said: string[] = [];
+      const ctx = new Proxy({ measureText: (text: string) => ({ width: 10 * text.length }), fillText: (text: string) => said.push(text) } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? (() => {}), set: () => true }) as unknown as CanvasRenderingContext2D;
+      const cut = { ...spec, startSec: 0, lengthSec: 4, zoom: 1, hook: hookText, url: "mine.example" };
+      try {
+        drawEditFrame(ctx, { image: {} as CanvasImageSource, width: 1080, height: 1920, ownQuestion }, 1080, 1920, cut, clipTimeline(cut), tSec, { title: "Make your own", note: "free" }, { seal: null, clipMs: tSec * 1000, fanMade: null });
+      } catch {
+        // (the watermark's canvas is not there in Node: the words are drawn before it)
+      }
+      return said;
+    };
+    expect(words("", true, 0)).not.toContain("mine.example");
+    expect(words("", false, 0)).toContain("mine.example");
+    expect(words("Mine", true, 0)).toContain("mine.example");
+    expect(words("", true, 5)).toContain("mine.example");
+    expect(read("src/lib/clipEdit/render.ts")).toContain("ownQuestion: options.ownQuestion === true");
   });
 });
 

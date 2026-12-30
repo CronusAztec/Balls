@@ -43,6 +43,8 @@ export interface EditSource {
   image: CanvasImageSource;
   width: number;
   height: number;
+  /** --- post-kit --- It shows its own question where the hook goes: with no hook over it, the address is on the end card only. */
+  ownQuestion?: boolean;
 }
 
 const CARD_BG = "#0b0b10";
@@ -209,10 +211,11 @@ export function drawEditFrame(ctx: CanvasRenderingContext2D, source: EditSource,
   const maxWidth = TEXT_MAX_SHARE * width;
   const hook = spec.hook.trim();
   const url = spec.url.trim();
-  if (hook || url) {
+  const urlOnTop = url !== "" && (hook !== "" || source.ownQuestion !== true); // --- post-kit ---
+  if (hook || urlOnTop) {
     let y = layout.hookY;
     if (hook) y = pill(ctx, hook, cx, y, layout.hookFont, layout.padX, layout.padY, 0.55, "#ffffff", maxWidth, HOOK_LINES) + Math.round(0.25 * layout.urlFont);
-    if (url) pill(ctx, url, cx, y, layout.urlFont, Math.round(0.6 * layout.padX), Math.round(0.45 * layout.padY), 0.45, "rgba(255, 255, 255, 0.88)", maxWidth, 1);
+    if (urlOnTop) pill(ctx, url, cx, y, layout.urlFont, Math.round(0.6 * layout.padX), Math.round(0.45 * layout.padY), 0.45, "rgba(255, 255, 255, 0.88)", maxWidth, 1);
   }
 
   const alpha = cardAlphaAt(timeline, tSec);

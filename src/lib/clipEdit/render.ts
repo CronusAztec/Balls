@@ -32,6 +32,8 @@ export interface ClipEditOptions {
   fanMade: string | null;
   /** --- cut-reedit --- The source is a cut file (draw.ts burnedBadgeShows: its own badge is whole only with no crop-in). */
   cutFile?: boolean;
+  /** --- post-kit --- The source shows its own question (EditSource.ownQuestion). */
+  ownQuestion?: boolean;
   /** --- badge-safe --- The source's frames are known to carry the fan-made badge (draw.ts EditFrameMark.fanMadeBurned); absent, it is drawn on every frame. */
   fanMadeBurned?: boolean;
   signal?: AbortSignal;
@@ -250,7 +252,7 @@ export async function renderClipEdit(options: ClipEditOptions): Promise<ClipEdit
   try {
     const spec = fitClipEdit(options.spec, opened.durationSec);
     const timeline = clipTimeline(spec, fps);
-    const sourceSize = { width: video.videoWidth || width, height: video.videoHeight || height };
+    const sourceSize = { width: video.videoWidth || width, height: video.videoHeight || height, ownQuestion: options.ownQuestion === true /* --- post-kit --- */ };
     const decodedAudio = decodeSourceAudio(options.source);
     report("prepare", 1, 0, timeline.frames);
 

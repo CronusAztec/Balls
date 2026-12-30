@@ -12849,7 +12849,7 @@ await smokeBlock("publish-words", async () => {
   const pageErrors = [];
   const contexts = [];
   /** A free visitor's studio with a 3 s recording made, its result's Publish pressed and the Publish block holding the clip. */
-  const recorded = async (width, height, touch) => {
+  const recorded = async (width, height, touch, look = "") => {
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"], license: null });
     contexts.push(c);
     const p = await c.newPage();
@@ -12858,7 +12858,7 @@ await smokeBlock("publish-words", async () => {
       if (m.type() === "error" && !IGNORED_CONSOLE.test(m.text())) pageErrors.push(`console: ${m.text()} (page ${p.url()})`);
     });
     const press = (l) => (touch ? l.tap() : l.click());
-    await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=3&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+    await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=3&res=500x500&xfps=30${look}`, { waitUntil: "networkidle" });
     await p.waitForSelector(".studio-transport button", { timeout: 30000 });
     await p.waitForTimeout(800);
     const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
@@ -13270,6 +13270,32 @@ await smokeBlock("publish-words", async () => {
       "publish words (c): on a 390 px touch screen the line is inside the screen on one row, Loop style takes it away with the Copy row where it was, and Suggest brings the mode's words and the line back",
       !byHand.error && !!hw?.source && hw.source.left >= 0 && hw.source.right <= hw.iw && hw.source.h <= 20 && hw.sw <= hw.iw && !!byHand.looped && byHand.looped.source?.text === "" && byHand.looped.source.from === "" && byHand.looped.title !== hw.title && byHand.looped.rowUnder !== null && byHand.looped.rowUnder === hw.rowUnder && byHand.looped.source.h === hw.source.h && sameWords(byHand.suggested, hw) && byHand.suggested.rowUnder === hw.rowUnder,
       `(${JSON.stringify({ error: byHand.error, line: hw?.source, rowUnder: [hw?.rowUnder, byHand.looped?.rowUnder, byHand.suggested?.rowUnder], looped: byHand.looped && { title: byHand.looped.title, source: byHand.looped.source }, suggested: byHand.suggested && { title: byHand.suggested.title, source: byHand.suggested.source }, sw: hw?.sw, iw: hw?.iw })})`,
+    );
+    // (d) --- post-kit --- a recording in the house look with its question on: the words open with that question, the cover is a
+    // JPEG named after the clip, and the Clip editor opens with no hook over the question and the whole frame
+    const asked = {};
+    try {
+      const { p, press, ready } = await recorded(390, 844, true, "&theme=plate&hk=1");
+      asked.ready = ready;
+      asked.words = await p.evaluate(editorState);
+      const cover = p.waitForEvent("download", { timeout: 30000 }).catch(() => null);
+      await p.getByTestId("publish-save-cover").scrollIntoViewIfNeeded({ timeout: 10000 });
+      await press(p.getByTestId("publish-save-cover"));
+      const file = await cover;
+      const bytes = file ? fs.readFileSync(await file.path()) : null;
+      asked.cover = file && { name: file.suggestedFilename(), jpeg: bytes[0] === 0xff && bytes[1] === 0xd8, bytes: bytes.length };
+      await press(p.getByTestId("publish-edit-clip"));
+      await p.getByTestId("clip-editor").waitFor({ timeout: 15000 });
+      asked.cut = await p.evaluate(() => ({ hook: document.querySelector('[data-testid="clip-edit-hook"]')?.value ?? null, zoom: document.querySelector('[data-testid="clip-edit-zoom-value"]')?.value ?? null }));
+    } catch (err) {
+      asked.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const question = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).ClipHooks.classic;
+    check(
+      `publish words (d): a clip that shows "${question}" has it as its title and as its caption's first line, at most five hashtags; Save cover picture downloads a JPEG, and the Clip editor writes no hook over the question and crops nothing`,
+      !asked.error && asked.ready && asked.words?.title === question && (asked.words.caption ?? "").split("\n\n")[0] === question && (asked.words.caption ?? "").split("?").length === 2 && tagsOf(asked.words.hashtags).length <= 5 &&
+        !!asked.cover && /-cover\.jpg$/.test(asked.cover.name) && asked.cover.jpeg && asked.cover.bytes > 2000 && asked.cut?.hook === "" && Number(asked.cut?.zoom) === 1,
+      `(${JSON.stringify({ error: asked.error, title: asked.words?.title, caption: ends(asked.words?.caption), hashtags: asked.words?.hashtags, cover: asked.cover, cut: asked.cut })})`,
     );
     check("publish words: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
   } finally {
