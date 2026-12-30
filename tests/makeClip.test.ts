@@ -141,6 +141,17 @@ describe("Make me a clip keeps the page's mode (make-clip-start)", () => {
     }
   }, 60_000);
 
+  // --- contested-runs --- the three contests whose winner a start look can settle early
+  it("asks Land Claim, Territory and Race alone for a run that stays open, on every press", () => {
+    for (const mode of MODE_IDS) {
+      for (const turn of [0, 1]) {
+        const find = makeClipFind(startSettings(mode), turn);
+        expect(find?.contested, `${mode} ${turn}`).toBe(mode === "landClaim" || mode === "territory" || mode === "race" ? true : undefined);
+      }
+    }
+    for (const mode of ["landClaim", "territory", "race"] as const) expect(makeClipPick(mode, "reels", 0, "salt"), mode).toMatchObject({ kind: "start", find: { contested: true } });
+  });
+
   // --- make-clip-start --- (A-g4 review) "Another clip" only where another clip can differ
   it("plays a fixed loop as it is on every press, and gives Perfect Fit's next presses the next solution seeds", async () => {
     for (const platform of BOT_PLATFORMS) {

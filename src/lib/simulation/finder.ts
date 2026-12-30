@@ -83,6 +83,7 @@ import type { BrickRebuildSettings } from "@/lib/physics/brickRebuild"; // --- b
 import { resolveBrickRebuildSettings } from "@/lib/physics/modes/brickRebuild"; // --- brick-rebuild ---
 import { findBrickRebuildRun, type BrickRebuildFound } from "./brickRebuildFinder"; // --- brick-rebuild ---
 import { funnelTiming } from "@/lib/physics/funnelSpin"; // --- funnel-spin ---
+import { CONTEST_MODES, CONTEST_OPEN_SHARE, ContestTrace, contestStandingsOf, moreOpen, type ContestBudget, type ContestRun } from "./contest"; // --- contested-runs ---
 
 /**
  * Headless seed search: simulates candidate seeds with the current settings until one
@@ -520,6 +521,13 @@ export interface FinderRequest {
    * ending, as the Find panel's own length search always took (a double KO is its own outcome, "double-ko").
    */
   crowned?: boolean;
+  // --- contested-runs ---
+  /**
+   * Make me a clip on Land Claim, Territory and Race (contest.ts `CONTEST_MODES`): the length search does not stop at its first
+   * match but goes on within this budget for one whose winner is not settled early, and answers with the most open run it saw.
+   * Absent, or in any other mode: the first match, as ever. (Not read by the time-sliced No limits search.)
+   */
+  contest?: ContestBudget;
 }
 
 export interface FinderProgress {
@@ -616,6 +624,8 @@ export interface FinderResult {
   ringAt?: number;
   /** --- brick-rebuild --- Brick Smash: the first smash's clear, its balls then and its distance from a bar line, and the first cycle. */
   brickRebuild?: BrickRebuildFound;
+  /** --- contested-runs --- A contested search (`FinderRequest.contest`): how much of the found run was open (contest.ts `openShare()`). */
+  openShare?: number;
 }
 
 /**
@@ -729,9 +739,10 @@ export function stepPlaybackMs(engine: PhysicsEngine, step: number): number {
 
 /**
  * Simulates one seed headlessly and returns how long it ran (ms) before finishing. `onEnd` (--- fl-overhaul --- Stage 6) gets
- * the engine of a run that finished, at its last step: the length search reads its verdict there (`runCrowned()`).
+ * the engine of a run that finished, at its last step: the length search reads its verdict there (`runCrowned()`). `onStep`
+ * (--- contested-runs ---) gets it after every step, with the time played so far: it only looks.
  */
-export function simulateSeed(seed: number, request: FinderRequest, maxSimMs: number, onEnd?: (engine: PhysicsEngine) => void): number {
+export function simulateSeed(seed: number, request: FinderRequest, maxSimMs: number, onEnd?: (engine: PhysicsEngine) => void, onStep?: (engine: PhysicsEngine, elapsedMs: number) => void): number {
   const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
   // --- odd-power-layers --- the run length is known as soon as the seed's plan is drawn: the hit count × the bounce period + the celebration
   if (request.mode === "powerLayers") return Math.min(maxSimMs, engine.getPowerLayersProgress().plannedMs);
@@ -746,6 +757,7 @@ export function simulateSeed(seed: number, request: FinderRequest, maxSimMs: num
   while (elapsed < maxSimMs) {
     engine.update(step, 0);
     elapsed += stepPlaybackMs(engine, step); // --- slow-motion ---
+    onStep?.(engine, elapsed); // --- contested-runs ---
     if (engine.isSimulationFinished()) {
       onEnd?.(engine); // --- fl-overhaul --- (Stage 6)
       return elapsed;
@@ -1033,6 +1045,26 @@ export function findSimulation(
     let longer = false;
     let deeper = false; // past the first pass
     const crownedOnly = needsCrownedRun(request); // --- fl-overhaul --- (Stage 6) Make a clip's "Who wins?": a run that names its winner
+    // --- contested-runs --- from the first match on, the most open run so far is held while the search goes on within the budget
+    const contest = request.contest && CONTEST_MODES.has(request.mode) ? request.contest : null;
+    let held: ContestRun | null = null;
+    let heldAtMs = 0; // the clock and the seeds tested when the first match was held
+    let heldAtSeed = 0;
+    /** A match of a contested search, seed number `n` of it: held when it is the most open so far. True: the answer is `held`. */
+    const holdMatch = (run: ContestRun | null, n: number, seedMs: number): boolean => {
+      if (!contest) return false;
+      if (run && !held) {
+        heldAtMs = now();
+        heldAtSeed = n;
+      }
+      if (run) held = moreOpen(held, run);
+      if (!held) return false;
+      return held.openShare >= CONTEST_OPEN_SHARE || (contest.maxSeeds !== undefined && n - heldAtSeed >= contest.maxSeeds) || now() - heldAtMs + seedMs > contest.budgetMs;
+    };
+    const answerHeld = (run: ContestRun, seedsTested: number) => resolve({ found: true, seed: run.seed, duration: run.durationMs / 1000, seedsTested, openShare: run.openShare, ...beatCoverage(run.seed, request, run.durationMs) });
+    // (a run that outlasts the target's window is no match, so with one held no seed plays on past it)
+    const windowMs = Math.min(maxSimMs, targetMs + toleranceMs + 1000 / 60);
+    // --- end contested-runs ---
 
     const runBatch = () => {
       if (signal?.aborted) {
@@ -1046,7 +1078,11 @@ export function findSimulation(
       while (i < end) {
         const seed = seedAt(i);
         let crowned = !crownedOnly; // --- fl-overhaul --- (Stage 6)
-        const durationMs = simulateSeed(seed, request, maxSimMs, crownedOnly ? (engine) => { crowned = runCrowned(engine); } : undefined);
+        // --- contested-runs --- (`trace`: who is ahead, step by step; null in every other search)
+        const trace = contest ? new ContestTrace() : null;
+        const seedFrom = trace ? now() : 0;
+        const watch = trace ? (engine: PhysicsEngine, elapsedMs: number) => { const at = contestStandingsOf(engine, request.mode); if (at) trace.note(at, elapsedMs); } : undefined;
+        const durationMs = simulateSeed(seed, request, held ? windowMs : maxSimMs, crownedOnly ? (engine) => { crowned = runCrowned(engine); } : undefined, watch);
         i++;
         if (durationMs >= maxSimMs) unfinished++; // --- uncap-all ---
         const diff = Math.abs(durationMs - targetMs);
@@ -1055,8 +1091,13 @@ export function findSimulation(
           bestDuration = durationMs;
           bestSeed = seed;
         }
-        if (diff <= toleranceMs && crowned) {
+        if (diff <= toleranceMs && crowned && !trace) {
           resolve({ found: true, seed, duration: durationMs / 1000, seedsTested: i, ...beatCoverage(seed, request, durationMs) }); // --- video-beats ---
+          return;
+        }
+        // --- contested-runs ---
+        if (trace && holdMatch(diff <= toleranceMs && crowned ? { seed, durationMs, openShare: trace.openShare() } : null, i, now() - seedFrom)) {
+          answerHeld(held!, i);
           return;
         }
         if (durationMs < targetMs) shorter = true; // --- finder-depth ---
@@ -1064,6 +1105,16 @@ export function findSimulation(
         if (now() - start > FINDER_FRAME_BUDGET_MS) break;
       }
       tested = i;
+      // --- contested-runs --- with a match held only its own budget ends the search, or the last seed it may test
+      if (held) {
+        if (!deeper && tested >= request.maxSeeds) {
+          answerHeld(held, tested);
+          return;
+        }
+        onProgress({ seedsTested: tested, maxSeeds: Math.max(tested, request.maxSeeds), currentSeed: seedAt(tested - 1), bestDuration: bestDuration / 1000, bestSeed });
+        schedule(runBatch);
+        return;
+      }
       // --- finder-depth --- the first pass is over: deeper while the budget lasts (the clock is read only when it may)
       const wasDeeper = deeper;
       const elapsedMs = depthBudgetMs > 0 && tested >= request.maxSeeds && shorter && longer ? now() - began : Infinity;

@@ -11,6 +11,7 @@ import type { FinderRequest, ModeSettings } from "@/lib/simulation/finder";
 import { barSeconds, type FinderOutcome, type FinderOutcomeKind } from "@/lib/simulation/outcomes"; // --- page-finder-search --- (barSeconds)
 import type { FlClipPlan } from "@/lib/physics/modes/fightLeagueClip"; // --- page-finder-search --- (Fight League's Make a clip)
 import type { MakeClipFind } from "@/lib/bot/makeClip"; // --- page-finder-search --- (Make me a clip's start clip)
+import { CONTEST_BUDGET_MS } from "@/lib/simulation/contest"; // --- contested-runs ---
 
 /*
  * --- page-finder-request --- (round two A2a) The page's Find Simulation request, built in one place. Its mode settings are
@@ -53,6 +54,8 @@ export interface PageFinderInputs {
   solutionSeedBase?: number;
   /** --- fl-overhaul --- (Stage 6) Fight League's Make a clip answers "Who wins?": the run found must crown a side (absent: any ending). */
   crowned?: boolean;
+  /** --- contested-runs --- Make me a clip on Land Claim, Territory and Race: a run whose winner is not settled early (absent: the first run of the length). */
+  contested?: boolean;
 }
 
 /** The page's mode settings for Find: the bot's and the export's for these settings, plus the page's own inputs. */
@@ -84,6 +87,7 @@ export function pageFinderRequest(settings: SimulatorSettings, page: PageFinderI
     ...(page.outcome ? { outcome: page.outcome } : {}), // --- rigged ---
     ...(page.solutionSeedBase !== undefined ? { solutionSeedBase: page.solutionSeedBase } : {}), // --- make-clip-start --- (A-g4 review)
     ...(page.crowned ? { crowned: true } : {}), // --- fl-overhaul --- (Stage 6) Make a clip's answer
+    ...(page.contested ? { contest: { budgetMs: CONTEST_BUDGET_MS } } : {}), // --- contested-runs ---
   };
 }
 // --- end page-finder-request ---
@@ -110,7 +114,7 @@ export interface PanelFinderSearch {
 }
 
 /** What a press searches: its target and tolerance, and what the run must also do (absent: nothing more). */
-export type PageFinderSearch = Pick<PageFinderInputs, "targetSec" | "toleranceSec" | "outcome" | "solutionSeedBase" | "crowned">;
+export type PageFinderSearch = Pick<PageFinderInputs, "targetSec" | "toleranceSec" | "outcome" | "solutionSeedBase" | "crowned" | "contested">;
 
 /** The search of the Find button (`flClip` and `made` null), of Make me a clip's start clip (`made`) or of Make a clip (`flClip`). */
 export function pageFinderSearch(panel: PanelFinderSearch, flClip: FlClipPlan | null, made: MakeClipFind | null): PageFinderSearch {
@@ -135,6 +139,7 @@ export function pageFinderSearch(panel: PanelFinderSearch, flClip: FlClipPlan | 
     ...(outcome ? { outcome } : {}),
     ...(made?.seedBase !== undefined ? { solutionSeedBase: made.seedBase } : {}), // --- make-clip-start --- (A-g4 review) Perfect Fit's next tilings
     ...(flClip?.crowned ? { crowned: true } : {}), // --- fl-overhaul --- (Stage 6) "[winner] wins!" names someone: no double KO, no draw
+    ...(made?.contested ? { contested: true } : {}), // --- contested-runs ---
   };
 }
 // --- end page-finder-search ---
