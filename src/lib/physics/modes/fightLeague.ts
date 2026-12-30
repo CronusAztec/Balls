@@ -1087,6 +1087,8 @@ export const FL_PROJ_TRAIL_LEN = 6;
 /** The banners ring (vs, the count, FIGHT!, first blood, the KOs, the verdicts …) and the decals ring (cracks, scorches, scars). */
 export const FL_BANNER_CAP = 16;
 export const FL_DECAL_CAP = 24;
+/** --- heavy-rules --- The blows ring (`FlBlow`): longer than a whole duel under the heavy rules (about ten blows). */
+export const FL_BLOW_CAP = 64;
 /** The KO finale's length (ms; `flFinaleScale()`): defined with its curve in fightLeagueFx.ts, re-exported here. */
 export { FL_FINALE_MS };
 /** The banners' kinds (`FlBanner.kind`; their names: fightLeagueFx.ts' FL_BANNER_NAMES). */
@@ -2329,6 +2331,35 @@ export class FlEvent {
   aux = 0;
 }
 
+/**
+ * --- heavy-rules --- One blow: everything one 60 Hz step took from one fighter, whoever dealt it (a volley's pellets, a shot and
+ * its burst, two attackers at once, damage reflected back). The one source of how hard a fighter was struck, under either rules:
+ * the damage number, the chips, the wedges, the cracks and the heavy rules' stops read it. EV_DAMAGE is no such source: it is
+ * the old looks' number, and hits by one attacker within FL_DAMAGE_MERGE_MS grow it in place, with no new serial. Kept apart from
+ * the events, so their ring holds what it always held. Visual state only: no rule reads it.
+ */
+export class FlBlow {
+  /** The step it landed in (one blow a victim and step) and when its first hit did (simulation ms). */
+  step = -1;
+  t = -Infinity;
+  /** Who was struck. */
+  slot = -1;
+  /** Who dealt its largest hit (a slot; the reflecting fighter for damage thrown back) and with what (EV_DAMAGE's `src`). */
+  by = -1;
+  src = -1;
+  /** The damage dealt, summed, in hit points and as a share of the victim's full health (0.12: twelve of a hundred). Of a blow that fells, or that the forced winner's guard holds, more than was taken. */
+  value = 0;
+  share = 0;
+  /** Its largest single hit, where the victim stood then (field px) and the unit direction the hit pushed it in. */
+  top = 0;
+  x = 0;
+  y = 0;
+  dx = 0;
+  dy = 0;
+  /** 0: the victim stands. 1: it fell in this step. 2: it fell, and one side or none is left – the last blow of the match. */
+  ko: 0 | 1 | 2 = 0;
+}
+
 /** --- fl-overhaul --- (Stage 3) A banner of the match (`FB_*`), written in the same 60 Hz tick as its cue: when, about whom, a value (the count's digit). */
 export class FlBanner {
   kind = 0;
@@ -2550,6 +2581,9 @@ export interface FightLeagueView {
   bannerSerial: number;
   decals: FlDecal[];
   decalSerial: number;
+  /** --- heavy-rules --- The blows ring (FL_BLOW_CAP; the newest at (blowSerial − 1) % FL_BLOW_CAP): one entry a victim and step. */
+  blows: FlBlow[];
+  blowSerial: number;
   /** The KO finale: from the verdict (ms, −1 none) to `until`, around the KO point (x, y) of fighter `slot`. */
   finale: { from: number; until: number; x: number; y: number; slot: number };
   /** The side leading on HP share (−1: level) and when the lead last changed (ms; the lead bar's flash). */
@@ -2700,6 +2734,8 @@ function createView(): FightLeagueView {
     bannerSerial: 0,
     decals: Array.from({ length: FL_DECAL_CAP }, () => new FlDecal()),
     decalSerial: 0,
+    blows: Array.from({ length: FL_BLOW_CAP }, () => new FlBlow()), // --- heavy-rules ---
+    blowSerial: 0,
     finale: { from: -1, until: -1, x: 0, y: 0, slot: -1 },
     leadSide: -1,
     leadMs: -Infinity,
@@ -3030,6 +3066,7 @@ export class FightLeagueMode implements GameMode {
     // --- fl-overhaul --- (Stage 3) the visual state starts over (the match's own part in `startMatch()`)
     v.bannerSerial = 0;
     v.decalSerial = 0;
+    v.blowSerial = 0; // --- heavy-rules ---
     this.volleySerial = 0;
     this.projSerial = 0;
     this.stepIndex = 0;
@@ -3236,6 +3273,13 @@ export class FightLeagueMode implements GameMode {
       b.t = -Infinity;
     }
     for (const d of v.decals) d.until = -Infinity;
+    for (const b of v.blows) {
+      // --- heavy-rules --- (the last match's are nobody's)
+      b.step = -1;
+      b.t = -Infinity;
+      b.slot = -1;
+      b.ko = 0;
+    }
     v.firstBloodSlot = -1;
     v.finale.from = -1;
     v.finale.until = -1;
@@ -3644,6 +3688,43 @@ export class FightLeagueMode implements GameMode {
     b.slot = slot;
     b.value = value;
     this.bannerCues(kind, t, slot, value); // --- fl-overhaul --- (Stage 4) its sting and its call, in the same tick
+  }
+
+  /** --- heavy-rules --- This step's blow on `victim`, or null: a step's entries are the ring's newest, one a victim. */
+  private blowOf(victim: FlFighter): FlBlow | null {
+    const v = this.view;
+    for (let s = v.blowSerial - 1; s >= 0 && s >= v.blowSerial - FL_BLOW_CAP; s--) {
+      const b = v.blows[s % FL_BLOW_CAP];
+      if (b.step !== this.stepIndex) break;
+      if (b.slot === victim.slot) return b;
+    }
+    return null;
+  }
+
+  /** --- heavy-rules --- `amount` more taken from `victim` in this step, by `by` with `src`, pushed along (dx, dy): its blow (`FlBlow`) begins or grows. */
+  private noteBlow(victim: FlFighter, by: FlFighter, src: number, amount: number, dx: number, dy: number, now: number) {
+    const v = this.view;
+    let b = this.blowOf(victim);
+    if (!b) {
+      b = v.blows[v.blowSerial % FL_BLOW_CAP];
+      v.blowSerial++;
+      b.step = this.stepIndex;
+      b.t = now;
+      b.slot = victim.slot;
+      b.value = 0;
+      b.top = 0;
+      b.ko = 0;
+    }
+    b.value += amount;
+    b.share = b.value / Math.max(1e-9, victim.maxHp);
+    if (!(amount > b.top)) return;
+    b.top = amount;
+    b.by = by.slot;
+    b.src = src;
+    b.x = victim.x;
+    b.y = victim.y;
+    b.dx = dx;
+    b.dy = dy;
   }
 
   /** --- fl-overhaul --- (Stage 3) A decal on the floor for `ms` (a crack, a scorch, a scar from (x, y) to (x2, y2)). */
@@ -6132,6 +6213,8 @@ export class FightLeagueMode implements GameMode {
       attacker.lastHitAmount = back; // --- fl-heavy ---
       attacker.comboCount = 0; // --- fl-overhaul --- (Stage 3: a combo breaks when its attacker takes a hit)
       this.pushEvent(EV_DAMAGE, now, attacker.x, attacker.y - attacker.r, back, attacker.slot, target.row.accent, 0, 0, (target.slot & 7) * 8 + 7, 2);
+      const away = Math.hypot(attacker.x - target.x, attacker.y - target.y) || 1; // --- heavy-rules ---
+      this.noteBlow(attacker, target, (target.slot & 7) * 8 + 7, back, (attacker.x - target.x) / away, (attacker.y - target.y) / away, now);
       this.snd.offer(FL_CAT_HIT, back, this.cue(target, "impact", { flPrim: "reflect", flPan: this.panAt(attacker.x) })); // --- fl-overhaul --- (Stage 4)
     }
     const ball = this.byIndex[target.slot];
@@ -6148,6 +6231,7 @@ export class FightLeagueMode implements GameMode {
     target.hitDx = hx;
     target.hitDy = hy;
     target.comboCount = 0;
+    this.noteBlow(target, attacker, src, amount, hx, hy, now); // --- heavy-rules ---
     // (--- fl-heavy --- no '×N' beside a share-based giant: its number is the share of the foe's maximum HP)
     this.pushEvent(EV_DAMAGE, now, target.x, target.y - target.r, amount, target.slot, attacker.row.accent, giant > 0 && attacker.giantFrac <= 0 ? amount / Math.max(1e-9, plain) : 0, blow, src, giant > 0 ? 1 : 0);
     if (!opts.quiet || giant > 0) this.pushEvent(EV_HIT, now, (target.x + (opts.fromX ?? attacker.x)) / 2, (target.y + (opts.fromY ?? attacker.y)) / 2, amount, attacker.slot, attacker.row.accent, hx, hy, src);
@@ -6946,6 +7030,8 @@ export class FightLeagueMode implements GameMode {
       // (--- fl-overhaul --- Stage 3: its last velocity – the finale's ghost; --- fl-heavy --- the finishing blow's amount and the killer's source)
       const koEvent = this.pushEvent(EV_KO, now, f.x, f.y, f.lastHitAmount, f.slot, f.row.body, f.vx, f.vy, f.lastHitBy >= 0 ? (f.lastHitBy & 7) * 8 + 7 : -1);
       if (this.koCount < 8) this.koEvents[this.koCount++] = koEvent;
+      const felled = this.blowOf(f); // --- heavy-rules --- (the blow that felled it)
+      if (felled) felled.ko = 1;
       this.koCues(f, now); // --- fl-overhaul --- (Stage 4) its hums retract, its holds stop (the KO sting comes with its banner)
       ctx.noteImpact?.(); // the camera's shake (no wall-break sound)
       for (const b of v.beams) if (b.active && b.owner === f.slot) b.active = false;
@@ -6972,6 +7058,13 @@ export class FightLeagueMode implements GameMode {
       const e = this.koEvents[k];
       if (teamsAlive >= 2) this.pushBanner(FB_KO, now, e.slot);
       else e.aux = 1;
+    }
+    if (this.koThisStep && teamsAlive < 2) {
+      // --- heavy-rules --- (the last blow of the match; of a trade, both)
+      for (const f of v.fighters) {
+        const felled = f.koMs === now ? this.blowOf(f) : null;
+        if (felled) felled.ko = 2;
+      }
     }
     if (teamsAlive === 0) {
       this.finish(ctx, -1, now, true, false);

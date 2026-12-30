@@ -76,10 +76,10 @@ export const FL2_WIN_HOLD_MS = 1500;
 
 /* ------------------------------------------------------------------ how a blow reads (the picture's and the sound's thresholds) */
 
-/** The share of the victim's full health from which one step's damage is a medium and a heavy blow (under the first: light). */
+/** The share of the victim's full health from which a blow (`FlBlow.share` of the view's blows ring: all one step took from it) is medium and heavy (under the first: light). */
 export const FL2_MEDIUM = 0.08;
 export const FL2_HEAVY = 0.12;
-/** The stop of a medium, a heavy and the last blow (real ms); no two stops start within the gap, but the last blow's always does. */
+/** The stop of a medium, a heavy and the last blow (`FlBlow.ko` 2) (real ms); no two stops start within the gap, but the last blow's always does. */
 export const FL2_STOP_MS = { medium: 50, heavy: 100, last: 200, gap: 250 } as const;
 
 /* ------------------------------------------------------------------ balance */

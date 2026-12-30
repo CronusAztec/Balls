@@ -9,13 +9,23 @@
  *
  * What a method gets:
  * - `ctx` in world px under the view's zoom, clipped to the arena (as houseBodies.ts). A method leaves the context as it found it;
- * - the blows: the event ring `view.events` (`view.eventSerial`; EV_DAMAGE, EV_HIT, EV_CAST …) with their times `e.t`; one step's
- *   EV_DAMAGE on a victim is one blow, its size a share of the victim's `maxHp` (FL2_MEDIUM, FL2_HEAVY of fightLeagueRules2.ts);
+ * - the blows: the ring `view.blows` (`view.blowSerial`, `FlBlow` of fightLeague.ts), under either rules: one entry a victim and
+ *   step, with its size (`share` of the victim's full health: FL2_MEDIUM, FL2_HEAVY of fightLeagueRules2.ts), its striker, its
+ *   place and direction, its time and whether it was the last (`ko` 2). The number, the chips, the wedges and the cracks read it, and
+ *   so does the heavy rules' stop (`cameraCue()`, lane `frame`). Never EV_DAMAGE, which is the old looks' number: hits by one
+ *   attacker within 150 ms grow it in place, its `t` and `value` with them, and its serial tells of none of it. The ring is longer
+ *   than a heavy duel; a painter that shows a blow longer than that notes it as it comes;
+ * - what else happens: the event ring `view.events` (`view.eventSerial`; EV_CAST, EV_HEAL, EV_BLINK, EV_SLAM …) with its times `e.t`;
+ * - a body where no fighter stands (the flat copies behind a burst of speed or a blink): `this.bodies.drawBody()`, the look's own
+ *   disc, mark and crest, and no second way to draw one;
  * - the colours: `fr.inks[slot]` of the striker and the victim (houseColour.ts);
  * - time: `fr.now` for what belongs to the fight. It all but stands still in a stop, so what must run through one reads
  *   `fr.heavyStopMs`; `fr.endMs` (≥ 0 from the last blow) lets the cracks go. No clock, no random number (a chip's place comes from
  *   the event's own numbers), nothing allocated a frame;
  * - `fr.still` (reduced motion): chips and wedges show as long but stand still, no wall bends.
+ *
+ * The abilities (section 5.7 of the design) are this painter's and houseProjectiles.ts', but for what is a weapon or a body itself:
+ * the weapon of a giant hit and of a disarmed fighter is houseWeapons.ts', a transform's growth houseBodies.ts' (lane `fighters`).
  *
  * Order in a frame: `drawFloor()` first of all, `drawSigns()` over the bodies and under the shots, `drawChips()` over the shots,
  * `drawNumbers()` last, over the health numbers. `wallPath()` is the outline of the arena's frame, asked for by the renderer.
@@ -23,15 +33,21 @@
 import type { FightLeagueView, FlField } from "@/lib/physics/modes/fightLeague";
 import type { FightLeagueLabels, FlFrame } from "./frame";
 import type { FlFxPainter } from "./fx";
+import type { HouseBodies } from "./houseBodies";
 import { TWO_PI } from "./sprites";
 
 export class HouseFx {
-  constructor(private readonly old: FlFxPainter) {}
+  constructor(
+    private readonly old: FlFxPainter,
+    /** The look's bodies: `drawBody()` draws a copy. */
+    private readonly bodies: HouseBodies,
+  ) {}
 
   /** Once a drawn frame, before anything else (the old painter has begun its own): a new run or match starts the painter's memory over (`view.generation`, `view.matchSerial`). */
   begin(fr: FlFrame, view: FightLeagueView): void {
     void fr;
     void view;
+    void this.bodies;
   }
 
   /** On the floor, under everything: the cracks, the wedges, an ability's closing ring and its large shape. */
@@ -39,7 +55,13 @@ export class HouseFx {
     this.old.drawTelegraphs(ctx, fr, view);
   }
 
-  /** The signs on a fighter that an ability leaves (held, slowed, shielded, about to strike), over the bodies. */
+  /**
+   * The signs on a fighter that an ability leaves, over the bodies, and the only place they are drawn: held, frozen, choked,
+   * trapped or pinned; slowed; confused; invulnerable or reflecting; faster, stronger or healing; about to strike. (A disarmed
+   * fighter's sign is its faint weapon, houseWeapons.ts.) For now this draws the last alone and today's bodies.ts draws the others
+   * inside `drawFighter()` (`drawStatuses()`): lane `fighters` leaves them out of its own body, lane `hits` draws them all here, so
+   * until both are merged a sign may be missing or stand twice.
+   */
   drawSigns(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     this.old.drawArmed(ctx, fr, view);
   }

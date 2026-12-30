@@ -28,7 +28,11 @@ import {
   FB_TIME,
   FB_VS,
   FB_WIN,
+  EV_DAMAGE,
+  EV_KO,
   FL_BANNER_CAP,
+  FL_BLOW_CAP,
+  FL_EVENT_CAP,
   FL_INTRO_MS,
   FL_RULES,
   FL_SOUND_OPTIONS,
@@ -346,6 +350,80 @@ describe("heavy rules: the verdict on the picture", () => {
       expect([query, banners.has(FB_FINAL_KO)]).toEqual([query, inRing]);
       expect([query, events.filter((row) => row === "finalKo").length]).toEqual([query, 2]); // (the sting on the match bus, the announcer's call)
       expect([query, events.includes("win"), events.includes("wins")]).toEqual([query, true, true]);
+    }
+  });
+});
+
+describe("the blows ring", () => {
+  /** The private hit the rules land, called by hand between two steps of a running fight. */
+  type Hits = { hit(ctx: unknown, attacker: unknown, target: unknown, damage: number, dx: number, dy: number, kb: number, sound: string, opts: Record<string, unknown>): number; ctxRef: unknown };
+  const modeOf = (engine: ReturnType<typeof play>["engine"]) => Object.values(engine as unknown as Record<string, unknown>).find((v): v is Hits => v instanceof FightLeagueMode) as Hits;
+  const last = (view: ReturnType<typeof play>["view"], back = 1) => view.blows[(view.blowSerial - back) % FL_BLOW_CAP];
+
+  it("holds one entry a victim and step, where one damage event swallows two hits 100 ms apart", () => {
+    for (const rules of ["", "flRu=heavy"]) {
+      const { engine, view } = play(`${rules}&flHp=1000`, 3);
+      // before the launch nobody strikes: every hit here is the test's
+      for (let i = 0; i < 6; i++) engine.update(STEP, 0);
+      const mode = modeOf(engine);
+      const [a, b] = view.fighters;
+      const strike = (amount: number) => mode.hit(mode.ctxRef, a, b, amount / a.damage, 1, 0, 0, "blunt", { ignoreIframes: true });
+      const share = (amount: number) => amount / b.maxHp;
+      expect([view.blowSerial, view.eventSerial]).toEqual([0, 0]);
+      strike(0.176 * b.maxHp);
+      const serial = view.eventSerial;
+      expect(view.blowSerial).toBe(1);
+      expect([last(view).slot, last(view).by, last(view).ko, last(view).dx]).toEqual([b.slot, a.slot, 0, 1]);
+      expect(last(view).share).toBeCloseTo(0.176, 9);
+      for (let i = 0; i < 6; i++) engine.update(STEP, 0);
+      strike(0.04 * b.maxHp);
+      expect(view.blowSerial).toBe(2);
+      expect(last(view).share).toBeCloseTo(0.04, 9);
+      expect(last(view).t - last(view, 2).t).toBeCloseTo(100, 6);
+      expect(last(view, 2).share).toBeCloseTo(0.176, 9);
+      // two hits in one step are one blow, its place and striker the larger one's
+      strike(0.05 * b.maxHp);
+      expect(view.blowSerial).toBe(2);
+      expect(last(view).share).toBeCloseTo(0.09, 9);
+      expect(last(view).top).toBeCloseTo(0.05 * b.maxHp, 6);
+      // the damage event grew in place: no serial of its own, the sum of all three
+      const damage = view.events.filter((e) => e.kind === EV_DAMAGE);
+      expect(damage).toHaveLength(1);
+      expect(share(damage[0].value)).toBeCloseTo(0.266, 9);
+      expect(view.eventSerial).toBeGreaterThanOrEqual(serial);
+    }
+  });
+
+  it("adds up to every hit of a fight, marks the blow that fells and the last one, and starts over", { timeout: 60_000 }, () => {
+    for (const query of ["", "flRu=heavy", "flRu=heavy&flM=ffa4", "flM=2v2", "flRu=heavy&fl1=pikachu&fl2=charizard"]) {
+      const game = play(query, 2);
+      const { engine, view } = game;
+      expect([view.blowSerial, view.blows.every((b) => b.slot === -1 && b.t === -Infinity)]).toEqual([0, true]);
+      const kos: number[] = [];
+      let seen = 0;
+      while (!view.finished && view.timeMs < 120_000) {
+        engine.update(STEP, 0);
+        const slots: number[] = [];
+        for (; seen < view.blowSerial; seen++) {
+          const b = view.blows[seen % FL_BLOW_CAP];
+          const f = view.fighters[b.slot];
+          slots.push(b.slot);
+          expect(b.share).toBeCloseTo(b.value / f.maxHp, 9);
+          expect(b.top).toBeLessThanOrEqual(b.value + 1e-9);
+          expect(Math.hypot(b.dx, b.dy)).toBeCloseTo(1, 6);
+          expect([b.by >= 0, view.timeMs - b.t <= STEP + 1e-6]).toEqual([true, true]);
+          expect(b.ko > 0).toBe(!f.alive);
+          if (b.ko > 0) kos.push(b.ko);
+        }
+        expect(new Set(slots).size).toBe(slots.length); // one a victim and step
+      }
+      expect([query, view.finished, view.byTime]).toEqual([query, true, false]);
+      expect([query, kos.length]).toEqual([query, view.kos]);
+      expect([query, kos.filter((ko) => ko === 2).length]).toEqual([query, view.events.slice(0, FL_EVENT_CAP).filter((e) => e.kind === EV_KO && e.aux === 1).length]);
+      const fresh = play(query, 2).view;
+      expect(fresh.blowSerial).toBe(0);
+      engine.initFightLeague();
+      expect([view.blowSerial, view.blows.every((b) => b.slot === -1)]).toEqual([0, true]);
     }
   });
 });

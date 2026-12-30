@@ -195,8 +195,8 @@ export class FightLeagueLayer {
   // zoom, which `pose()` starts from every time
   private readonly houseBodies = new HouseBodies(this.bodies);
   private readonly houseWeapons = new HouseWeapons(this.weapons);
-  private readonly houseShots = new HouseProjectiles(this.projectiles);
-  private readonly houseFx = new HouseFx(this.fx);
+  private readonly houseShots = new HouseProjectiles(this.projectiles, this.houseBodies);
+  private readonly houseFx = new HouseFx(this.fx, this.houseBodies);
   private readonly houseFinish = new HouseFinish({ fx: this.fx, bodies: this.bodies }, this.houseBodies);
   private inkGeneration = -1;
   private inkSerial = -1;

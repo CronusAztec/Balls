@@ -10,7 +10,10 @@
  *   method leaves the context as it found it;
  * - the weapon as the hit test has it: `f.weapons[i]` (its `spec`, `angle`, `spec.reach`, `spec.size`) times the fighter's factors –
  *   the reach × `f.reachK`, the width of what it swings × `f.sizeK`, what it throws × `f.shotK`. The drawn length is that reach
- *   exactly. All three are 1 under the classic rules;
+ *   exactly (but for a giant hit's, below). All three are 1 under the classic rules;
+ * - what an ability does to it, drawn here and nowhere else: disarmed (`fr.now < f.disarmedUntil`) it stands at 35 % alpha; while a
+ *   giant hit is loaded (`f.giantLeft > 0`, until the swing that lands it) it is drawn 1.6 times its size, reach and width, for
+ *   the look alone: the hit test keeps the weapon's own;
  * - its form: `f.form` (1–3) and `f.formMs`, the simulation ms it last changed (−Infinity: never). The change takes FL2_FORM_MS
  *   (fightLeagueRules2.ts) of `fr.now`, one step under `fr.still`;
  * - the angle: `fr.pose[f.slot]` when it is a number (radians, the opening's raised weapon and the winner's last swing;

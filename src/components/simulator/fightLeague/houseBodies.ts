@@ -15,6 +15,9 @@
  *   finish; houseFinish.ts writes it). Its size: `f.r`. Its health: a share of `f.maxHp`;
  * - time: `fr.now` (simulation ms) for what a fight does (`f.hitMs`, a status), `fr.openMs` for the opening, `fr.endMs` for the
  *   finish (−1 before it). No clock, no random number, nothing allocated a frame;
+ * - a transform (EV_TRANSFORM of `view.events` on the fighter's slot: `value` 1 as it starts, 0 as it ends): `f.r` has its new size at
+ *   once, and the body is drawn growing to it, or back, in 220 ms from the event's `e.t`; the size it leaves is the other one of
+ *   the two, by the `size` of the transform effect in `f.row.ability`;
  * - `fr.still` (reduced motion): no squash, no overshoot, no tail that moves; health and form still show.
  *
  * Order in a frame (the renderer's `drawBodies()`): `drawTrails()` under the weapons, `drawFighter()` over all weapons and under the
@@ -42,7 +45,11 @@ export class HouseBodies {
     this.old.drawTrails(ctx, fr, view);
   }
 
-  /** One standing fighter: its disc, mark and crest, squashed by the last blow, and the signs of its state. Without its health number. */
+  /**
+   * One standing fighter: its disc, mark and crest, squashed by the last blow. Without its health number, and without the signs of
+   * its state (held, slowed, shielded …): those are `HouseFx.drawSigns()`'s alone (lane `hits`). Today's painter still draws them
+   * in here (bodies.ts `drawStatuses()`); this method's own drawing leaves them out.
+   */
   drawFighter(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter): void {
     this.old.drawFighter(ctx, fr, view, f);
   }
@@ -59,8 +66,9 @@ export class HouseBodies {
 
   /**
    * The body alone at (`x`, `y`), radius `r`, in `ink`: the disc, the mark and the crest, no number, no state, no squash. For
-   * houseFinish.ts, which clips it to a half, turns it and fades it to grey (its `ink` is already the grey it wants). Any alpha and
-   * transform are the caller's. (For now: a flat disc, as the look's fallen fighter; no frame draws it yet.)
+   * houseFinish.ts, which clips it to a half, turns it and fades it to grey (its `ink` is already the grey it wants), and for
+   * houseFx.ts and houseProjectiles.ts (the copies behind a burst of speed, a summoned body). Any alpha and transform are the
+   * caller's. (For now: a flat disc, as the look's fallen fighter; no frame draws it yet.)
    */
   drawBody(ctx: CanvasRenderingContext2D, fr: FlFrame, row: FlFighterRow, x: number, y: number, r: number, ink: FlHouseInk): void {
     void fr;

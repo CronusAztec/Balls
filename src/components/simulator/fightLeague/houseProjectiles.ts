@@ -11,6 +11,8 @@
  * - a shot's size as the hit test has it: `p.r`, a beam's `b.width` (the rules' factors are already in them; `f.shotK` and `f.sizeK`
  *   of the owner say how much, for a shape drawn before it is thrown);
  * - the owner's colours: `fr.inks[slot]` (houseColour.ts);
+ * - a summoned body: `this.bodies.drawBody()`, the look's own disc, mark and crest, without a number, and no second way to draw one. A
+ *   decoy is an outline: a stroked circle of its radius `m.r`;
  * - time: `fr.now` (simulation ms) against the thing's own `born` and `until`. No clock, no random number, nothing allocated a frame;
  * - `fr.still` (reduced motion): a shape may turn with its flight, nothing pulses for show.
  *
@@ -18,6 +20,7 @@
  */
 import type { FightLeagueView } from "@/lib/physics/modes/fightLeague";
 import type { FlFrame } from "./frame";
+import type { HouseBodies } from "./houseBodies";
 import type { FlProjectilesPainter } from "./projectiles";
 
 export class HouseProjectiles {
@@ -27,7 +30,11 @@ export class HouseProjectiles {
    */
   readonly drawShape: FlFrame["shot"];
 
-  constructor(private readonly old: FlProjectilesPainter) {
+  constructor(
+    private readonly old: FlProjectilesPainter,
+    /** The look's bodies: `drawBody()` draws a summoned one. */
+    private readonly bodies: HouseBodies,
+  ) {
     this.drawShape = old.drawShape;
   }
 
@@ -35,6 +42,7 @@ export class HouseProjectiles {
   begin(fr: FlFrame, view: FightLeagueView): void {
     void fr;
     void view;
+    void this.bodies;
   }
 
   /** Fire rings, strikes, beams, summoned bodies and walls. */
