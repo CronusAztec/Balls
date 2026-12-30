@@ -3,9 +3,10 @@
  * behind a body struck hard, the chips, the one damage number, the wall that bends, the signs of an ability. Drawn in place of
  * fx.ts while `fr.house` is on, under either rules.
  *
- * Owner: lane `hits`. For now every method hands over to today's painter (`old`), so no picture moves; as a method gets its own
- * drawing it stops calling `old`, and the last one takes the constructor's argument out. The stops are not here (the page's camera:
- * `FightLeagueLayer.cameraCue()`, lane `frame`), the last blow's cut and halves neither (houseFinish.ts).
+ * Owner: lane `hits`. The blows are drawn here; the abilities still come from today's painter (`old`), which leaves everything of a
+ * blow out of a frame in this look (fx.ts `HOUSE_LEAVES`). As a method gets its own drawing it stops calling `old`, and the last
+ * one takes the constructor's argument out. The stops are not here (the page's camera: `FightLeagueLayer.cameraCue()`, lane
+ * `frame`), the last blow's cut and halves neither (houseFinish.ts).
  *
  * What a method gets:
  * - `ctx` in world px under the view's zoom, clipped to the arena (as houseBodies.ts). A method leaves the context as it found it;
@@ -30,13 +31,247 @@
  * Order in a frame: `drawFloor()` first of all, `drawSigns()` over the bodies and under the shots, `drawChips()` over the shots,
  * `drawNumbers()` last, over the health numbers. `wallPath()` is the outline of the arena's frame, asked for by the renderer.
  */
-import type { FightLeagueView, FlField } from "@/lib/physics/modes/fightLeague";
+import { CLIP } from "@/lib/clipLook";
+import { EV_BLOCK, EV_CLASH, EV_POP, FL_BLOW_CAP, FL_EVENT_CAP, type FightLeagueView, type FlBlow, type FlField } from "@/lib/physics/modes/fightLeague";
+import { FL2_HEAVY, FL2_MEDIUM } from "@/lib/physics/modes/fightLeagueRules2";
+import { clipFont } from "../clipType";
 import type { FightLeagueLabels, FlFrame } from "./frame";
 import type { FlFxPainter } from "./fx";
 import type { HouseBodies } from "./houseBodies";
 import { TWO_PI } from "./sprites";
 
+// --- heavy-rules --- the blows: every shape is one flat wedge, open already on a frame that a stop holds
+
+/** The side of the 9:16 arena in the design's px: a size of the design is worth `designPx()` world px in any frame. */
+const ARENA_PX = 936;
+/** World px per px of the design: everything here grows with the arena. */
+export function designPx(field: FlField): number {
+  return (2 * (field.fullHalf > 0 ? field.fullHalf : field.half)) / ARENA_PX;
+}
+
+/** How long the chips of a light and of a harder blow, the wedges of a heavy one, and the number show (ms). */
+export const HOUSE_CHIP_MS = { light: 140, medium: 200 } as const;
+export const HOUSE_WEDGE_MS = 340;
+export const HOUSE_NUMBER_MS = 700;
+/** A ward's and a crossing's wedges, and those of a summoned body that goes (ms). */
+const WARD_MS = 200;
+const POP_MS = 260;
+/** A shape starts this far on: a stop holds the frame of the blow, and it must show there. */
+const START = 0.24;
+/** Reduced motion: every wedge stands at this point of its run for as long as it shows. */
+const STILL = 0.4;
+/** The number's own movement: from this much over its size to its size, and the way out. */
+const POP_K = 0.2;
+const POP_IN_MS = 140;
+const NUMBER_OUT_MS = 100;
+
+/** The wedges of a blow: angles off its direction, and lengths in the longest. */
+const HEAVY_FAN = [1.25, 1, -1.25, 1, 2.05, 0.72, -2.05, 0.72, 0.45, 0.86, -0.45, 0.86] as const;
+const MEDIUM_FAN = [Math.PI - 1, 1, Math.PI + 1, 1, Math.PI, 0.7] as const;
+const LIGHT_FAN = [Math.PI - 1.1, 1, Math.PI + 1.1, 1] as const;
+const WARD_FAN = [0.6, 1, -0.6, 1, Math.PI - 0.6, 1, Math.PI + 0.6, 1] as const;
+const POP_FAN = [0, 1, TWO_PI / 5, 1, (2 * TWO_PI) / 5, 1, (3 * TWO_PI) / 5, 1, (4 * TWO_PI) / 5, 1] as const;
+
+/** 0 to 1 and out at the end: the look's one easing (cubic). */
+function ease(u: number): number {
+  return u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3;
+}
+
+/**
+ * Fills a fan of flat wedges from (x, y): each runs out to its tip, then its root follows until nothing is left. `a`: the angle the
+ * fan is told from; `L`, `w`: the longest wedge and half its root; `p`: how far on (0–1).
+ */
+function fillFan(ctx: CanvasRenderingContext2D, fan: readonly number[], x: number, y: number, a: number, L: number, w: number, p: number, colour: string): void {
+  const tip = ease(1.6 * p);
+  const root = ease((p - 0.35) / 0.65);
+  if (tip - root < 0.004) return;
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  for (let i = 0; i < fan.length; i += 2) {
+    const c = Math.cos(a + fan[i]);
+    const s = Math.sin(a + fan[i]);
+    const l = L * fan[i + 1];
+    const b = l * root;
+    const v = w * (1 - root);
+    ctx.moveTo(x + b * c + v * s, y + b * s - v * c);
+    ctx.lineTo(x + l * tip * c, y + l * tip * s);
+    ctx.lineTo(x + b * c - v * s, y + b * s + v * c);
+    if (root === 0) ctx.lineTo(x - 0.3 * w * c, y - 0.3 * w * s);
+    ctx.closePath();
+  }
+  ctx.fill();
+}
+
+/** How far on a shape of `ms` is at `age`. */
+function runOf(fr: FlFrame, age: number, ms: number): number {
+  return fr.still ? STILL : START + (1 - START) * (age / ms);
+}
+
+/** Whether the light blow of serial `s` throws chips: a hurt that ticks step by step (a flame, a beam) throws them once in a chip's time, not every step on top of the last; a harder one always does. */
+function throwsChips(view: FightLeagueView, s: number, b: FlBlow, ms: number): boolean {
+  const cell = Math.floor(b.t / ms);
+  for (let q = s - 1; q >= 0 && q > view.blowSerial - FL_BLOW_CAP; q--) {
+    const o = view.blows[q % FL_BLOW_CAP];
+    if (!(o.t >= cell * ms)) return true;
+    if (o.slot === b.slot && o.share >= 0.8 * b.share) return false;
+  }
+  return true;
+}
+
+/** A blow that opens the wedges and the number's size of blow: a heavy one, and the last whatever its size. */
+function opens(b: FlBlow): boolean {
+  return b.share >= FL2_HEAVY || b.ko === 2;
+}
+
+// --- heavy-rules --- the one damage number
+
+/** Its size in px of the design: by the share of the full health it says, smaller where three or more fight. */
+export function houseNumberPx(share: number, fighters: number): number {
+  return fighters > 2 ? Math.min(170, Math.max(110, 90 + 240 * share)) : Math.min(220, Math.max(140, 120 + 280 * share));
+}
+
+/** What it says: the share of the victim's full health, as the healths are written (U+2212, no sign after it). */
+export function houseNumberText(share: number): string {
+  return `\u2212${Math.min(100, Math.max(1, Math.round(100 * share)))}`;
+}
+
+/** The number on show: the blow it says, its words and size, and its place, chosen once and told from the arena's middle in half sides. */
+interface NumberOnShow {
+  serial: number;
+  half: number;
+  text: string;
+  font: string;
+  px: number;
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+}
+
+/** Where `keepInside()` answers: the nearest place to (x, y) that keeps a box inside the arena. */
+const AT = { x: 0, y: 0 };
+
+/** Moves the middle (x, y) of a box of half sides `hw`, `hh` into the arena, `gap` clear of its wall. */
+function keepInside(field: FlField, x: number, y: number, hw: number, hh: number, gap: number): typeof AT {
+  const h = field.half - gap;
+  if (field.kind === "circle") {
+    let dx = x - field.cx;
+    let dy = y - field.cy;
+    // (the corner farthest out decides: towards the middle until it is in)
+    for (let i = 0; i < 24 && Math.hypot(Math.abs(dx) + hw, Math.abs(dy) + hh) > h; i++) {
+      dx *= 0.88;
+      dy *= 0.88;
+    }
+    AT.x = field.cx + dx;
+    AT.y = field.cy + dy;
+    return AT;
+  }
+  const mx = Math.max(0, h - hw);
+  const my = Math.max(0, h - hh);
+  AT.x = field.cx + Math.min(mx, Math.max(-mx, x - field.cx));
+  AT.y = field.cy + Math.min(my, Math.max(-my, y - field.cy));
+  return AT;
+}
+
+/** The same under the view's zoom: a view that closes in must not push the box past the wall. */
+function keepInView(fr: FlFrame, field: FlField, x: number, y: number, hw: number, hh: number, gap: number): typeof AT {
+  const z = fr.zoomK > 0 ? fr.zoomK : 1;
+  const at = keepInside(field, fr.zoomX + (x - fr.zoomX) * z, fr.zoomY + (y - fr.zoomY) * z, hw * z, hh * z, gap);
+  at.x = fr.zoomX + (at.x - fr.zoomX) / z;
+  at.y = fr.zoomY + (at.y - fr.zoomY) / z;
+  return at;
+}
+
+/** How deep a disc of radius `r` at (x, y) reaches into a box round (bx, by). */
+function depth(bx: number, by: number, hw: number, hh: number, x: number, y: number, r: number): number {
+  return Math.max(0, r - Math.hypot(Math.max(0, Math.abs(bx - x) - hw), Math.max(0, Math.abs(by - y) - hh)));
+}
+
+/** Where a body is `ms` on, thrown back by the walls (only to keep the number out of its way). */
+function ahead(p: number, v: number, ms: number, mid: number, lim: number): number {
+  let q = p + (v * ms) / 1000 - mid;
+  if (q > lim) q = 2 * lim - q;
+  else if (q < -lim) q = -2 * lim - q;
+  return mid + q;
+}
+
+/** What stands in the way of a box round (x, y): a body now (never over one, whatever the others cost), one where it will be in the next moments, a weapon's head. */
+function inTheWay(fr: FlFrame, view: FightLeagueView, field: FlField, x: number, y: number, hw: number, hh: number): number {
+  let cost = 0;
+  for (const f of view.fighters) {
+    if (!f.alive) continue;
+    const fx = fr.x(f);
+    const fy = fr.y(f);
+    const lim = Math.max(1, field.half - f.r);
+    const over = depth(x, y, hw, hh, fx, fy, 1.03 * f.r);
+    if (over > 0) cost += 30 * (f.r + over);
+    cost += 4 * depth(x, y, hw, hh, fx, fy, 1.2 * f.r);
+    cost += 2 * depth(x, y, hw, hh, ahead(fx, f.vx, 200, field.cx, lim), ahead(fy, f.vy, 200, field.cy, lim), 1.1 * f.r);
+    cost += depth(x, y, hw, hh, ahead(fx, f.vx, 400, field.cx, lim), ahead(fy, f.vy, 400, field.cy, lim), 1.1 * f.r);
+    for (const w of f.weapons) {
+      const l = f.r * (1 + w.spec.reach * f.reachK);
+      if (l > 0.8 * field.half) continue; // (a shot's range, not an arm's length)
+      cost += depth(x, y, hw, hh, fx + Math.cos(w.angle) * l, fy + Math.sin(w.angle) * l, 0.6 * f.r);
+    }
+  }
+  return cost;
+}
+
+/** The places tried: sixteen round the victim, the way of the blow first, then a grid over the arena for a victim in a corner or between others. */
+const AROUND = 16;
+const GRID = 9;
+
+/** Chooses the first free place beside the victim, inside the arena; where no place beside it is free, the nearest free one. */
+function placeNumber(fr: FlFrame, view: FightLeagueView, field: FlField, b: FlBlow, n: NumberOnShow): void {
+  const victim = view.fighters[b.slot];
+  const r = victim ? victim.r : 0.13 * field.half;
+  const hw = (n.w / 2) * (1 + POP_K);
+  const hh = (n.h / 2) * (1 + POP_K);
+  const gap = 22 * designPx(field);
+  const vx = victim?.alive ? fr.x(victim) : b.x;
+  const vy = victim?.alive ? fr.y(victim) : b.y;
+  const a = Math.atan2(b.dy, b.dx);
+  let best = Infinity;
+  for (let i = 0; i < AROUND + GRID * GRID; i++) {
+    let wx: number;
+    let wy: number;
+    let cost: number;
+    if (i < AROUND) {
+      const turn = (i + 1) >> 1;
+      const d = turn * (i % 2 ? 1 : -1) * (Math.PI / 8);
+      wx = vx + Math.cos(a + d) * (1.5 * r + hw);
+      wy = vy + Math.sin(a + d) * (1.5 * r + hh);
+      cost = 0.1 * turn * r;
+    } else {
+      const g = i - AROUND;
+      wx = field.cx + field.half * ((2 * (g % GRID)) / (GRID - 1) - 1);
+      wy = field.cy + field.half * ((2 * Math.floor(g / GRID)) / (GRID - 1) - 1);
+      cost = 2 * r;
+    }
+    const at = keepInView(fr, field, wx, wy, hw, hh, gap);
+    const x = at.x;
+    const y = at.y;
+    // (how far it stands from the victim, over the least there is)
+    cost += 0.4 * Math.max(0, Math.hypot(Math.max(0, Math.abs(x - vx) - hw), Math.max(0, Math.abs(y - vy) - hh)) - 1.5 * r);
+    if (i < AROUND) cost += 0.4 * Math.hypot(x - wx, y - wy);
+    if (cost >= best) continue;
+    cost += inTheWay(fr, view, field, x, y, hw, hh);
+    if (cost < best) {
+      best = cost;
+      n.x = x;
+      n.y = y;
+    }
+  }
+  n.half = field.fullHalf || field.half;
+  n.x = (n.x - field.cx) / n.half;
+  n.y = (n.y - field.cy) / n.half;
+}
+
 export class HouseFx {
+  private readonly number: NumberOnShow = { serial: -1, half: 0, text: "", font: "", px: 0, w: 0, h: 0, x: 0, y: 0 };
+  private run = -1;
+  private match = -1;
+
   constructor(
     private readonly old: FlFxPainter,
     /** The look's bodies: `drawBody()` draws a copy. */
@@ -46,13 +281,26 @@ export class HouseFx {
   /** Once a drawn frame, before anything else (the old painter has begun its own): a new run or match starts the painter's memory over (`view.generation`, `view.matchSerial`). */
   begin(fr: FlFrame, view: FightLeagueView): void {
     void fr;
-    void view;
     void this.bodies;
+    if (view.generation !== this.run || view.matchSerial !== this.match || view.blowSerial <= this.number.serial) {
+      this.run = view.generation;
+      this.match = view.matchSerial;
+      this.number.serial = -1;
+    }
   }
 
   /** On the floor, under everything: the cracks, the wedges, an ability's closing ring and its large shape. */
   drawFloor(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     this.old.drawTelegraphs(ctx, fr, view);
+    // the wedges of a heavy blow, behind both bodies: the victim's colour
+    for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
+      const b = view.blows[s % FL_BLOW_CAP];
+      const age = fr.now - b.t;
+      if (!(age < HOUSE_WEDGE_MS)) break; // (the ring is in time's order)
+      const f = view.fighters[b.slot];
+      if (!f || !opens(b)) continue;
+      fillFan(ctx, HEAVY_FAN, b.x - 0.92 * f.r * b.dx, b.y - 0.92 * f.r * b.dy, Math.atan2(b.dy, b.dx), 3.1 * f.r, 0.36 * f.r, runOf(fr, age, HOUSE_WEDGE_MS), fr.inks[b.slot].main);
+    }
   }
 
   /**
@@ -66,14 +314,84 @@ export class HouseFx {
     this.old.drawArmed(ctx, fr, view);
   }
 
-  /** The chips of the blows. */
+  /**
+   * The chips of the blows off the place struck, in the victim's colour (two under FL2_MEDIUM, three from it on); four of bone where
+   * a shot was blocked or two weapons met; five of its owner's colour where a summoned body or a trap went.
+   */
   drawChips(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    this.old.drawParticleLayer(ctx, fr, view);
+    for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
+      const b = view.blows[s % FL_BLOW_CAP];
+      const age = fr.now - b.t;
+      if (!(age < HOUSE_CHIP_MS.medium)) break;
+      const f = view.fighters[b.slot];
+      const light = b.share < FL2_MEDIUM;
+      const ms = light ? HOUSE_CHIP_MS.light : HOUSE_CHIP_MS.medium;
+      if (!f || age >= ms || b.ko === 2 || (light && !throwsChips(view, s, b, ms))) continue;
+      const x = b.x - 0.92 * f.r * b.dx;
+      const y = b.y - 0.92 * f.r * b.dy;
+      fillFan(ctx, light ? LIGHT_FAN : MEDIUM_FAN, x, y, Math.atan2(b.dy, b.dx), (light ? 1.3 : 1.9) * f.r, (light ? 0.17 : 0.24) * f.r, runOf(fr, age, ms), fr.inks[b.slot].main);
+    }
+    for (let s = view.eventSerial - 1; s >= 0 && s >= view.eventSerial - FL_EVENT_CAP; s--) {
+      const e = view.events[s % FL_EVENT_CAP];
+      const age = fr.now - e.t;
+      if (!(age >= 0 && age < POP_MS)) continue; // (an event may be told ahead of its time)
+      const r = view.fighters[e.slot]?.r ?? fr.unit;
+      if (e.kind === EV_POP) fillFan(ctx, POP_FAN, e.x, e.y, 0, 1.1 * r, 0.12 * r, runOf(fr, age, POP_MS), fr.inks[e.slot]?.main ?? CLIP.bone);
+      else if ((e.kind === EV_BLOCK || e.kind === EV_CLASH) && age < WARD_MS) fillFan(ctx, WARD_FAN, e.x, e.y, 0, 0.8 * r, 0.08 * r, runOf(fr, age, WARD_MS), CLIP.bone);
+    }
   }
 
-  /** The damage number, in the first free place beside its victim and inside the arena. */
+  /**
+   * The damage number, in the first free place beside its victim and inside the arena: from FL2_HEAVY on, the newest alone, none
+   * for the last blow and none once the fight is decided.
+   */
   drawNumbers(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, labels: FightLeagueLabels): void {
     this.old.drawEvents(ctx, fr, view, labels);
+    const field = view.field;
+    if (!field || view.matchOver || view.settings.dmgNumbers === false) return;
+    let at = -1;
+    for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
+      const b = view.blows[s % FL_BLOW_CAP];
+      if (!(fr.now - b.t < HOUSE_NUMBER_MS)) break;
+      if (at >= 0 && b.t < view.blows[at % FL_BLOW_CAP].t) break;
+      // (of two struck in one step the harder)
+      if (b.share >= FL2_HEAVY && b.ko !== 2 && view.fighters[b.slot] && (at < 0 || b.share > view.blows[at % FL_BLOW_CAP].share)) at = s;
+    }
+    if (at < 0) return;
+    const b = view.blows[at % FL_BLOW_CAP];
+    const n = this.number;
+    const half = field.fullHalf || field.half;
+    if (n.serial !== at || n.half !== half) {
+      const text = houseNumberText(b.share);
+      const px = houseNumberPx(b.share, view.fighters.length) * designPx(field);
+      const placed = n.serial === at;
+      n.serial = at;
+      n.text = text;
+      n.px = px;
+      n.font = clipFont(px, 700);
+      ctx.font = n.font;
+      n.w = ctx.measureText(text).width + 24 * designPx(field);
+      n.h = 0.74 * px + 24 * designPx(field);
+      if (placed) n.half = half; // (the arena changed its size: the place is told in its half sides)
+      else placeNumber(fr, view, field, b, n);
+    }
+    const age = fr.now - b.t;
+    const k = fr.still ? 1 : 1 + POP_K * (1 - ease(age / POP_IN_MS));
+    const p = keepInView(fr, field, field.cx + n.x * half, field.cy + n.y * half, (n.w / 2) * k, (n.h / 2) * k, 8 * designPx(field));
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(k, k);
+    if (!fr.still && age > HOUSE_NUMBER_MS - NUMBER_OUT_MS) ctx.globalAlpha = (HOUSE_NUMBER_MS - age) / NUMBER_OUT_MS;
+    ctx.font = n.font;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 24 * designPx(field);
+    ctx.strokeStyle = CLIP.ground;
+    ctx.strokeText(n.text, 0, 0.34 * n.px);
+    ctx.fillStyle = CLIP.bone;
+    ctx.fillText(n.text, 0, 0.34 * n.px);
+    ctx.restore();
   }
 
   /**

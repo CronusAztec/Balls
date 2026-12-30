@@ -116,6 +116,12 @@ const DODGE_MS = 600;
 const SLAM_MS = 360;
 const TRAP_MS = 420;
 const IMPACT_FLASH_MS = 90;
+/**
+ * --- heavy-rules --- What the house look leaves out here: everything of a blow (houseFx.ts draws the wedges, the chips and the
+ * one number off the blows ring, houseFinish.ts the last one), every word and call-out over the arena, a summoned body's going and
+ * the dust of a wall (it bends). What is left is the abilities'.
+ */
+const HOUSE_LEAVES: readonly number[] = [EV_HIT, EV_DAMAGE, EV_IMPACT, EV_HEAVY, EV_TURN, EV_KO, EV_BLOCK, EV_CLASH, EV_GRAZE, EV_IMMUNE, EV_INTERRUPT, EV_DODGE, EV_POP, EV_SLAM];
 /** --- fl-heavy --- The KO blowout's shards (12 on the lite tier). */
 const SHARDS = 24;
 const SHARDS_LITE = 12;
@@ -1230,6 +1236,7 @@ export class FlFxPainter {
   /** The effects of the event ring, over the rim (numbers, sparks, callouts), on the effects' clock. */
   drawEvents(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, labels: FightLeagueLabels) {
     const field = view.field!;
+    const house = fr.house; // --- heavy-rules --- (the house look: the abilities alone, HOUSE_LEAVES)
     this.heavyNumTop = Infinity;
     const n = Math.min(view.eventSerial, FL_EVENT_CAP);
     const unit = Math.max(6, field.side * 0.065);
@@ -1239,7 +1246,7 @@ export class FlFxPainter {
     SPARK_COLORS.length = 0;
     for (let k = 0; k < n; k++) {
       const e = view.events[k];
-      if (e.kind !== EV_HIT) continue;
+      if (e.kind !== EV_HIT || house) continue;
       const age = this.age(fr, view, e.t);
       if (!(age >= 0) || age >= SPARK_MS) continue;
       if (!SPARK_COLORS.includes(e.color)) SPARK_COLORS.push(e.color);
@@ -1288,6 +1295,7 @@ export class FlFxPainter {
     ctx.save();
     for (let k = 0; k < n; k++) {
       const e = view.events[k];
+      if (house && HOUSE_LEAVES.includes(e.kind)) continue;
       const age = this.age(fr, view, e.t);
       if (!(age >= 0)) continue;
       switch (e.kind) {
@@ -1534,7 +1542,7 @@ export class FlFxPainter {
             ctx.stroke();
             ctx.globalAlpha = 1;
           }
-          if (f && !flHeavyAbility(f.row.ability)) {
+          if (f && !house && !flHeavyAbility(f.row.ability)) {
             // the ability's name rises over the caster (clamped inside the arena: never over the names' band); --- fl-heavy ---
             // a heavy ability's name was slammed into the arena's top at the telegraph's start instead (drawWindupNames)
             // (on noir 0.6 unit in the fighter's heavy colour: 0.36 unit in a dark raw accent was unreadable on black)
@@ -1780,6 +1788,7 @@ export class FlFxPainter {
       }
     }
     ctx.restore();
+    if (house) return; // --- heavy-rules --- (no word over the arena)
     this.drawCombos(ctx, fr, view, labels, unit);
     // --- fl-heavy --- the heavy wind-ups' names at the arena's top, the noir opener's strokes
     this.drawWindupNames(ctx, fr, view, unit);
