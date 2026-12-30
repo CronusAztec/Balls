@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
+import { FlCardsPainter } from "@/components/simulator/fightLeague/cards";
 import type { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HouseBodies, drawFighterStill } from "@/components/simulator/fightLeague/houseBodies";
 import { fillHouseInks, matchColours, type FlHouseInk } from "@/components/simulator/fightLeague/houseColour";
@@ -22,6 +23,7 @@ import {
   FB_COUNT,
   FB_DRAW,
   FB_FIGHT,
+  FB_FINAL_KO,
   FB_GAME,
   FB_TIME,
   FB_VS,
@@ -43,6 +45,7 @@ import {
   resolveFightLeagueFields,
   resolveFightLeagueSettings,
 } from "@/lib/physics/modes/fightLeague";
+import { flBannerSchedule } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER } from "@/lib/physics/modes/fightLeagueRoster";
 import { flSettingsTableMarkdown, flUrlField } from "@/lib/physics/modes/fightLeagueDocs";
 import {
@@ -291,6 +294,59 @@ describe("heavy rules: the timing", () => {
     expect(view.show.matchStartMs - end).toBeLessThanOrEqual(700 + STEP + 1e-6);
     expect(view.introMs - view.show.matchStartMs).toBe(500);
     expect(banners.has(FB_GAME) || more.banners.has(FB_GAME)).toBe(false);
+  });
+});
+
+describe("heavy rules: the verdict on the picture", () => {
+  afterEach(() => {
+    endHouse();
+    vi.restoreAllMocks();
+  });
+  const FORMATS = { duel: "", "2v2": "&flM=2v2", "four-way": "&flM=ffa4", "best of 3": "&flBo=3", boss: "&flM=boss&flBw=2", bracket: "&flM=bracket&flBr=4&flCard=0", cap: "&flT=3&flSD=0&flHp=5000" } as const;
+
+  it("shows the winner from the last blow to the clip's last frame, 2 s after it, in every format and look, and never the old card", { timeout: 120_000 }, () => {
+    // (the panels with no winner among them are the versus card's)
+    const panels = vi.spyOn(FlCardsPainter.prototype as unknown as { drawPanels: (...args: unknown[]) => void }, "drawPanels");
+    const g = fakeCanvas(450, 450).ctx as unknown as CanvasRenderingContext2D;
+    const frame = { width: 450, height: 450, inset: 0 };
+    for (const [format, query] of Object.entries(FORMATS)) {
+      const game = play(`flRu=heavy&flHp=60${query}`, 1);
+      const { view, engine } = game;
+      runUntil(game, () => view.finished, 400);
+      expect([format, view.finished, view.byTime, view.winnerTeam >= 0]).toEqual([format, true, format === "cap", true]);
+      const layers = { lilac: new FightLeagueLayer(), noir: new FightLeagueLayer(), plate: new FightLeagueLayer() };
+      let frames = 0;
+      // (the winner's banner is stamped with the last blow's time in the step after it)
+      while (view.timeMs < view.finishMs + 2000 - 1e-6) {
+        engine.update(STEP, 0);
+        const pick = flBannerSchedule(view, view.timeMs, { index: -1, start: 0, kind: 0 });
+        expect([format, pick.kind, pick.start]).toEqual([format, FB_WIN, view.finishMs]);
+        if (frames++ % 8 > 0 && view.timeMs < view.finishMs + 1960) continue;
+        for (const [look, layer] of Object.entries(layers)) {
+          view.settings.stage = look === "noir" ? "noir" : "lilac";
+          panels.mockClear();
+          if (look === "plate") beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
+          layer.drawOverlay(g, view, options(), frame);
+          endHouse();
+          const at = `${format}, ${look}, ${Math.round(view.timeMs - view.finishMs)} ms`;
+          expect([at, layer.verdictTitle === ""]).toEqual([at, false]);
+          expect([at, panels.mock.calls.filter((args) => args[args.length - 1] === null).length]).toEqual([at, 0]);
+        }
+      }
+      expect(frames).toBeGreaterThan(110);
+    }
+  });
+
+  it("plays the last blow's sting and call as before, without its word in the ring; the classic rules keep both", () => {
+    for (const [query, inRing] of [["flRu=heavy", false], ["", true]] as const) {
+      const game = play(query, 3);
+      const { view } = game;
+      const { banners, events } = runUntil(game, () => view.finished && view.timeMs > view.finishMs + 1500);
+      expect([query, view.byTime, view.winnerTeam >= 0]).toEqual([query, false, true]);
+      expect([query, banners.has(FB_FINAL_KO)]).toEqual([query, inRing]);
+      expect([query, events.filter((row) => row === "finalKo").length]).toEqual([query, 2]); // (the sting on the match bus, the announcer's call)
+      expect([query, events.includes("win"), events.includes("wins")]).toEqual([query, true, true]);
+    }
   });
 });
 

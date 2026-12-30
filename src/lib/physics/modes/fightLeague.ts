@@ -7384,7 +7384,10 @@ export class FightLeagueMode implements GameMode {
       // the last fighter to go down and where it fell
       let ko: FlFighter | null = null;
       for (const f of v.fighters) if (!f.alive && (!ko || f.koMs >= ko.koMs)) ko = f;
-      this.pushBanner(FB_FINAL_KO, now, ko ? ko.slot : -1);
+      // --- heavy-rules --- its sting and its call alone: no word stands between the last blow and the verdict, and in the ring its
+      // 900 ms at the higher priority made the schedule drop the winner's banner, which is due in the same step (flBannerSchedule())
+      if (v.rules === "heavy") this.bannerCues(FB_FINAL_KO, now, ko ? ko.slot : -1, 0);
+      else this.pushBanner(FB_FINAL_KO, now, ko ? ko.slot : -1);
       if (this.finaleSlowMo() && ko) {
         v.finale.from = now;
         v.finale.until = now + (showOver ? FL_FINALE_MS : FL_INTERLUDE_FINALE_MS); // (--- fl-overhaul --- Stage 5: an interlude's finale is shorter)
