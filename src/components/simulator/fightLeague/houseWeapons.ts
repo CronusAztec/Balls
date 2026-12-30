@@ -806,7 +806,8 @@ const HELD: Readonly<Record<HouseHeld, (k: number, f: number) => Shape[]>> = {
     return [...o, [drop(x, k, f >= 2 ? 1.16 : 1), T_FIRE], [drop(x, k, 0.56), T_EMBER]];
   },
   lens(k, f) {
-    const fin = [1.24, -0.44 * k, 0.94, -0.92 * k, 1.5, -0.56 * k];
+    // (its prongs lean out over the lens: swept back they stood behind a horn)
+    const fin = [1.3, -0.5 * k, 1.42, -0.86 * k, 1.5 + 0.66 * k, -0.86 * k, 1.5, -0.5 * k];
     const o: Shape[] = f >= 3 ? pair(fin) : f === 2 ? [[P(...fin), T_LIT]] : [];
     o.push([`M1.4,${-0.46 * k}H1.5Q${1.5 + 0.62 * k},${-0.4 * k} ${1.5 + 0.62 * k},0Q${1.5 + 0.62 * k},${0.4 * k} 1.5,${0.46 * k}H1.4Z`, T_LIGHT], [disc(1.5 + 0.28 * k, 0, 0.16 * k), T_BONE]);
     o.push(...halves([0.86, 0, 0.86, -0.28, 1.3, -0.5 * k, 1.3, 0]), [box(1.28, -0.6 * k, 0.22, 1.2 * k), T_DARK]);
@@ -840,7 +841,7 @@ const HELD: Readonly<Record<HouseHeld, (k: number, f: number) => Shape[]>> = {
     ];
   },
   ice(k, f) {
-    const shard = (y: number, l: number, t: number, w: number): Shape[] => [[P(1.04, y - 0.9 * w, 1 + l, t, 1.04, y + w), T_FAR], [P(1.04, y - w, 1 + l, t, 1.04, y), T_LIT]];
+    const shard = (y: number, l: number, t: number, w: number): Shape[] => [[P(1.1, y - 0.9 * w, 1 + l, t, 1.1, y + w), T_FAR], [P(1.1, y - w, 1 + l, t, 1.1, y), T_LIT]];
     const side = [0.92, 1.02, 1.66][f - 1];
     const w = 0.2 * k;
     return [...shard(-0.36 * k, side, -0.36 * k - 0.34 * side, w), ...shard(0.36 * k, side, 0.36 * k + 0.34 * side, w), ...shard(0, [1.55, 2.1, 2.25][f - 1], 0, 0.27 * k), [P(0.84, -0.42, 1.12, -0.62 * k, 1.12, 0.62 * k, 0.84, 0.42), T_SECOND]];
