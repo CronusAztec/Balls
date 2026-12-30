@@ -24,7 +24,7 @@ import {
   type FlConference,
 } from "./fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the finale's time warp (pure visual maths; the rules never read it)
-import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAST_HP, FL2_LAUNCH_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt } from "./fightLeagueRules2"; // --- heavy-rules ---
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAST_HP, FL2_LAUNCH_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt, flRules2Damage, flRules2PairK } from "./fightLeagueRules2"; // --- heavy-rules ---
 import { FL_COMBO_MS, FL_DAMAGE_MERGE_MS, FL_FINALE_BANNER_MS, FL_FINALE_MS, FL_IMPACT_DAMAGE, FL_IMPACT_GAP_MS, flFinaleScale } from "./fightLeagueFx";
 // --- fl-heavy --- (Stop The World) the heavy hits' tiers and the lead turn's thresholds (visual only: EV_HEAVY, EV_TURN and the cues)
 import { FL_CRIT_FRAC, FL_TURN_FRAC, FL_TURN_GAP_MS } from "./fightLeagueFx";
@@ -3365,6 +3365,8 @@ export class FightLeagueMode implements GameMode {
       f.attack = row.stats.attackSpeed * f.hcAttack;
       if (v.rules === "heavy") f.attack *= FL2_ATTACK_K; // --- heavy-rules --- (half as many swings and shots)
       f.damage = row.stats.damage * f.hcDamage;
+      // --- heavy-rules --- its own factor, and in a duel its pair's (a match of one against one, a series of them included)
+      if (v.rules === "heavy") f.damage *= flRules2Damage(row.id) * (v.match === "1v1" ? flRules2PairK(row.id, rows[1 - i].id) : 1);
       f.cast = row.stats.castSpeed * f.hcCast;
       if (boss) {
         f.maxHp = sh.bossMaxHp;

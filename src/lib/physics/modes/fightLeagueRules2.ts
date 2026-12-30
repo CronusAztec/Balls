@@ -6,8 +6,8 @@
  * Nothing here is read under the classic rules: a fight without `rules: "heavy"` plays every step it played before the
  * setting, and every factor on its view (`reachK`, `sizeK`, `shotK` of FlFighter) stays 1.
  *
- * In use: the weapon's growth (setForm() and growWeapon() in fightLeague.ts), the blows (hit(), the spawn's attack rate, controlSec())
- * and the timing. `flRules2Damage()` answers 1 for everybody until the damage table is filled.
+ * In use: the weapon's growth (setForm() and growWeapon() in fightLeague.ts), the blows (hit(), the spawn's attack rate, controlSec()),
+ * the timing and the balance (`flRules2Damage()` and `flRules2PairK()` at the spawn).
  */
 
 /* ------------------------------------------------------------------ the weapon grows */
@@ -85,11 +85,86 @@ export const FL2_STOP_MS = { medium: 50, heavy: 100, last: 200, gap: 250 } as co
 /* ------------------------------------------------------------------ balance */
 
 /**
- * Each fighter's own damage factor under these rules, by roster id (classic fights never read it). Empty until the balance
- * is tuned on the finished rules; a fighter without a row – Gerald, a fighter somebody made – plays at 1.
+ * Each fighter's own damage factor under these rules, by roster id, a division at a time (classic fights never read it). Fitted on
+ * the finished rules by round robins within the division (140 health, ball size 12, the square and the circle), on other seeds
+ * than tests/fightLeagueBalanceHeavy.test.ts judges. A fighter without a row – Gerald, a fighter somebody made – plays at 1.
  */
-export const FL2_DAMAGE: Readonly<Record<string, number>> = Object.freeze({});
+export const FL2_DAMAGE: Readonly<Record<string, number>> = Object.freeze({
+  // Comics A
+  thor: 0.684, loki: 1.076, spiderman: 1.895, ironman: 1.336, captainamerica: 0.884, hulk: 1.033, venom: 1.15, thanos: 1.076, deadpool: 1, wolverine: 0.47,
+  // Comics B
+  superman: 1.233, batman: 1.044, joker: 1.222, wonderwoman: 0.798, flash: 1.05, aquaman: 0.756, harleyquinn: 0.696, darkseid: 1.443,
+  // Platformers
+  mario: 0.867, link: 0.643, samus: 1.318, captainfalcon: 1.022, littlemac: 0.884, sonic: 0.884, kirby: 0.767, donkeykong: 1.026, bowser: 1.094, shadow: 1.977,
+  // MOBA
+  yuumi: 1.055, katarina: 1.096, garen: 0.744, jinx: 1.054, ahri: 1.002, lux: 1.365, yasuo: 0.834, leesin: 0.923,
+  // Fighting games
+  ryu: 0.934, ken: 1.359, chunli: 0.741, scorpion: 0.779, subzero: 1.792, akuma: 0.89, liukang: 0.836, raiden: 1.093, kazuya: 0.911,
+  // Game legends
+  masterchief: 1.319, doomslayer: 1.075, kratos: 0.663, zeus: 1.386, laracroft: 1.356, cloud: 0.651, sephiroth: 0.735, arthurmorgan: 1.496, pacman: 0.712,
+  // Shonen anime
+  goku: 0.88, vegeta: 0.915, naruto: 0.906, sasuke: 0.718, luffy: 0.923, saitama: 1.39, zoro: 0.813, itachi: 1.556, frieza: 1.271,
+  // Space saga
+  luke: 0.97, vader: 1.08, yoda: 1.222, maul: 0.718, obiwan: 0.847, kyloren: 0.925, palpatine: 1.031, mandalorian: 1.345,
+  // Fantasy
+  harrypotter: 1.487, voldemort: 1.378, gandalf: 0.817, legolas: 1.052, hermione: 1.648, dumbledore: 0.881, aragorn: 0.878, sauron: 0.509, geralt: 0.951,
+  // Movie monsters
+  godzilla: 0.989, kingkong: 1.162, alien: 0.803, predator: 1.177, trex: 1.17, jaws: 0.787,
+  // Action movies
+  johnwick: 1.144, neo: 0.753, terminator: 0.966, robocop: 1.458, indianajones: 0.83, jamesbond: 1.218, rambo: 1.109, jacksparrow: 0.81,
+  // TV
+  homelander: 0.902, omniman: 1.103, aang: 0.808, zuko: 0.936, jonsnow: 0.903, nightking: 1.141, walterwhite: 1.08, eleven: 1.262, daenerys: 0.919,
+  // Pocket monsters
+  pikachu: 1.114, charizard: 0.75, mewtwo: 1.183, lucario: 0.962, greninja: 1.133, gengar: 0.769, snorlax: 1.208,
+  // Modern anime
+  gojo: 1.784, sukuna: 0.948, tanjiro: 0.834, nezuko: 0.906, levi: 0.773, eren: 0.706, deku: 1.337, bakugo: 1.05,
+  // Sandbox & online games
+  steve: 0.675, creeper: 0.878, enderman: 1.127, jonesy: 1.506, peely: 1.107, noob: 0.739, crewmate: 1.348,
+  // Horror movies
+  freddy: 1.291, jason: 0.82, michaelmyers: 0.676, ghostface: 0.806, pennywise: 1.687, chucky: 0.99, leatherface: 1.029,
+  // Animated movies
+  buzz: 2.255, woody: 0.545, shrek: 0.899, pussinboots: 0.714, toothless: 0.984, elsa: 1.476, mrincredible: 0.841,
+  // Cartoons
+  homer: 1.036, spongebob: 1.107, rick: 1.511, bugsbunny: 1.138, tom: 0.683, jerry: 0.702, popeye: 1.04,
+});
 
 export function flRules2Damage(id: string): number {
   return Object.prototype.hasOwnProperty.call(FL2_DAMAGE, id) ? FL2_DAMAGE[id] : 1;
+}
+
+/**
+ * The famous rivals' own handicap, by "id|id": in a duel of exactly these two the first one's damage is times k and the second
+ * one's is divided by it, whichever slot either stands in. Tuned after the table above, both slot orders together. It is steep:
+ * 0.03 can move a pair by ten points and more, and a match-up without a row is as even as its two fighters' factors make it.
+ */
+export const FL2_PAIRS: Readonly<Record<string, number>> = Object.freeze({
+  "thor|loki": 0.984,
+  "vader|luke": 0.978,
+  "batman|joker": 0.978,
+  "godzilla|kingkong": 1.017,
+  "naruto|sasuke": 1.047,
+  "cloud|sephiroth": 1.078,
+  "superman|batman": 1.008,
+  "spiderman|venom": 1.023,
+  "goku|frieza": 1.064,
+  "goku|vegeta": 1.136,
+  "scorpion|subzero": 1.038,
+  "zoro|luffy": 1.011,
+  "maul|obiwan": 1.078,
+  "kratos|zeus": 1.188,
+  "mario|sonic": 0.891,
+  "hulk|wolverine": 1.011,
+  "mario|bowser": 1.086,
+  "harrypotter|voldemort": 1.017,
+  "alien|predator": 1.102,
+  "pikachu|charizard": 0.895,
+  "johnwick|neo": 0.996,
+});
+
+/** `id`'s damage factor in a duel against `foe`: k of its pair's row, 1 / k for the second one, 1 without a row. */
+export function flRules2PairK(id: string, foe: string): number {
+  const first = `${id}|${foe}`;
+  if (Object.prototype.hasOwnProperty.call(FL2_PAIRS, first)) return FL2_PAIRS[first];
+  const second = `${foe}|${id}`;
+  return Object.prototype.hasOwnProperty.call(FL2_PAIRS, second) ? 1 / FL2_PAIRS[second] : 1;
 }

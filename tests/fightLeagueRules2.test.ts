@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { FightLeagueMode, type FightLeagueSettings, type FightLeagueView, type FlFighter, fightLeagueSettingsOf, resolveFightLeagueSettings } from "@/lib/physics/modes/fightLeague";
-import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K } from "@/lib/physics/modes/fightLeagueRules2";
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_PAIRS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, flRules2Damage, flRules2PairK } from "@/lib/physics/modes/fightLeagueRules2";
+import { FL_ROSTER } from "@/lib/physics/modes/fightLeagueRoster";
+import { FL_BOSS } from "@/lib/physics/modes/fightLeagueShow";
 import type { PhysicsConfig } from "@/lib/physics/types";
 import { defaultSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
@@ -355,5 +357,72 @@ describe("heavy rules: somebody always wins", () => {
           while (!view.finished && view.timeMs < 150_000) step(engine);
           expect([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, view.finished, view.winnerTeam, view.doubleKo]).toEqual([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, true, side, false]);
         }
+  });
+});
+
+describe("heavy rules: the damage factors", () => {
+  const getFighter = (id: string) => FL_ROSTER.find((r) => r.id === id);
+  const damageOf = (fl: Parameters<typeof fight>[0]) => Object.fromEntries(fight(fl).view.fighters.map((f) => [f.row.id, f.damage]));
+  const plain = (id: string) => (getFighter(id)?.stats.damage ?? 0) * flRules2Damage(id);
+
+  it("give the famous pairs their own k in a duel of exactly these two, whichever slot either stands in", () => {
+    for (const [pair, k] of Object.entries(FL2_PAIRS)) {
+      const [a, b] = pair.split("|");
+      expect([pair, getFighter(a)?.id, getFighter(b)?.id, Object.prototype.hasOwnProperty.call(FL2_PAIRS, `${b}|${a}`)]).toEqual([pair, a, b, false]);
+      expect([flRules2PairK(a, b), flRules2PairK(b, a)]).toEqual([k, 1 / k]);
+      for (const fighters of [[a, b, "random", "random"], [b, a, "random", "random"]]) {
+        const got = damageOf({ fighters });
+        expect(got[a] / plain(a), pair).toBeCloseTo(k, 9);
+        expect(got[b] / plain(b), pair).toBeCloseTo(1 / k, 9);
+      }
+    }
+    for (const [a, b] of [["thor", "luke"], ["gerald", "thor"], ["thor", "thor"], ["constructor", ""]]) expect([a, b, flRules2PairK(a, b)]).toEqual([a, b, 1]);
+  });
+
+  it("leave the pair's k out of teams, free-for-alls and boss fights, and every factor out of the classic rules", () => {
+    for (const match of ["2v2", "ffa4", "boss"] as const) {
+      const got = damageOf({ match, fighters: ["cloud", "gerald", "sephiroth", "sephiroth", "random", "random"] });
+      expect(got.cloud / plain("cloud") / (match === "boss" ? FL_BOSS.damage : 1), match).toBeCloseTo(1, 9);
+    }
+    const classic = damageOf({ classic: true, fighters: ["cloud", "sephiroth", "random", "random"] });
+    for (const id of ["cloud", "sephiroth"]) expect(classic[id]).toBe(getFighter(id)?.stats.damage);
+  });
+
+  it("stay out of a visitor's own handicap, which multiplies them", () => {
+    const { view } = fight({ fighters: ["cloud", "sephiroth", "random", "random"], damage: [1.5, 1, 1, 1] });
+    expect(view.fighters[0].hcDamage).toBe(1.5);
+    expect(view.fighters[0].damage).toBeCloseTo(1.5 * plain("cloud") * flRules2PairK("cloud", "sephiroth"), 9);
+    expect(fight({ fighters: ["cloud", "sephiroth", "random", "random"] }).view.fighters.map((f) => f.hcDamage)).toEqual([1, 1]);
+  });
+});
+
+/** The results of six heavy fights, first taken when the factors were tuned: [winner's side, the last blow (ms), hits, each fighter's health left]. */
+const RECORD: number[][] = [
+  [1, 12417, 17, 0, 8.571345],
+  [0, 15150, 16, 20.442983, 0],
+  [1, 19617, 19, 0, 0.678684],
+  [1, 19650, 31, 0, 7.543802],
+  [1, 10850, 38, 0, 0, 40.68779, 12.159926],
+  [0, 28517, 29, 13.491871, 0],
+];
+
+describe("heavy rules: a fight replays", () => {
+  /** What a fight came to: the winner, the last blow's time, the hits, and both healths to six digits. */
+  const result = (fighters: string[], seed: number, fl: Partial<FightLeagueSettings> = {}) => {
+    const { engine, view } = fight({ fighters: [...fighters, "random", "random"].slice(0, 4), ...fl }, seed);
+    while (!view.finished && view.timeMs < 150_000) step(engine);
+    return [view.winnerTeam, Math.round(view.finishMs), view.hits, ...view.fighters.map((f) => +Math.max(0, f.hp).toFixed(6))];
+  };
+
+  it("the same seed is the same fight, another seed another one", () => {
+    for (const pair of [["thor", "loki"], ["vader", "luke"], ["godzilla", "kingkong"]]) {
+      expect(result(pair, 5)).toEqual(result(pair, 5));
+      expect(result(pair, 5)).not.toEqual(result(pair, 6));
+    }
+  });
+
+  it("plays the results on record: a change of the heavy rules or their factors shows here first", () => {
+    const got = [result(["thor", "loki"], 1), result(["vader", "luke"], 2), result(["scorpion", "subzero"], 3), result(["mario", "sonic"], 4), result(["thor", "loki", "hulk", "ironman"], 5, { match: "2v2", hp: 170 }), result(["batman", "joker"], 6, { bestOf: 3, hp: 70 })];
+    expect(got).toEqual(RECORD);
   });
 });

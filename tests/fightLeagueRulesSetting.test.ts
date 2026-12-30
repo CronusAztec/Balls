@@ -228,9 +228,12 @@ describe("heavy rules: the constants", () => {
     expect([1, 0.67, 2 / 3, 0.5, 0.34, 1 / 3, 0.01, 0].map(fl2StepAt)).toEqual([0, 0, 1, 1, 1, 2, 2, 2]);
   });
 
-  it("have no fighter's own factor yet", () => {
-    expect(Object.keys(FL2_DAMAGE)).toEqual([]);
-    for (const id of ["thor", "gerald", "nobody", "constructor", ""]) expect(flRules2Damage(id), id).toBe(1);
+  it("have a damage factor for every fighter of a division, and 1 for Gerald, a made fighter and any other word", () => {
+    const rows = FL_ROSTER.filter((r) => r.division !== "wildcard").map((r) => r.id);
+    expect(rows.filter((id) => !Object.prototype.hasOwnProperty.call(FL2_DAMAGE, id))).toEqual([]);
+    expect(Object.keys(FL2_DAMAGE).filter((id) => !rows.includes(id))).toEqual([]);
+    for (const [id, k] of Object.entries(FL2_DAMAGE)) expect([id, flRules2Damage(id), k >= 0.35 && k <= 2.8]).toEqual([id, k, true]);
+    for (const id of ["gerald", "my-fighter", "nobody", "constructor", ""]) expect(flRules2Damage(id), id).toBe(1);
   });
 
   it("give the view its fields: the rules, form 1 and the factors of the first form (1 under the classic rules)", () => {
