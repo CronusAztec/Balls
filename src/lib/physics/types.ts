@@ -443,6 +443,14 @@ export interface SoundEvent {
   flSlow?: number;
   /** The cue's loudness in the new mix, 0–1 (a hit's by its damage; absent: 1). `level` stays the legacy kind's. */
   flLevel?: number;
+  // --- struck --- (only under the heavy rules: no cue of a classic fight has one of these)
+  /** The fighter's weapon form when the cue was written. */
+  flForm?: 1 | 2 | 3;
+  /** The share of the victim's full health: a "blow" cue's whole, or a "hit" / "impact" cue's own (it is then part of a blow). */
+  flShare?: number;
+  /** A "blow" cue: 1 it felled its victim, 2 it was the last blow of the match (`FlBlow.ko`). */
+  flKo?: 1 | 2;
+  // --- end struck ---
   // --- end fl-overhaul ---
   // --- land-claim ---
   /**
@@ -546,7 +554,7 @@ export type LoopSoundKind = (typeof LOOP_SOUND_KINDS)[number] | (typeof FUNNEL_S
 // --- fight-league --- the sound families of Fight League's weapons, abilities and KOs
 export type FightSoundKind = "blade" | "blunt" | "arrow" | "gun" | "fire" | "magic" | "ability" | "ko" | "block";
 // --- fl-overhaul --- (Stage 4) the cues of Fight League's sound (SoundEvent.flCue)
-export type FlCue = "swing" | "shoot" | "hit" | "block" | "return" | "ricochet" | "graze" | "immune" | "clash" | "blink" | "snag" | "fuse" | "charge" | "telegraph" | "fire" | "sustain" | "impact" | "end" | "explode" | "spin" | "ringBlades" | "loopStart" | "loopStop" | "match" | "announcer";
+export type FlCue = "swing" | "shoot" | "hit" | "block" | "return" | "ricochet" | "graze" | "immune" | "clash" | "blink" | "snag" | "fuse" | "charge" | "telegraph" | "fire" | "sustain" | "impact" | "end" | "explode" | "spin" | "ringBlades" | "loopStart" | "loopStop" | "match" | "announcer" | "blow" | "grow" /* --- struck --- (heavy rules) one step's blow on one fighter; a weapon's change of form */;
 
 /** Recent obstacle contact for the canvas glow (visual only, wall-clock timestamps like `WallHit`). */
 export interface ObstacleHit {

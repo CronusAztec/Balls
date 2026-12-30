@@ -602,7 +602,8 @@ describe("the house painters (fightLeague/house*.ts)", () => {
 });
 
 describe("the struck sound set, the start look and the words", () => {
-  it("reads and writes flSnd=struck, and every cue of a fight plays as in the signature set for now", () => {
+  // --- struck --- (its sounds are proven in tests/fightLeagueSound.test.ts)
+  it("reads and writes flSnd=struck, and every cue of a fight resolves in that set alone: a clip, a struck sound or silence", () => {
     expect(FL_SOUND_OPTIONS).toEqual(["signature", "kinds", "legacy", "struck"]);
     expect(FL_SOUND_SETS).toEqual(FL_SOUND_OPTIONS);
     const s = read("mode=fightLeague&flSnd=struck");
@@ -610,16 +611,25 @@ describe("the struck sound set, the start look and the words", () => {
     expect(defaultSettings("fightLeague").flSound).toBe("signature");
     const clips: FlClipLookup = { clip: (id, slot) => (slot === "hit" ? { key: `${id}/${slot}`, durationSec: 1 } : null) } as FlClipLookup;
     const { engine, view } = play("flRu=heavy", 3);
+    const seen = new Set<string>();
     let cues = 0;
     while (view.timeMs < 30_000) {
       engine.update(1000 / 60, 0);
       for (const ev of engine.consumeSoundEvents()) {
-        for (const bank of [NO_FL_CLIPS, clips]) for (const announcer of [true, false]) {
-          expect(resolveFlSound(ev, bank, { set: "struck", announcer, custom: true })).toEqual(resolveFlSound(ev, bank, { set: "signature", announcer, custom: true }));
+        if (!ev.flCue) continue;
+        for (const announcer of [true, false]) {
+          const plain = resolveFlSound(ev, NO_FL_CLIPS, { set: "struck", announcer, custom: true });
+          expect(["struck", "silent"], ev.flCue).toContain(plain?.source);
+          seen.add(plain!.source);
+          const own = resolveFlSound(ev, clips, { set: "struck", announcer, custom: true });
+          expect(own!.source, ev.flCue).toBe(ev.flCue === "blow" ? "clip" : plain!.source);
+          // the switch turns the user's clips off, as in every set
+          expect(resolveFlSound(ev, clips, { set: "struck", announcer, custom: false })).toEqual(plain);
         }
         cues++;
       }
     }
+    expect([...seen].sort()).toEqual(["silent", "struck"]);
     expect(cues).toBeGreaterThan(50);
   });
 

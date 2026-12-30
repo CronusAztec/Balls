@@ -22,6 +22,11 @@ import { playFightEvent } from "@/lib/audio/flDispatch";
 import { unzip } from "@/lib/recording/unzip";
 import { zipStore } from "@/lib/recording/zip";
 import { ToneGenerator } from "@/lib/audio/toneGenerator";
+import { FL_STRUCK_LUFS, flStruckTier } from "@/lib/audio/flStruck"; // --- struck ---
+import { FL_STRUCK_LEVELS } from "@/lib/audio/flStruckLevels";
+import { FL_STRUCK_MATERIALS, FL_STRUCK_VARIANTS, FL_STRUCK_WEIGHTS, flStruckBlow, flStruckPitch, flStruckRows } from "@/lib/audio/flStruckRecipes";
+import { FL_STRUCK_ROOM_SEC, flStruckRoom } from "@/lib/audio/flStruckRoom";
+import { FL2_HEAVY } from "@/lib/physics/modes/fightLeagueRules2";
 import { playArenaSound, type ArenaSoundSink } from "@/lib/simulation/multi";
 import { EXTRA_ARENA_LEVEL } from "@/lib/splitScreen";
 import { playSoundEvent } from "@/lib/recording/fastRender";
@@ -918,6 +923,177 @@ describe("fight league sound settings, messages and the repository's audio", () 
     const ignore = fs.readFileSync(path.join(ROOT, ".gitignore"), "utf8").split("\n").map((l) => l.trim());
     expect(ignore).toContain("fight-sounds/");
     expect(ignore).toContain("*.jumpingballslive.zip");
+  });
+});
+
+/* ------------------------------------------------------------------ --- struck --- the set "struck" (flStruck.ts) */
+
+const STRUCK: FlSoundSettings = { set: "struck", announcer: true, custom: true };
+const struck = (ev: Partial<SoundEvent>) => resolveFlSound({ type: "hit", wallIndex: 0, melody: false, ...ev } as SoundEvent, NO_FL_CLIPS, STRUCK)!;
+const HEAVY_DUEL = { rules: "heavy", hp: 140, bestOf: 1, sound: "struck" } as unknown as Partial<FightLeagueSettings>;
+
+describe("the struck set's rows (flStruckRecipes.ts)", () => {
+  it("has seven materials, each light, heavy and last in three variants and three forms, every row trimmed and measured", () => {
+    expect(FL_STRUCK_MATERIALS).toEqual(["blade", "blunt", "fist", "claw", "shot", "energy", "bomb"]);
+    expect(FL_STRUCK_WEIGHTS).toEqual(["light", "heavy", "last"]);
+    const rows = flStruckRows();
+    expect(new Set(rows.map((r) => r.text)).size).toBeGreaterThanOrEqual(7 * 3 * 3 * 2);
+    for (const r of rows) {
+      const level = FL_STRUCK_LEVELS[flTrimKey(r.text, r.h)];
+      expect(level > -30 && level < -15, `${r.key} ${r.role}: ${level}`).toBe(true);
+    }
+    // the rows are in the one list the trims, the 1.4 s limit and the avoid-list are checked on
+    expect(flAllRecipes().filter((e) => e.table === "struck").length).toBe(rows.length);
+  });
+
+  it("builds a blow of a contact of 8 to 14 ms at 2 to 4 kHz, a body and a sub, a grown weapon lower and form 3 with more body", () => {
+    for (const material of FL_STRUCK_MATERIALS) {
+      for (const weight of FL_STRUCK_WEIGHTS) {
+        for (let v = 0; v < FL_STRUCK_VARIANTS; v++) {
+          const text = flStruckBlow(material, weight, v, 1);
+          const contact = /\) wn bp([\d.]+)q[\d.]+ lp7000 d([\d.]+)/.exec(text)!;
+          expect(Number(contact[1]) >= 2000 && Number(contact[1]) <= 4000, text).toBe(true);
+          expect(Number(contact[2]) >= 8 && Number(contact[2]) <= 14, text).toBe(true);
+          expect(text, text).toMatch(/sin 1\d\d>\d\d\//);
+          expect(recipeDurationMs(text), text).toBeLessThanOrEqual(weight === "light" ? 160 : weight === "heavy" ? 230 : 450);
+          expect(text).not.toBe(flStruckBlow(material, weight, v + 1, 1));
+        }
+      }
+      const h = [1, 2, 3].map((f) => flStruckPitch(material, f as 1 | 2 | 3));
+      expect(12 * Math.log2(h[0] / h[1])).toBeCloseTo(2, 1);
+      expect(12 * Math.log2(h[0] / h[2])).toBeCloseTo(4, 1);
+      expect(flStruckBlow(material, "heavy", 0, 3)).not.toBe(flStruckBlow(material, "heavy", 0, 1));
+    }
+  });
+
+  it("orders the classes: a movement under a light blow, a heavy one over it, the last over all, the verdict and the rest under a heavy one", () => {
+    const L = FL_STRUCK_LUFS;
+    for (const quiet of [L.move, L.report, L.tap, L.guard, L.rise, L.release, L.bed]) expect(quiet).toBeLessThan(L.light);
+    expect(L.heavy - L.light).toBeGreaterThanOrEqual(5);
+    expect(L.last - L.heavy).toBeGreaterThanOrEqual(5);
+    expect(L.verdict).toBeLessThan(L.heavy);
+    // the weight changes where the picture's does, and the level climbs with the share
+    expect([flStruckTier(FL2_HEAVY - 1e-6).weight, flStruckTier(FL2_HEAVY).weight]).toEqual(["light", "heavy"]);
+    let before = -Infinity;
+    for (let s = 0; s < 0.4; s += 0.01) {
+      expect(flStruckTier(s).lufs).toBeGreaterThanOrEqual(before);
+      before = flStruckTier(s).lufs;
+    }
+    expect(before).toBeLessThan(L.last);
+  });
+
+  it("computes the same short room every time: silent at first, gone at its end, energy 1", () => {
+    const [a, b] = flStruckRoom(48_000);
+    expect(a.length).toBe(Math.round(FL_STRUCK_ROOM_SEC * 48_000));
+    expect(flStruckRoom(48_000)[0]).toEqual(a);
+    expect(a).not.toEqual(b);
+    const energy = (x: Float32Array, from: number, to: number) => x.slice(from, to).reduce((s, v) => s + v * v, 0);
+    expect(energy(a, 0, a.length)).toBeCloseTo(1, 3);
+    expect(energy(a, 0, 380)).toBe(0);
+    expect(energy(a, Math.round(0.3 * 48_000), a.length)).toBeLessThan(1e-3);
+  });
+});
+
+describe("the struck set in a fight (fightLeague.ts, flStruck.ts)", () => {
+  it("writes one blow cue for every blow of the ring, in its own step and with its share, and leaves its parts silent", { timeout: 60_000 }, () => {
+    for (const [a, b, seed] of [["thor", "loki", 11], ["spiderman", "venom", 3], ["zuko", "aang", 3]] as const) {
+      const engine = fightEngine({ ...HEAVY_DUEL, fighters: [a, b] } as Partial<FightLeagueSettings>, seed);
+      const v = engine.getFightLeagueView();
+      let seen = 0;
+      let lasts = 0;
+      while (!v.finished && engine.getElapsedMs() < 90_000) {
+        engine.update(STEP, 0);
+        const events = engine.consumeSoundEvents();
+        const blows = events.filter((e) => e.flCue === "blow");
+        const ring = [];
+        for (; seen < v.blowSerial; seen++) ring.push(v.blows[seen % v.blows.length]);
+        expect(blows.map((e) => [e.flFighter, e.flShare, e.flKo ?? 0])).toEqual(ring.map((r) => [r.by, r.share, r.ko]));
+        for (const e of blows) {
+          const res = struck(e);
+          expect(res.voices.length).toBe(1);
+          const role = res.voices[0].recipe!.split("(")[0];
+          expect(role).toBe(e.flKo ? "last" : e.flShare! >= FL2_HEAVY ? "heavy" : "light");
+          expect(res.voices[0].delay).toBe(0);
+          if (e.flKo === 2) lasts++;
+        }
+        for (const e of events) if (e.flCue === "hit" || (e.flCue === "impact" && e.flLevel !== undefined)) expect(struck(e).voices.length).toBe(0);
+        // the other sets play the hits, never the blow
+        for (const e of blows) for (const set of SETS) expect(resolveFlSound(e, NO_FL_CLIPS, set)!.voices.length).toBe(0);
+      }
+      expect(seen).toBeGreaterThan(5);
+      expect(lasts).toBe(1);
+    }
+  });
+
+  it("has a sound or a reason for every cue of all 147 fighters' heavy fights, each row with its level", { timeout: 120_000 }, () => {
+    const bad = new Set<string>();
+    for (const row of FL_ROSTER) {
+      for (const { ev } of play(fightEngine({ ...HEAVY_DUEL, fighters: [row.id, "gerald"] } as Partial<FightLeagueSettings>, 5), 12_000)) {
+        if (!ev.flCue) continue;
+        const res = struck(ev);
+        if (res.voices.length === 0 && !res.why) bad.add(`${what(ev)}: nothing, and no reason`);
+        for (const v of res.voices) if (!(flTrimKey(v.recipe!, v.trimH!) in FL_STRUCK_LEVELS) || !(v.gain > 0 && v.gain < 4)) bad.add(`${what(ev)}: ${v.recipe} at ${v.gain}`);
+      }
+    }
+    expect([...bad]).toEqual([]);
+  });
+
+  it("plays the blows of a classic fight from its hits, by their damage", () => {
+    const events = play(fightEngine({ ...HEAVY_DUEL, rules: "classic", hp: 100, fighters: ["thor", "loki"] } as unknown as Partial<FightLeagueSettings>, 11));
+    const hits = cues(events).filter((e) => e.flCue === "hit");
+    expect(cues(events).some((e) => e.flCue === "blow" || e.flCue === "grow" || e.flShare !== undefined || e.flForm !== undefined || e.flKo !== undefined)).toBe(false);
+    expect(hits.length).toBeGreaterThan(4);
+    for (const e of hits) expect(struck(e).voices[0].recipe).toMatch(/^light\(/);
+    expect(struck({ flCue: "impact", flPrim: "giantHit", flLevel: 1, flId: "thor" }).voices[0].recipe).toMatch(/^heavy\(/);
+    expect(struck({ flCue: "match", flRow: "finalKo", flId: "loki" }).voices[0].recipe).toMatch(/^last\(/);
+  });
+
+});
+
+describe("the struck set in the mixer", () => {
+  const tone = async (set: FlSoundSettings["set"]) => {
+    const graph = fakeGraph({ extended: true });
+    let rooms = 0;
+    const ctx = graph.ctx as unknown as Record<string, unknown>;
+    ctx.createConvolver = () => {
+      rooms++;
+      return { buffer: null, normalize: true, connect() {}, disconnect() {} };
+    };
+    vi.stubGlobal("window", { AudioContext: function FakeAudioContext() { return graph.ctx; } });
+    const t = new ToneGenerator();
+    await t.start();
+    t.setFightSoundSettings({ set, announcer: true });
+    graph.ctx.currentTime = 1;
+    return { graph, tone: t, rooms: () => rooms, count: () => graph.oscillators.length + graph.sources.length };
+  };
+  const cue = (ev: Partial<SoundEvent>) => ({ type: "hit", wallIndex: 0, melody: false, ...ev }) as SoundEvent;
+
+  it("makes the room with its first blow and only one of it; the other sets never have one", async () => {
+    for (const set of ["signature", "kinds", "legacy"] as const) {
+      const g = await tone(set);
+      g.tone.playFightCue(cue({ flCue: "hit", flId: "thor", flWeapon: "hammer", flLevel: 1, fight: "blunt", frequency: 330, level: 0.8 }));
+      expect(g.rooms()).toBe(0);
+    }
+    const g = await tone("struck");
+    g.tone.playFightCue(cue({ flCue: "swing", flFighter: 0, flId: "thor", flWeapon: "hammer" }));
+    expect(g.rooms()).toBe(0);
+    for (let i = 0; i < 3; i++) {
+      g.tone.playFightCue(cue({ flCue: "blow", flFighter: 0, flId: "thor", flWeapon: "hammer", flShare: 0.15, flVariant: i }));
+      g.graph.ctx.currentTime += 0.2;
+    }
+    expect(g.rooms()).toBe(1);
+  });
+
+  it("starts a blow at once, beat lock or not", async () => {
+    const g = await tone("struck");
+    g.tone.setMusicSettings({ ...g.tone.getMusicSettings(), quantizeToBeat: true, bpm: 30, quantizeGrid: "1/4" });
+    g.tone.resetBeatGrid();
+    g.graph.ctx.currentTime = 1.5;
+    const from = [g.graph.sources.length, g.graph.oscillators.length];
+    g.tone.playFightCue(cue({ flCue: "blow", flFighter: 0, flId: "thor", flWeapon: "hammer", flShare: 0.15, flVariant: 0 }));
+    const starts = [...g.graph.sources.slice(from[0]).map((s) => s.startArgs[0]), ...g.graph.oscillators.slice(from[1]).map((o) => o.startAt)];
+    expect(starts.length).toBeGreaterThan(2);
+    for (const at of starts) expect(at).toBeCloseTo(1.5, 6);
   });
 });
 

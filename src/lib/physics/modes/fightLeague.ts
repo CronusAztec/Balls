@@ -215,7 +215,7 @@ export function isFlTags(value: unknown): value is FlTags {
   return typeof value === "string" && (FL_TAG_MODES as readonly string[]).includes(value);
 }
 /** --- fl-overhaul --- (Stage 4) The sound set (URL `flSnd`): the fighters' synthesized signatures, the weapon kinds' and abilities' rows, or the first release's sounds. */
-export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy", "struck" /* --- heavy-rules --- blows of real materials; it plays as signature until its set is in (flSoundResolve.ts) */] as const;
+export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy", "struck" /* --- struck --- blows of real materials, no announcer (flStruck.ts) */] as const;
 export type FlSoundOption = (typeof FL_SOUND_OPTIONS)[number];
 export function isFlSoundOption(value: unknown): value is FlSoundOption {
   return typeof value === "string" && (FL_SOUND_OPTIONS as readonly string[]).includes(value);
@@ -6239,7 +6239,13 @@ export class FightLeagueMode implements GameMode {
       this.pushEvent(EV_DAMAGE, now, attacker.x, attacker.y - attacker.r, back, attacker.slot, target.row.accent, 0, 0, (target.slot & 7) * 8 + 7, 2);
       const away = Math.hypot(attacker.x - target.x, attacker.y - target.y) || 1; // --- heavy-rules ---
       this.noteBlow(attacker, target, (target.slot & 7) * 8 + 7, back, (attacker.x - target.x) / away, (attacker.y - target.y) / away, now);
-      this.snd.offer(FL_CAT_HIT, back, this.cue(target, "impact", { flPrim: "reflect", flPan: this.panAt(attacker.x) })); // --- fl-overhaul --- (Stage 4)
+      const reflected = this.cue(target, "impact", { flPrim: "reflect", flPan: this.panAt(attacker.x) }); // --- fl-overhaul --- (Stage 4)
+      if (v.rules === "heavy") {
+        // --- struck ---
+        this.noteBlowSound(attacker, back, { flPrim: "reflect" });
+        reflected.flShare = back / Math.max(1e-9, attacker.maxHp);
+      }
+      this.snd.offer(FL_CAT_HIT, back, reflected);
     }
     const ball = this.byIndex[target.slot];
     const attackerBall = this.byIndex[attacker.slot];
@@ -7042,6 +7048,7 @@ export class FightLeagueMode implements GameMode {
    */
   onPostUpdate(ctx: ModeContext) {
     this.stepPostUpdate(ctx);
+    if (this.view.rules === "heavy") this.blowCues(); // --- struck ---
     // --- fl-overhaul --- (Stage 4) the tick's sound state (low HP, ends, the clock, the hums' lease), then the tick closes
     this.stepSoundState(ctx.getElapsedMs());
     this.snd.endTick();
@@ -7751,6 +7758,7 @@ export class FightLeagueMode implements GameMode {
       if (ev.flPan === undefined) ev.flPan = this.panAt(f.x);
       f.sndN++;
       ev.flVar = (f.sndN * 0.6180339887498949) % 1;
+      if (this.view.rules === "heavy") ev.flForm = f.form; // --- struck ---
       if (cue !== "match" && cue !== "announcer" && cue !== "loopStart" && cue !== "loopStop") {
         const v = this.view;
         const now = this.now();
@@ -7806,9 +7814,12 @@ export class FightLeagueMode implements GameMode {
     // adds the 'critical' match sting (the urgent key keeps one of each per attacker per tick)
     const share = blow / Math.max(1e-9, target.maxHp);
     const heavy = share >= FL_HEAVY_FRAC;
+    const ruled = this.view.rules === "heavy"; // --- struck ---
+    if (ruled) this.noteBlowSound(target, amount, this.soundOf(attacker, weapon, legacy, opts));
     if (opts.sndCue === "silent" && !heavy) return;
     const level = Math.min(1, 0.45 + amount / 20);
     const base: Partial<SoundEvent> = { flPan: this.panAt(target.x), flLevel: level, fight: legacy, frequency: fighterPitch(attacker.slot), level };
+    if (ruled) base.flShare = amount / Math.max(1e-9, target.maxHp); // --- struck --- (a part of its blow)
     if (giant || heavy) {
       this.snd.urgentCue(this.cue(attacker, "impact", { ...base, flPrim: "giantHit", flLevel: 1 }));
       if (share >= FL_CRIT_FRAC && target.hp > 0) this.snd.urgentCue(this.cue(attacker, "match", { flRow: "critical" }));
@@ -7831,6 +7842,43 @@ export class FightLeagueMode implements GameMode {
     } else ev.flWeapon = KIND_OF_SOUND[legacy];
     this.snd.offer(FL_CAT_HIT, amount, ev);
   }
+
+  // --- struck ---
+  /** What struck each of the ring's blows (weapon, style, colour, shape, primitive), by its place in the ring: its largest hit's. */
+  private readonly blowSnd: (Partial<SoundEvent> | null)[] = new Array<Partial<SoundEvent> | null>(FL_BLOW_CAP).fill(null);
+
+  /** What a hit is made of, as `hitCue()` names it: an ability's primitive, a weapon, a kind of its own or a projectile's shape. */
+  private soundOf(attacker: FlFighter, weapon: number, legacy: FlSoundKind, opts: HitOptions): Partial<SoundEvent> {
+    if (opts.sndPrim) return { flPrim: opts.sndPrim };
+    const w = weapon >= 0 ? attacker.weapons[weapon] : undefined;
+    if (w) return { flWeapon: w.spec.kind, flStyle: w.spec.style !== "plain" ? w.spec.style : undefined, flColor: w.spec.color ?? attacker.row.accent };
+    if (opts.sndKind) return { flWeapon: opts.sndKind };
+    return opts.projectile ? { flShape: opts.projectile.shape, flPrim: "volley" } : { flWeapon: KIND_OF_SOUND[legacy] };
+  }
+
+  /** A hit of `amount` on `target` sounds like `what`: this step's blow keeps it when the hit is its largest. */
+  private noteBlowSound(target: FlFighter, amount: number, what: Partial<SoundEvent>) {
+    const b = this.blowOf(target);
+    if (b && b.top === amount) this.blowSnd[this.view.blows.indexOf(b)] = what;
+  }
+
+  /**
+   * The heavy rules' own hit cue, "blow": one for every entry this step wrote into the blows' ring, once its KO is known, so the
+   * sound and the picture are light, heavy or last by the same numbers on the same step. Only the set "struck" has a sound for
+   * it (flStruck.ts); the others play the hits.
+   */
+  private blowCues() {
+    const v = this.view;
+    for (let s = Math.max(0, v.blowSerial - FL_BLOW_CAP); s < v.blowSerial; s++) {
+      const i = s % FL_BLOW_CAP;
+      const b = v.blows[i];
+      if (b.step !== this.stepIndex) continue;
+      const by = v.fighters[b.by];
+      if (by) this.snd.urgentCue(this.cue(by, "blow", { ...this.blowSnd[i], flPan: this.panAt(b.x), flVariant: s, flShare: b.share, flKo: b.ko || undefined }));
+      this.blowSnd[i] = null;
+    }
+  }
+  // --- end struck ---
 
   /** The cast of effect `e`: its fire (a fused shockwave's fuse, a spin), its hold (`flSec`, a key its KO stops) and its end's time. */
   private castCues(f: FlFighter, e: FlEffect, now: number) {
@@ -7905,6 +7953,11 @@ export class FightLeagueMode implements GameMode {
       return { chord: [...WIN_CHORD], accent: true };
     };
     const ko: Partial<SoundEvent> = { fight: "ko", frequency: 82.41, level: 1 };
+    if (v.rules === "heavy" && (kind === FB_KO || kind === FB_FINAL_KO || kind === FB_DOUBLE_KO)) {
+      // --- struck --- the blow that felled it has a cue of its own (`blowCues()`)
+      const blow = f ? this.blowOf(f) : v.blowSerial > 0 ? v.blows[(v.blowSerial - 1) % FL_BLOW_CAP] : null;
+      if (blow && blow.step === this.stepIndex && blow.ko > 0) ko.flKo = blow.ko === 2 ? 2 : 1;
+    }
     switch (kind) {
       case FB_VS:
         match("vs", null);

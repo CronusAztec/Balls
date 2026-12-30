@@ -1,6 +1,7 @@
 import type { FightSoundKind, SoundEvent } from "@/lib/physics/types";
 import { FL_BY_ID, type FlWeaponKind } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL_ANNOUNCER, FL_DIVISION_TINTS, FL_FAMILY_DEFAULT_H, FL_FAMILY_SETS, FL_MATCH_SOUNDS, FL_PRIMITIVE_SOUNDS, FL_SHAPE_KIND, FL_SIGNATURES, FL_WEAPON_SOUNDS, flSaberHz, flTierOf, type FlFamily, type FlTier } from "./flRecipes";
+import { resolveStruck } from "./flStruck"; // --- struck ---
 
 /**
  * --- fl-overhaul --- (Stage 4) Which sound a Fight League cue makes – pure: `resolveFlSound(ev, bank, settings)` reads the
@@ -11,10 +12,11 @@ import { FL_ANNOUNCER, FL_DIVISION_TINTS, FL_FAMILY_DEFAULT_H, FL_FAMILY_SETS, F
  * fightTones kind (`SoundEvent.fight`; a fallback the tests treat as a miss). The match stings (FL_MATCH_SOUNDS) and the
  * announcer (FL_ANNOUNCER) resolve directly. "kinds" skips the signatures and the tints; "legacy" plays the old sounds only.
  * A `null` result is a cue nothing resolves (a test failure); silence by design (a row left out on purpose, the announcer
- * off, a new cue under the legacy set) is a resolution with source "silent" and no voice.
+ * off, a new cue under the legacy set) is a resolution with source "silent" and no voice. --- struck --- The set "struck" shares
+ * the clips and the buses only: its cues resolve in flStruck.ts.
  */
 
-export type FlSoundSet = "signature" | "kinds" | "legacy" | "struck"; // --- heavy-rules --- (struck: `flSnd=struck`)
+export type FlSoundSet = "signature" | "kinds" | "legacy" | "struck"; // --- struck --- (`flSnd=struck`: flStruck.ts)
 export const FL_SOUND_SETS: readonly FlSoundSet[] = ["signature", "kinds", "legacy", "struck"];
 
 export interface FlSoundSettings {
@@ -39,7 +41,7 @@ export type FlBus = "swing" | "shoot" | "hit" | "ability" | "ambient" | "match" 
 export const FL_BUSES: readonly FlBus[] = ["swing", "shoot", "hit", "ability", "ambient", "match", "announcer"];
 
 /** Where a voice came from. */
-export type FlVoiceSource = "clip" | "signature" | "family" | "tint" | "weapon" | "primitive" | "match" | "announcer";
+export type FlVoiceSource = "clip" | "signature" | "family" | "tint" | "weapon" | "primitive" | "match" | "announcer" | "struck";
 export type FlSource = FlVoiceSource | "legacy" | "silent";
 
 export interface FlVoice {
@@ -60,6 +62,20 @@ export interface FlVoice {
   /** A held voice: `sustainSec` from the cue (flSec); a loop: held until stopped or its lease runs out. */
   held: boolean;
   loop: boolean;
+  // --- struck --- (absent on every voice of the other sets, which play as they did)
+  /** The pitch H its trim was measured at, when it plays at another (`h`). */
+  trimH?: number;
+  /** Its `gain` is absolute: the bus's own level is taken off again, so the row lands at the level flStruck.ts names. */
+  raw?: boolean;
+  /** How much of it goes to the shared room. */
+  room?: number;
+  /** What it pushes down: nothing, the music, or the music and every other sound (the last blow). Absent: the mixer's own rule. */
+  duck?: "none" | "bed" | "last";
+  /** One of these a fighter within FL_MERGE_SEC, whatever its row. Absent: its recipe. */
+  merge?: string;
+  /** Not before this long after the last blow (s). */
+  after?: number;
+  // --- end struck ---
 }
 
 export interface FlResolution {
@@ -315,10 +331,11 @@ function resolveLoop(ev: SoundEvent, s: FlSoundSettings): FlResolution | null {
  * settings. Null: nothing resolves the cue.
  */
 export function resolveFlSound(ev: SoundEvent, bank: FlClipLookup = NO_FL_CLIPS, s: FlSoundSettings = DEFAULT_FL_SOUND_SETTINGS): FlResolution | null {
-  // --- heavy-rules --- "struck" has no sounds of its own yet: it plays the signature set (lane `rules` puts its materials here)
-  if (s.set === "struck") return resolveFlSound(ev, bank, { ...s, set: "signature" });
   const cue = ev.flCue;
   if (!cue) return legacyOf(ev);
+  // --- struck --- a set of its own (flStruck.ts), and the two cues only it has a sound for
+  if (s.set === "struck") return resolveStruck(ev, s.custom ? bank : null, flClipSlotOf);
+  if (cue === "blow" || cue === "grow") return silent("a cue of the struck set");
   if (cue === "match") return resolveMatch(ev, bank, s);
   if (cue === "announcer") return resolveAnnouncer(ev, s);
   if (cue === "loopStart" || cue === "loopStop") return resolveLoop(ev, s);
