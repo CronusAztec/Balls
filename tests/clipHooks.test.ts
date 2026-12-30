@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { HOUSE_MODES } from "@/lib/clipLook";
 import { loopHudHouseLine, loopHudHouseWords } from "@/lib/loop/hud";
 import { LOOP_HUD_TEXT_MAX } from "@/lib/loop/loopSettings";
+import { stageHp } from "@/lib/physics/modes/glass"; // --- second-opening ---
 import { MODE_IDS } from "@/lib/physics/types";
+import { startSettings } from "@/lib/studioLooks"; // --- second-opening ---
 import { houseCount, houseCountRoom } from "@/components/simulator/houseEvents";
 import { HEAD, beginHead, counterReserve, emptyHead, endHead, handCounter, handHook, handVerdict, headLayout, headPlace, type HeadContent, type HeadCounter } from "@/lib/recording/headBlock";
 import { HOOK_LINE_MAX as LINE_MAX, hookFaces as faces } from "./houseHookFit"; // (the one measurer of a hook's fit, shared with the music and the loop modes' tests)
@@ -18,6 +20,10 @@ import { HOOK_LINE_MAX as LINE_MAX, hookFaces as faces } from "./houseHookFit"; 
  * block: one line at 112 px or two at 96 px beside the mode's own counter, at most 22 characters a line.
  *
  * A lane that adds a mode to HOUSE_MODES adds its hook to the three message files and its counter to COUNTERS below.
+ *
+ * --- second-opening --- The namespace `ClipHooksAlt` holds each mode's second opening line, for a clip of the same run with
+ * another line over it (typed into the Loop HUD's title, `loopHudTitle`). It says the rule or the stake, never the outcome, and
+ * it is another kind of line than the first. A new mode adds its own there too.
  */
 
 const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
@@ -173,6 +179,87 @@ describe("the break of a question on two lines", () => {
     expect(linesOf("Every colour finds its ring", "colourSort", "en")).toEqual(["Every colour", "finds its ring"]);
   });
 });
+
+// --- second-opening ---
+describe("the second opening lines (ClipHooksAlt)", () => {
+  /** A question, in the marks of its language. */
+  const asks = (line: string) => line.endsWith("?");
+
+  it("has one line per mode in en, pl and es, keyed as the first ones are", () => {
+    for (const locale of LOCALES) {
+      const alt = messages[locale].ClipHooksAlt;
+      expect(alt, locale).toBeTruthy();
+      expect([...Object.keys(alt)].sort(), locale).toEqual([...MODE_IDS].sort());
+      expect(Object.keys(alt), locale).toEqual(Object.keys(messages.en.ClipHooks));
+      for (const [mode, line] of Object.entries(alt)) expect(line.trim().length, `${locale} ClipHooksAlt.${mode}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("is another line, and another kind of line: a statement where the first asks, a question where the first states", () => {
+    for (const locale of LOCALES) {
+      const { ClipHooks: first, ClipHooksAlt: alt } = messages[locale];
+      const all = [...Object.values(first), ...Object.values(alt)].map((line) => line.toLocaleLowerCase(locale));
+      expect(new Set(all).size, `${locale}: no line is said twice`).toBe(all.length);
+      for (const mode of MODE_IDS) {
+        const at = `${locale} ${mode}: ${first[mode]} / ${alt[mode]}`;
+        expect(asks(alt[mode]), at).toBe(!asks(first[mode]));
+        if (locale === "es") expect(alt[mode].startsWith("¿"), at).toBe(asks(alt[mode]));
+      }
+    }
+  });
+
+  it("is plain and short: sentence case, no figure, no mark but the question's and a comma, at most 60 characters, seven words in English", () => {
+    expect(LOOP_HUD_TEXT_MAX).toBe(60); // (the title field it is written into cuts at this length)
+    for (const locale of LOCALES) {
+      for (const [mode, line] of Object.entries(messages[locale].ClipHooksAlt)) {
+        const at = `${locale} ClipHooksAlt.${mode}: ${line}`;
+        expect(line.length, at).toBeLessThanOrEqual(LOOP_HUD_TEXT_MAX);
+        expect(line, at).toMatch(/^¿?\p{Lu}[\p{Ll}, ]+\??$/u); // (one capital, the first letter; no figure that a setting would make untrue)
+        expect(line, at).toBe(line.trim().replace(/\s+/g, " "));
+        if (locale === "en") expect(line.split(" ").length, at).toBeLessThanOrEqual(7);
+      }
+    }
+  });
+
+  it("fits the head block as the first line does: whole, on one line or two of at most 22 characters, broken at a good place", () => {
+    const LEADS_ON = /\s(?:a|an|the|to|of|at|and|or|el|la|los|las|un|una|al|del|de|en|y|o|w|z|i|u|na|do|po|ze|we|za|od|pod|dla)$/iu;
+    for (const locale of LOCALES) {
+      for (const mode of HOUSE_MODES) {
+        const line = messages[locale].ClipHooksAlt[mode];
+        const row = COUNTERS[mode];
+        const [space, key] = row.label.includes(".") ? row.label.split(".") : ["Simulator", row.label];
+        const counter: HeadCounter = { value: row.value, unit: row.unit, label: row.label ? messages[locale][space][key] : "", swatch: row.swatch ? "#ffffff" : undefined };
+        const lay = headLayout(faces(), { hook: line, sub: "", counter, reserve: counterReserve(counter), note: "", verdict: null }, g);
+        const at = `${locale} ClipHooksAlt.${mode}: ${JSON.stringify(lay.lines)} at ${lay.size}`;
+        expect(lay.lines.join(" "), at).toBe(line);
+        expect(lay.lines.length, at).toBeLessThanOrEqual(2);
+        expect(lay.size, at).toBeGreaterThanOrEqual(HEAD.hookTwo);
+        for (const part of lay.lines) expect(part.length, at).toBeLessThanOrEqual(LINE_MAX);
+        if (lay.lines.length > 1) expect(lay.lines[0], at).not.toMatch(LEADS_ON);
+        expect(lay.lines[1] ?? "", at).not.toMatch(/^się\s/u);
+      }
+    }
+  });
+
+  it("is true of the start look: the rules the lines name are the ones it plays", () => {
+    expect(startSettings("multiply").multiplySpawnCount).toBeGreaterThan(1); // Every escape adds more balls
+    expect(startSettings("grow").growLaw).toBe("multiply"); // Every bounce makes it bigger
+    expect(startSettings("powerLayers").plSequence).toBe("double"); // Every hit makes it stronger
+    expect(startSettings("doublePendulum").dpCount).toBeGreaterThan(1); // They start a hair apart
+    expect(startSettings("hoops")).toMatchObject({ hpReturn: false }); // The hoops keep spinning faster
+    expect(startSettings("stringBattle")).toMatchObject({ sbRule: "cut", sbLife: "strings" }); // Out of threads, out of the fight
+    expect(startSettings("landClaim").lcRule).toBe("knock"); // Every block knocked off counts
+    expect(startSettings("paddle").pdMisses).toBeGreaterThan(0); // Miss too often and it is over
+    const { glassHp, glassStages } = startSettings("glass");
+    expect(stageHp(glassHp, glassStages - 1)).toBeGreaterThan(stageHp(glassHp, 0)); // The glass gets thicker further down
+    expect(startSettings("brickRebuild").brEvery).toBeGreaterThan(0); // Fewer bricks, more balls
+    expect(startSettings("box")).toMatchObject({ boxSpeedRatio: "4:5:6" }); // Which one hits zero first?
+    expect(startSettings("box").boxCountdown).toBeGreaterThan(0);
+    expect(startSettings("illusion").ilType).toBe("lines"); // Every ball moves in a straight line
+    expect(startSettings("beatMachine").bmSource).toBe("tune"); // How many notes until you know it?
+  });
+});
+// --- end second-opening ---
 
 describe("a count that passes a thousand beside its hook", () => {
   /** What the canvas hands while each of them runs: the counts in the order they are seen, and the reserve they keep. */
