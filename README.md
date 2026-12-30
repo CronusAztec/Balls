@@ -2080,7 +2080,8 @@ it still offers the third and explains the other two in a line each.
   where it applies, and none of them stops a send: more than five hashtags, a reel over 3 minutes, a Short over 1 minute with a
   loaded song, and a watermarked clip about to go to a TikTok account. The rules behind them, with their sources and dates, are
   `POST_RULES` in `lib/publish/platforms.ts`. **Save cover picture** (`lib/publish/cover.ts`) saves one frame of the finished file
-  as a JPEG, so a free clip's cover has its watermark.
+  as a JPEG, so a free clip's cover has its watermark. A clip that shows a question keeps it open there: the frame comes before the
+  verdict (`verdictSec` of the export or the recording), and a cut's comes before its end card.
   The Clip editor opens on such a clip with no default hook over the question, no default crop-in and the address on the end card
   only; what the visitor set stays.
   (feature second-opening) Under the finished fast export of such a clip, **Same run, other opening** exports the run once more

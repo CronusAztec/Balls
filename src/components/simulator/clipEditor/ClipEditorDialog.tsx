@@ -9,6 +9,7 @@ import type { DesktopApi, LibraryMeta } from "@/lib/desktop/contract";
 import { blobBytes } from "@/lib/desktop/bridge";
 import { downloadExport } from "@/lib/recording/fastRender";
 import { offerPublishClip, publishLibraryOf, setPublishClipKit /* --- post-kit --- */, type PublishClip, type PublishClipLibrary } from "@/lib/publish/clips";
+import { cutMarks, type CoverClip } from "@/lib/publish/cover"; // --- post-kit ---
 import type { LoopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings ---
 import { sealWatermark, type WatermarkSeal } from "@/lib/watermark/seal";
 import { drawEditFrame, fanMadeLine } from "@/lib/clipEdit/draw";
@@ -73,7 +74,7 @@ export interface ClipEditorSource {
 }
 
 /** --- post-kit --- A Publish clip's question at its top, loaded song and watermark: the cut keeps them, and no default hook is written over the question. */
-export type ClipEditorKit = Pick<PublishClip, "question" | "ownMusic" | "watermarked">;
+export type ClipEditorKit = Pick<PublishClip, "question" | "ownMusic" | "watermarked"> & Partial<CoverClip>;
 
 export interface ClipEditorDesktop {
   bridge: DesktopApi;
@@ -312,7 +313,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
         // (--- insights --- with the cut's hook and genes: a trim of it is a cut of those genes)
         library = publishLibraryOf(meta);
       } else downloadExport(result.blob, result.format.extension, name.replace(/\.[a-z0-9]+$/i, ""));
-      const cutClip = offerPublishClip({ blob: result.blob, name, source: "edit", durationSec: result.durationSec, mode: source.mode ?? null, game: source.game ?? null /* --- lab-stage-name --- (the cut keeps its clip's game) */, seed: source.seed ?? null, botClipId: source.botClipId ?? null, loopCaption: source.loopCaption ?? null, library });
+      const cutClip = offerPublishClip({ blob: result.blob, name, source: "edit", durationSec: result.durationSec, mode: source.mode ?? null, game: source.game ?? null /* --- lab-stage-name --- (the cut keeps its clip's game) */, seed: source.seed ?? null, botClipId: source.botClipId ?? null, loopCaption: source.loopCaption ?? null, library, ...cutMarks(kit, result.spec) /* --- post-kit --- (its cover stays before the end card and the verdict) */ });
       setPublishClipKit(cutClip.id, { ...kit, watermarked: result.watermarked || kit?.watermarked }); // --- post-kit ---
       setRender({ status: "done", result, where });
     } catch (err) {

@@ -44,6 +44,7 @@ import { renderClipEdit } from "@/lib/clipEdit/render";
 import { editFileName } from "@/lib/clipEdit/spec";
 import { refitClipEdit } from "@/lib/clipEdit/propose";
 import { offerPublishClip, publishLibraryOf, setPublishClipGenes } from "@/lib/publish/clips";
+import { cutMarks } from "@/lib/publish/cover"; // --- post-kit ---
 // --- insights --- the clip's genes as saved: its source's, the file's length, master or cut
 import { genesOfSavedFile } from "@/lib/insights/genes";
 import { genesWithPlayedMelody, jobCutGenes, jobGenes, jobMelody } from "@/lib/desktop/queueSources";
@@ -295,7 +296,7 @@ export function useRenderQueue(bridge: DesktopApi | null, pageRef: MutableRefObj
               await bridge.render.save({ jobId: `${job.id}-cut`, folder, name: fileName.replace(/\.[a-z0-9]+$/i, ""), extension: result.format.extension, data: await blobBytes(result.blob), durationSec: result.durationSec, transcode: null, meta: cutMeta });
               // --- cut-reedit --- the Publish clip is the cut's Library item: a trim of it in the block stays under `<job>-cut`,
               // and the spec it was cut with goes along, so the trim is saved as a cut of the master (composeCutSpec)
-              offerPublishClip({ blob: result.blob, name: fileName, source: "edit", durationSec: result.durationSec, mode: job.settings.mode, seed: job.seed, library: publishLibraryOf(cutMeta) /* --- insights --- with the cut's hook and genes */, watermarked: result.watermarked /* --- post-kit --- */ });
+              offerPublishClip({ blob: result.blob, name: fileName, source: "edit", durationSec: result.durationSec, mode: job.settings.mode, seed: job.seed, library: publishLibraryOf(cutMeta) /* --- insights --- with the cut's hook and genes */, watermarked: result.watermarked /* --- post-kit --- */, ...cutMarks({ verdictSec: file.result?.verdictSec }, result.spec) });
               cutDeps.onCut?.(job, { watermarked: result.watermarked });
             }
           } catch (err) {

@@ -16,7 +16,7 @@ import { composePost, emptyDraft, platformHashtags, type PublishDraft } from "@/
 import { offerPublishClip, publishClips, resetPublishClips, setPublishClipKit } from "@/lib/publish/clips";
 import { PublishController, sendPlan } from "@/lib/publish/controller";
 import { defaultDraft } from "@/lib/publish/copy";
-import { coverFileName, coverPicture, coverSecOf, type CoverDeps } from "@/lib/publish/cover";
+import { coverFileName, coverPicture, coverSecOf, cutMarks, type CoverDeps } from "@/lib/publish/cover";
 import { postNotes, tiktokMarkNote, POST_NOTES } from "@/lib/publish/notes";
 import { LIMITS, POST_RULES, PUBLISH_PLATFORMS } from "@/lib/publish/platforms";
 import type { FetchLike } from "@/lib/publish/youtube";
@@ -273,3 +273,68 @@ describe("the cover picture", () => {
     expect(read("src/components/simulator/sections/PublishSection.tsx")).toContain("coverPicture(x)");
   });
 });
+  it("keeps a question open: it comes before the verdict on the picture, and before the run's end where no verdict is known, for every mode", () => {
+    for (const mode of MODE_IDS) {
+      for (const durationSec of [6, 12.5, 40]) {
+        for (const answer of [0.6, 1.8, 5, 11.9, 39]) {
+          if (answer >= durationSec) continue;
+          const at = `${mode} ${durationSec} ${answer}`;
+          const beats = { payoffSec: Math.min(durationSec, answer + 3), cutGapSec: null } as never;
+          expect(coverSecOf({ mode, question: "Will it?", beats, verdictSec: answer }, durationSec), at).toBeLessThan(answer);
+          expect(coverSecOf({ mode, question: "Will it?", beats: { payoffSec: answer, cutGapSec: null } as never }, durationSec), at).toBeLessThan(answer);
+        }
+      }
+    }
+    // the mode's card shows it mid-action where that second comes in time; a clip with no question still shows its payoff
+    const late = { mode: "classic", beats: { payoffSec: 12, cutGapSec: null } as never };
+    expect(coverSecOf({ ...late, question: "Will it get out?" }, 20)).toBe(2.8);
+    expect(coverSecOf(late, 20)).toBeGreaterThanOrEqual(12);
+  });
+
+  it("comes before the end card of a cut, for every mode, length and card, and before the cut's verdict", () => {
+    for (const mode of MODE_IDS) {
+      for (const lengthSec of [3, 4, 8, 11, 30]) {
+        for (const cardSec of [0.5, 1.5, 4]) {
+          for (const clip of [{}, { question: "Will it?" }, { question: "Will it?", verdictSec: lengthSec }, { beats: { payoffSec: lengthSec, cutGapSec: null } as never }]) {
+            const at = `${mode} ${lengthSec} + ${cardSec} ${JSON.stringify(clip)}`;
+            const marks = cutMarks(clip, { startSec: 2, lengthSec, cardSec });
+            const sec = coverSecOf({ mode, question: (clip as { question?: string }).question, ...marks }, lengthSec + cardSec);
+            expect(sec, at).toBeLessThan(clipTimeline({ ...DEFAULT_CLIP_EDIT, lengthSec, cardSec }).fadeStartSec); // (not under the card's fade either)
+            if ("verdictSec" in clip) expect(sec, at).toBeLessThan(lengthSec - 2);
+          }
+        }
+      }
+    }
+  });
+
+  it("knows what a cut keeps: its own card, the card in a file it trims, the verdict moved with its start", () => {
+    const cut = { startSec: 3, lengthSec: 11, cardSec: 1.5 };
+    expect(cutMarks({ verdictSec: 9, beats: { payoffSec: 12, cutGapSec: null } as never }, cut)).toEqual({ actionSec: 11, verdictSec: 6 });
+    expect(cutMarks(undefined, { ...cut, cardSec: 0 })).toEqual({});
+    expect(cutMarks({ verdictSec: 2 }, cut)).toEqual({ actionSec: 11 }); // (it came before the cut)
+    expect(cutMarks({ verdictSec: 14 }, cut)).toEqual({ actionSec: 11 }); // (the cut ends first)
+    // a trim of that 12.5 s cut file adds no card, but the file's own is still in it, or cut off
+    expect(cutMarks({ actionSec: 11, verdictSec: 6 }, { startSec: 2, lengthSec: 10.5, cardSec: 0 })).toEqual({ actionSec: 9, verdictSec: 4 });
+    expect(cutMarks({ actionSec: 11 }, { startSec: 2, lengthSec: 5, cardSec: 0 })).toEqual({});
+    // a cut out of the Library says it by the spec it was saved with; a master's proposal is no cut yet
+    const library = { cut: { ...DEFAULT_CLIP_EDIT, lengthSec: 6 } };
+    expect(coverSecOf({ mode: "box", cutFile: true, library }, 7.5)).toBeLessThan(5.6);
+    expect(coverSecOf({ mode: "box", cutFile: false, library }, 7.5)).toBe(coverSecOf({ mode: "box" }, 7.5));
+  });
+
+  it("gets its marks from the export, the recording, the batch and both cuts", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    expect(sim).toContain("verdictSec: result.verdictSec");
+    expect(sim).toContain("verdictSec: recorder.verdictAt()");
+    expect(read("src/components/simulator/useBatchRender.ts")).toContain("verdictSec: result.verdictSec");
+    expect(read("src/components/simulator/clipEditor/ClipEditorDialog.tsx")).toContain("...cutMarks(kit, result.spec)");
+    expect(read("src/components/simulator/desktop/useRenderQueue.ts")).toContain("...cutMarks({ verdictSec: file.result?.verdictSec }, result.spec)");
+    // both read it off the head block the canvas publishes, and write nothing
+    for (const file of ["src/lib/recording/fastRender.ts", "src/lib/recording/recorder.ts"]) expect(read(file), file).toMatch(/publishedHead\([\w.]+\)\?\.verdict\)/);
+    const blob = new Blob(["a"], { type: "video/mp4" });
+    expect(offerPublishClip({ blob, name: "a", source: "edit", actionSec: 11, verdictSec: 6 })).toMatchObject({ actionSec: 11, verdictSec: 6 });
+    const bare = offerPublishClip({ blob, name: "b", source: "recording", verdictSec: null });
+    for (const key of ["actionSec", "verdictSec"]) expect(bare).not.toHaveProperty(key);
+    resetPublishClips();
+  });
+

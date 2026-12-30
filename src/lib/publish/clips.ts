@@ -89,6 +89,10 @@ export interface PublishClip {
   wide?: boolean;
   /** --- post-kit --- Its frames carry the free watermark (the export's own seal). Absent: they do not, or it is not known (a picked file, a Library item). */
   watermarked?: boolean;
+  /** --- post-kit --- When its picture begins to say the run's verdict (s into the file): the suggested cover stays before it. Absent: it says none, or not known. */
+  verdictSec?: number;
+  /** --- post-kit --- Where the action of a cut ends and its end card stands (s into the file): the cover stays before it. Absent: no card, or not known. */
+  actionSec?: number;
   createdAt: number;
 }
 
@@ -123,6 +127,10 @@ export interface OfferClipInput {
   wide?: boolean;
   /** --- post-kit --- Its frames carry the free watermark (the export's own seal). Absent: they do not, or it is not known (a picked file, a Library item). */
   watermarked?: boolean;
+  /** --- post-kit --- When its picture begins to say the run's verdict (s into the file). Absent or null: it says none, or not known. */
+  verdictSec?: number | null;
+  /** --- post-kit --- Where the action of a cut ends and its end card stands (s into the file; cover.ts cutMarks). Absent: no card, or not known. */
+  actionSec?: number;
 }
 
 /** --- post-kit --- What the page reads off a run's settings for its clip's words and notes, when the clip is made (Simulator.tsx clipKitOf). */
@@ -190,6 +198,8 @@ export function offerPublishClip(input: OfferClipInput): PublishClip {
     ...(input.ownMusic ? { ownMusic: true } : {}),
     ...(input.wide ? { wide: true } : {}),
     ...(input.watermarked ? { watermarked: true } : {}),
+    ...(typeof input.verdictSec === "number" ? { verdictSec: input.verdictSec } : {}),
+    ...(typeof input.actionSec === "number" ? { actionSec: input.actionSec } : {}),
     createdAt: Date.now(),
   };
   clips = [clip, ...clips].slice(0, MAX_CLIPS);
