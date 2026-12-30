@@ -29,7 +29,7 @@
  */
 
 import { CLIP_INK_DARK, CLIP_UNIT, type ClipInk } from "../clipLook";
-import { characters, clipFont, clipWidth, cutLine, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, wrapTwo, wrapWords, type ClipMeasurer } from "./clipText";
+import { characters, clipFont, clipWidth, cutLine, fillTabular, fitLines, plainWords, stripEmoji, tabularWidth, textFont, verdictWords, wrapTwo, wrapWords, type ClipMeasurer } from "./clipText";
 
 /** A counter: the numeral, what it counts in ("/ 7", "s", "bounces") and the label above ("rings left"). */
 export interface HeadCounter {
@@ -48,9 +48,20 @@ export interface HeadVerdict {
   alpha?: number;
 }
 
+/**
+ * --- heavy-rules --- One part of a hook that names its sides ("Thor or" and "Loki?"): `swatch` is the colour square before
+ * its words. The words keep their own spaces; a part that ends in a line break ("Loki,\n") ends the hook's first line.
+ */
+export interface HeadHookPart {
+  text: string;
+  swatch?: string;
+}
+
 /** The words of one frame. */
 export interface HeadContent {
   hook: string;
+  /** --- heavy-rules --- The hook in parts (`handHookParts()`), beside the same words in `hook`. Missing: the hook is drawn as one text. */
+  hookParts?: readonly HeadHookPart[];
   /** 0 to 1 (missing: 1). */
   hookAlpha?: number;
   /** The quiet line over the hook: a typed subtitle, else a line the mode hands for the run (the rule at the top of the file). */
@@ -102,6 +113,7 @@ export function beginHead(frame: HeadFrame, ink: ClipInk = CLIP_INK_DARK, locale
   frame.clockMs = clockMs;
   frame.tick = 0;
   frame.hook = "";
+  frame.hookParts = undefined; // --- heavy-rules ---
   frame.hookAlpha = 1;
   frame.sub = "";
   frame.counter = null;
@@ -132,9 +144,38 @@ export function handHook(text: string, alpha = 1, sub = ""): boolean {
   if (!open) return false;
   if (text) {
     open.hook = plainWords(text, open.locale);
+    open.hookParts = undefined; // --- heavy-rules --- (a hook handed later as one text, a typed one, takes the parts' place)
     open.hookAlpha = alpha;
   }
   if (sub) open.sub = plainWords(sub, open.locale);
+  return true;
+}
+
+// --- heavy-rules --- a hook in parts, with a colour square before each side's name
+/** The words of a hook in parts as one text: what a reader is told, and what says that a frame's `hook` is still the parts'. */
+function partsText(parts: readonly HeadHookPart[]): string {
+  let text = "";
+  for (const p of parts) text += p.text;
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** A part's words as a clip says them: no emoji, no exclamation mark; a name keeps its own capitals and the part its spaces. */
+function partWords(text: string): string {
+  const words = stripEmoji(text).replace(/\s*[!¡]+/g, "");
+  if (!words) return "";
+  return `${/^\s/.test(text) ? " " : ""}${words}${text.includes("\n") ? "\n" : /\s$/.test(text) ? " " : ""}`;
+}
+
+/** Hands a hook over in parts, in the hook's place. False when no head block is being drawn (the caller draws its own title). */
+export function handHookParts(parts: readonly HeadHookPart[], alpha = 1): boolean {
+  if (!open) return false;
+  const own = parts.map((p) => ({ text: partWords(p.text), swatch: p.swatch })).filter((p) => p.text !== "");
+  const text = partsText(own);
+  if (text) {
+    open.hook = text;
+    open.hookParts = own;
+    open.hookAlpha = alpha;
+  }
   return true;
 }
 
@@ -499,6 +540,77 @@ export function headStage(width: number, height: number, side: number, cy: numbe
 
 /* ------------------------------------------------------------------ the layout and the drawing */
 
+/**
+ * --- heavy-rules --- A hook in parts, in letter sizes unless said: the square's side, its gap to the name after it (and to the
+ * words before it) and its top edge over the baseline; the size of two lines and their step; the size it may shrink to before
+ * it takes a second line and the step down (units); and the widest column of its block (units of the block's own scale: 952 of
+ * a strip's frame), so a wide frame's words stand over its world.
+ */
+export const HEAD_PARTS = { side: 0.52, gap: 0.2, rise: 0.61, two: 96, leading: 1.02, floor: 60, step: 4, column: 952 / HEAD.stripScale } as const;
+
+/** The parts of a frame's hook, or null: none, or `hook` was replaced since. */
+function hookPartsOf(head: HeadContent): readonly HeadHookPart[] | null {
+  const parts = head.hookParts;
+  return parts && parts.length > 0 && head.hook === partsText(parts) ? parts : null;
+}
+
+/** The block of a hook in parts (its verdict and its number too) in a frame wider than it needs: a column over the world. The live stage's strip is that column already. */
+function partsColumn(head: HeadContent, g: HeadGeometry): HeadGeometry {
+  const spare = g.x1 - g.x0 - HEAD_PARTS.column * g.k;
+  if (!(spare > 1e-6) || g.top !== undefined || !hookPartsOf(head)) return g;
+  return { ...g, x0: g.x0 + spare / 2, x1: g.x1 - spare / 2 };
+}
+
+/** The parts of one line, trimmed at its ends. */
+function partsLine(parts: readonly HeadHookPart[]): HeadHookPart[] {
+  return parts.map((p, i) => ({ text: i === parts.length - 1 ? p.text.trimEnd() : p.text.replace(/\s+/g, " "), swatch: p.swatch }));
+}
+
+/** The width of a line of parts at `size`: `draw` is told where each part's square and words start. */
+function runParts(ctx: ClipMeasurer, line: readonly HeadHookPart[], size: number, draw?: (part: HeadHookPart, square: number, words: number) => void): number {
+  ctx.font = clipFont(size, 600);
+  let x = 0;
+  line.forEach((part, i) => {
+    let square = x;
+    if (part.swatch) {
+      if (i > 0) square += HEAD_PARTS.gap * size;
+      x = square + (HEAD_PARTS.side + HEAD_PARTS.gap) * size;
+    }
+    draw?.(part, square, x);
+    x += ctx.measureText(part.text).width;
+  });
+  return x;
+}
+
+/**
+ * The fit of a hook in parts: on one line from HEAD.hook down to HEAD_PARTS.floor, else on two lines broken between two parts
+ * (where a part says so, else the most even break) from HEAD_PARTS.two down – past the floor too, where even two lines do not
+ * hold the names: a name is never cut.
+ */
+function fitParts(ctx: ClipMeasurer, parts: readonly HeadHookPart[], k: number, width: number): { size: number; lines: HeadHookPart[][] } {
+  const at = parts.findIndex((p) => p.text.includes("\n"));
+  const asked = at >= 0 && at < parts.length - 1 ? at + 1 : 0;
+  if (!asked) {
+    const line = partsLine(parts);
+    for (let size = HEAD.hook * k; size >= HEAD_PARTS.floor * k - 1e-9; size -= HEAD_PARTS.step * k) if (runParts(ctx, line, size) <= width) return { size, lines: [line] };
+  }
+  let lines = [partsLine(parts)];
+  let widest = Infinity;
+  const ruler = HEAD_PARTS.two * k;
+  for (let i = asked || 1; i < (asked ? asked + 1 : parts.length); i++) {
+    const two = [partsLine(parts.slice(0, i)), partsLine(parts.slice(i))];
+    const w = Math.max(runParts(ctx, two[0], ruler), runParts(ctx, two[1], ruler));
+    if (w < widest) {
+      widest = w;
+      lines = two;
+    }
+  }
+  if (widest === Infinity) widest = runParts(ctx, lines[0], ruler);
+  let size = ruler;
+  while (size > HEAD_PARTS.step * k && (widest * size) / ruler > width) size -= HEAD_PARTS.step * k;
+  return { size, lines };
+}
+
 export interface HeadLayout {
   /** The right side's width (0: nothing there). */
   rightWidth: number;
@@ -509,6 +621,8 @@ export interface HeadLayout {
   lines: string[];
   swatch: number;
   verdict: boolean;
+  /** --- heavy-rules --- The lines of a hook in parts (`lines` holds the same words). */
+  parts?: HeadHookPart[][];
 }
 
 const numeralFont = (k: number) => clipFont(HEAD.numeral * k, 600);
@@ -559,7 +673,8 @@ function tidyBreak(ctx: ClipMeasurer, lines: string[], font: string, maxWidth: n
 }
 
 /** The fit of a frame's words in `g`: the rule of DESIGN.md §6 (the verdict 150 down to 96 by 6, the hook 112, or 96 on two lines down to 72 by 8). */
-export function headLayout(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry): HeadLayout {
+export function headLayout(ctx: ClipMeasurer, head: HeadContent, frame: HeadGeometry): HeadLayout {
+  const g = partsColumn(head, frame); // --- heavy-rules ---
   const k = g.k;
   const rightWidth = headRightWidth(ctx, head, g);
   const leftWidth = Math.max(0, g.x1 - g.x0 - (rightWidth > 0 ? rightWidth + HEAD.between * k : 0));
@@ -575,6 +690,12 @@ export function headLayout(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry
     return { rightWidth, leftWidth, size: fit.size, lines: fit.lines, swatch: head.verdict.swatch ? 0.5 * fit.size : 0, verdict: true };
   }
   if (!head.hook) return { rightWidth, leftWidth, size: HEAD.hook * k, lines: [], swatch: 0, verdict: false };
+  const parts = hookPartsOf(head);
+  if (parts) {
+    // --- heavy-rules ---
+    const own = fitParts(ctx, parts, k, leftWidth);
+    return { rightWidth, leftWidth, size: own.size, lines: own.lines.map(partsText), swatch: 0, verdict: false, parts: own.lines };
+  }
   const fit = fitLines(ctx, head.hook, font, HEAD.hook * k, HEAD.hookTwo * k, HEAD.hookFloor * k, HEAD.hookStep * k, leftWidth);
   return { rightWidth, leftWidth, size: fit.size, lines: tidyBreak(ctx, fit.lines, font(fit.size), leftWidth), swatch: 0, verdict: false };
 }
@@ -612,7 +733,8 @@ export interface HeadRect {
  * Draws the head block of `head` in `g`. `outline` (a colour) draws every word with a line of that colour around it: the
  * preview over the picture. Returns the rectangle its words cover (zero-sized when it drew nothing).
  */
-export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: HeadGeometry, outline?: string): HeadRect {
+export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, frame: HeadGeometry, outline?: string): HeadRect {
+  const g = partsColumn(head, frame); // --- heavy-rules ---
   const rect: HeadRect = { x: g.x0, y: g.base, width: 0, height: 0 };
   if (!headHasWords(head)) return rect;
   const k = g.k;
@@ -685,7 +807,7 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: Head
   if (lay.lines.length > 0) {
     ctx.globalAlpha *= Math.max(0, Math.min(1, lay.verdict ? (head.verdict?.alpha ?? 1) : (head.hookAlpha ?? 1)));
     ctx.font = clipFont(lay.size, 600);
-    const step = HEAD.leading * lay.size;
+    const step = (lay.parts ? HEAD_PARTS.leading : HEAD.leading) * lay.size;
     const first = g.base - (lay.lines.length - 1) * step;
     let x = g.x0;
     if (lay.swatch > 0 && head.verdict?.swatch) {
@@ -694,7 +816,20 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: Head
       x += lay.swatch + 26 * k;
     }
     ctx.fillStyle = ink.text;
-    for (let i = 0; i < lay.lines.length; i++) say(lay.lines[i], i === 0 ? x : g.x0, first + i * step);
+    if (lay.parts) {
+      // --- heavy-rules --- each side's square, then its words
+      lay.parts.forEach((line, i) => {
+        const y = first + i * step;
+        runParts(ctx, line, lay.size, (part, square, words) => {
+          if (part.swatch) {
+            ctx.fillStyle = part.swatch;
+            ctx.fillRect(g.x0 + square, y - HEAD_PARTS.rise * lay.size, HEAD_PARTS.side * lay.size, HEAD_PARTS.side * lay.size);
+            ctx.fillStyle = ink.text;
+          }
+          say(part.text, g.x0 + words, y);
+        });
+      });
+    } else for (let i = 0; i < lay.lines.length; i++) say(lay.lines[i], i === 0 ? x : g.x0, first + i * step);
     top = Math.min(top, first - 0.76 * lay.size);
     if (head.sub && !lay.verdict) {
       // the quiet line over the hook's first line: on two lines when one does not hold it, the last nearest the hook
