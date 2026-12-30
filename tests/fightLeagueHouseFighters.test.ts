@@ -15,8 +15,8 @@ import { settingsFromSearchParams, defaultSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simulator/fightLeagueRenderer";
 import { FlFrame } from "@/components/simulator/fightLeague/frame";
-import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
-import { HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
+import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, drawFighterStill, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
+import { HOUSE_FORM, HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
 import type { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
 import { FL_INK_GAP, colourGap, fillHouseInks, matchColours, mixColour, pigment, secondColour, type FlHouseInk, type FlHouseRow } from "@/components/simulator/fightLeague/houseColour";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -503,6 +503,48 @@ describe("a fighter's held weapon (houseWeapons.ts)", () => {
     expect(held("captainamerica").colors.has(CLIP.bone)).toBe(true);
     expect(held("captainamerica", (f, fr) => (f.weapons[0].guardUntil = fr.now + 500)).colors.has(CLIP.bone)).toBe(false);
     expect(held("captainamerica", (f) => (f.weapons[0].thrown = 0)).drawn).toEqual([]);
+  });
+
+  it("changes its form in 220 ms: from smaller, 8 % past its size and back, in one step under reduced motion", () => {
+    const { view } = play("fl1=link&fl2=loki");
+    const f = view.fighters[0];
+    const fr = frameOf(view);
+    const w = weapons();
+    f.weapons[0].angle = 0;
+    const far = (form: 1 | 2 | 3, since: number) => {
+      f.form = form;
+      f.formMs = fr.now - since;
+      const { drawn } = record((ctx) => w.drawWeapons(ctx, fr, view, f, f.x, f.y));
+      return (Math.max(...fills(drawn).flatMap((d) => d.points.map((p) => p[0]))) - f.x) / f.r;
+    };
+    const full = 1 + f.weapons[0].spec.reach;
+    const share = (since: number) => (far(2, since) - 0.8) / (full - 0.8);
+    expect(share(0)).toBeCloseTo(HOUSE_FORM.from, 6);
+    const way = Array.from({ length: 23 }, (_, i) => share(10 * i));
+    expect(Math.max(...way)).toBeLessThanOrEqual(HOUSE_FORM.past + 1e-9);
+    expect(Math.max(...way)).toBeGreaterThan(HOUSE_FORM.past - 0.005);
+    expect(share(220)).toBeCloseTo(1, 6);
+    expect(share(5000)).toBeCloseTo(1, 6);
+    // (the first form was never grown into; no form change at all is `formMs` -Infinity)
+    expect(far(1, 50)).toBeCloseTo(full, 6);
+    fr.still = true;
+    expect(share(50)).toBeCloseTo(1, 6);
+  });
+
+  it("is on the still of the studio's panel: body, mark, crest and weapon inside the square, the same every time, in the row's own colours", () => {
+    for (const r of FL_ROSTER) {
+      const still = () => record((ctx) => drawFighterStill(ctx, r, 100));
+      const { drawn, calls, ctx } = still();
+      const at = fills(drawn).flatMap((d) => d.points);
+      expect([Math.min(...at.map((p) => p[0])) >= 0, Math.min(...at.map((p) => p[1])) >= 0, Math.max(...at.map((p) => p[0])) <= 100, Math.max(...at.map((p) => p[1])) <= 100], r.id).toEqual([true, true, true, true]);
+      expect(still().drawn, r.id).toEqual(drawn);
+      const main = pigment(r.body);
+      const bare = record((c) => drawFighterStill(c, { ...r, weapons: [] }, 100)).drawn;
+      expect(bare.map((d) => d.color), r.id).toContain(main);
+      expect(drawn.length, r.id).toBeGreaterThan(bare.length + 1);
+      expect(calls.filter((c) => /gradient|pattern|drawImage/i.test(c.name)), r.id).toEqual([]);
+      expect([ctx.shadowBlur, ctx.globalAlpha], r.id).toEqual([0, 1]);
+    }
   });
 
   it("keeps two weapons apart: a charge between bare hands has no hand of its own, claws leave the aim to a cannon", () => {

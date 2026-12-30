@@ -28,10 +28,10 @@ import type { FightLeagueView, FlFighter } from "@/lib/physics/modes/fightLeague
 import type { FlFighterRow, FlLook } from "@/lib/physics/modes/fightLeagueRoster";
 import { CLIP } from "@/lib/clipLook";
 import { clipFont } from "../clipType";
-import { drawFlBodyIcon, type FlBodiesPainter } from "./bodies";
+import type { FlBodiesPainter } from "./bodies";
 import { flDrawnName, type FlFrame } from "./frame";
-import { mixColour, type FlHouseInk } from "./houseColour";
-import { drawHouseSwings, houseInk, housePath, houseRadius, layHousePath, type HousePath } from "./houseWeapons";
+import { mixColour, pigment, secondColour, type FlHouseInk } from "./houseColour";
+import { drawHouseSwings, drawStillWeapon, houseInk, housePath, houseRadius, layHousePath, type HousePath } from "./houseWeapons";
 import { TWO_PI } from "./sprites";
 
 /** The ground's ring round a disc (radii): it parts the ball from whatever is behind it (7 px at 1080). */
@@ -322,14 +322,23 @@ export class HouseBodies {
   }
 }
 
+/** Where the ball stands in a still and its radius (shares of the square): low on the left, its weapon up to the right. */
+const STILL = { x: 0.33, y: 0.63, r: 0.215 } as const;
+
 /**
  * A still picture of a fighter for the studio's panel (lane `studio`): body, mark, crest and weapon at form 1, as the clip draws
  * them, inside the square from (0, 0) to (`size`, `size`) of `ctx`'s own units, on whatever is under it. No match is needed: the
- * colours are the row's own. Pure: the same row and size give the same picture. (For now: today's body without a weapon.)
+ * colours are the row's own. Pure: the same row and size give the same picture. Every ball is as large, whatever it carries.
  */
 export function drawFighterStill(ctx: CanvasRenderingContext2D, row: FlFighterRow, size: number): void {
   ctx.save();
-  ctx.translate(size / 2, 0.55 * size);
-  drawFlBodyIcon(ctx, 0.29 * size, row);
+  ctx.translate(STILL.x * size, STILL.y * size);
+  const main = pigment(row.body);
+  const ink = { main, second: secondColour(row, main) };
+  const r = STILL.r * size;
+  const room = (0.98 - STILL.x) / STILL.r;
+  drawStillWeapon(ctx, row, ink, r, room, false);
+  drawDisc(ctx, row.look, r, ink);
+  drawStillWeapon(ctx, row, ink, r, room, true);
   ctx.restore();
 }
