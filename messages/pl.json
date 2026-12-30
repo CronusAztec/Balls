@@ -2259,6 +2259,7 @@
     "clipHookTip": "Pytanie w lewym górnym rogu klipu, od pierwszej klatki do chwili, gdy zastąpi je wynik.",
     "clipHookTitle": "Własne pytanie",
     "clipHookTitleTip": "Puste pole pokazuje pytanie trybu.",
+    "clipHookOther": "Inny tekst",
     "clipHookLine": "Mały wiersz nad pytaniem",
     "clipHookLineTip": "Mały szary wiersz nad pytaniem. Puste pole zostawia go trybowi.",
     "loopClips": "Klipy dźwiękowe pętli",
@@ -3597,6 +3598,8 @@
     "recordedAt": "Nagrane z prędkością {speeds}.",
     "resultSave": "Pobierz ponownie",
     "resultClose": "Zamknij",
+    "resultOther": "Ten sam przebieg, inny początek",
+    "resultOpening": "Ten klip zaczyna się od „{line}”.",
     "cancelled": "Szybki eksport anulowany – nic nie zostało zapisane.",
     "fallbackWebCodecs": "Ta przeglądarka nie potrafi sama kodować wideo (brak WebCodecs), więc klip jest nagrywany w czasie rzeczywistym przez Nagraj wideo.",
     "fallbackCodecs": "Ta przeglądarka nie ma kodera H.264, VP9 ani VP8 z dźwiękiem AAC lub Opus do szybkiego eksportu, więc klip jest nagrywany w czasie rzeczywistym przez Nagraj wideo.",
@@ -5471,6 +5474,7 @@
   },
   "Publish": {
     "intro": "Udostępnij gotowy klip na TikToku, Instagramie i YouTube przez arkusz udostępniania lub pobranie. Aby wysyłać jednym kliknięciem, połącz konta przez relay albo, dla YouTube, własny identyfikator klienta Google.",
+    "guide": "Poradnik: co mówią platformy, ze źródłami",
     "noClip": "Nie ma jeszcze klipu. Nagraj wideo, uruchom szybki eksport, serię albo renderowanie planera klipów – każdy gotowy klip trafia tutaj – lub wybierz plik wideo.",
     "sources": {
       "recording": "Nagranie",
@@ -5480,6 +5484,9 @@
       "file": "Plik",
       "edit": "Edytor klipów"
     },
+    "saveCover": "Zapisz okładkę",
+    "saveCoverTip": "Zapisz jedną klatkę gotowego klipu i ustaw ją jako okładkę",
+    "coverFailed": "Ta przeglądarka nie potrafi pobrać obrazu z tego pliku.",
     "seconds": "{sec} s",
     "megabytes": "{mb} MB",
     "removeClip": "Usuń ten klip z listy",
@@ -5502,10 +5509,16 @@
       "hashtags": "hashtagi {used}/{max}",
       "tags": "tagi {used}/{max}"
     },
-    "sharedNote": "Jeden tekst dla wszystkich platform; karta platformy zmienia tylko jej wersję. Każda platforma dostaje własny tag (#fyp, #reels, #Shorts).",
+    "sharedNote": "Jeden tekst dla wszystkich platform. Karta platformy zmienia tylko jej wersję. YouTube zawsze dostaje #Shorts. TikTok dostaje #fyp, a Instagram #reels, dopóki post ma mniej niż pięć hashtagów.",
+    "notes": {
+      "hashtags": "Zostaw najwyżej pięć hashtagów. {tab, select, tiktok {Według firmy Buffer TikTok nie pozwala na więcej.} other {Instagram zapowiedział limit pięciu w poście.}}",
+      "reelLength": "Instagram nie poleca rolek dłuższych niż 3 minuty osobom, które cię nie obserwują.",
+      "shortMusic": "YouTube blokuje Shorta dłuższego niż minuta, dopóki jego muzyka jest objęta roszczeniem praw autorskich.",
+      "tiktokMark": "TikTok nie pozwala aplikacjom, które publikują za ciebie, dodawać własnego znaku. Prześlij ten darmowy klip ręcznie."
+    },
     "platformNote": {
       "tiktok": "TikTok: opis z hashtagami, do 2200 znaków.",
-      "instagram": "Instagram Reels: do 2200 znaków i 30 hashtagów.",
+      "instagram": "Instagram Reels: do 2200 znaków i pięciu hashtagów.",
       "youtube": "YouTube: tytuł do 100 znaków i opis do 5000 bajtów (bez < i >); #Shorts idzie na początek, a hashtagi stają się też tagami."
     },
     "sendTo": "Wyślij do {name}",
@@ -7914,7 +7927,9 @@
     },
     "pinned": "Ten przebieg jest teraz przypięty.",
     "lists": "Pokaże pierwszy dźwięk, zakończenie i słowa na klipie.",
-    "footer": "To własne zasady tej strony. Nie przewidują wyświetleń."
+    "footer": "To własne zasady tej strony. Nie przewidują wyświetleń.",
+    "cut": "Klip urywa się przed końcem przebiegu.",
+    "checkEnding": "Sprawdź zakończenie"
   },
   "ClipHooks": {
     "classic": "Czy się wydostanie?",
@@ -8006,7 +8021,7 @@
     "journey": "Każdy etap ma inne zasady",
     "blueprint": "O końcu decydują zasady",
     "runner": "Każde lądowanie gra nutę",
-    "fightLeague": "Każdy walczy własną bronią",
+    "fightLeague": "Każdy walczy po swojemu",
     "mergeRing": "Dwie takie same łączą się w jedną",
     "perfectFit": "Nie może zostać pusta kratka",
     "spiralGlass": "Każde okrążenie dodaje kulkę",

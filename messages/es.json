@@ -2259,6 +2259,7 @@
     "clipHookTip": "La pregunta arriba a la izquierda del clip, desde el primer fotograma hasta que el resultado ocupa su lugar.",
     "clipHookTitle": "Tu propia pregunta",
     "clipHookTitleTip": "Vacío muestra la pregunta del modo.",
+    "clipHookOther": "Otra frase",
     "clipHookLine": "Línea pequeña encima",
     "clipHookLineTip": "Una línea gris pequeña sobre la pregunta. Vacío la deja al modo.",
     "loopClips": "Clips de sonido de bucle",
@@ -3597,6 +3598,8 @@
     "recordedAt": "Grabado a velocidad {speeds}.",
     "resultSave": "Descargar de nuevo",
     "resultClose": "Cerrar",
+    "resultOther": "La misma partida, otro comienzo",
+    "resultOpening": "Este clip empieza con «{line}».",
     "cancelled": "Exportación rápida cancelada: no se guardó nada.",
     "fallbackWebCodecs": "Este navegador no puede codificar vídeo por sí mismo (no tiene WebCodecs), así que el clip se graba en tiempo real con Grabar vídeo.",
     "fallbackCodecs": "Este navegador no tiene un codificador H.264, VP9 ni VP8 con sonido AAC u Opus para la exportación rápida, así que el clip se graba en tiempo real con Grabar vídeo.",
@@ -5471,6 +5474,7 @@
   },
   "Publish": {
     "intro": "Comparte el clip terminado en TikTok, Instagram y YouTube con el menú de compartir o una descarga. Para enviarlo con un clic, conecta tus cuentas a través de un relay o, en YouTube, con tu propio ID de cliente de Google.",
+    "guide": "Guía: qué dicen las plataformas, con fuentes",
     "noClip": "Todavía no hay clip. Graba un vídeo, haz una exportación rápida, un lote o el render del planificador de clips – cada clip terminado aparece aquí – o elige un archivo de vídeo.",
     "sources": {
       "recording": "Grabación",
@@ -5480,6 +5484,9 @@
       "file": "Archivo",
       "edit": "Editor de clips"
     },
+    "saveCover": "Guardar portada",
+    "saveCoverTip": "Guarda un fotograma del clip terminado para usarlo como portada",
+    "coverFailed": "Este navegador no puede sacar una imagen de este archivo.",
     "seconds": "{sec} s",
     "megabytes": "{mb} MB",
     "removeClip": "Quitar este clip de la lista",
@@ -5502,10 +5509,16 @@
       "hashtags": "{used}/{max} hashtags",
       "tags": "etiquetas {used}/{max}"
     },
-    "sharedNote": "Un solo texto para todas las plataformas; la pestaña de una plataforma solo cambia su versión. Cada plataforma recibe su propia etiqueta (#fyp, #reels, #Shorts).",
+    "sharedNote": "Un solo texto para todas las plataformas. La pestaña de una plataforma solo cambia su versión. YouTube siempre recibe #Shorts. TikTok recibe #fyp e Instagram #reels mientras la publicación tenga menos de cinco hashtags.",
+    "notes": {
+      "hashtags": "Usa cinco hashtags como máximo. {tab, select, tiktok {Según Buffer, TikTok no admite más.} other {Instagram ha anunciado un límite de cinco por publicación.}}",
+      "reelLength": "Instagram no recomienda reels de más de 3 minutos a quienes no te siguen.",
+      "shortMusic": "YouTube bloquea un Short de más de 1 minuto mientras su música tenga una reclamación de derechos de autor.",
+      "tiktokMark": "TikTok no permite que las aplicaciones que publican por ti añadan su propia marca. Sube este clip gratuito a mano."
+    },
     "platformNote": {
       "tiktok": "TikTok: la descripción con sus hashtags, hasta 2200 caracteres.",
-      "instagram": "Reels de Instagram: hasta 2200 caracteres y 30 hashtags.",
+      "instagram": "Reels de Instagram: hasta 2200 caracteres y cinco hashtags.",
       "youtube": "YouTube: un título de hasta 100 caracteres y una descripción de hasta 5000 bytes (sin < ni >); #Shorts va primero y los hashtags también se convierten en etiquetas."
     },
     "sendTo": "Enviar a {name}",
@@ -7914,7 +7927,9 @@
     },
     "pinned": "Esta partida queda fijada.",
     "lists": "Muestra el primer sonido, el final y las palabras del clip.",
-    "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
+    "footer": "Son reglas propias de este sitio. No predicen visualizaciones.",
+    "cut": "El clip se corta antes de que termine la partida.",
+    "checkEnding": "Revisar el final"
   },
   "ClipHooks": {
     "classic": "¿Conseguirá salir?",
@@ -7969,7 +7984,7 @@
     "drawingMachine": "¿Qué va a dibujar?"
   },
   "ClipHooksAlt": {
-    "classic": "Un solo hueco por anillo",
+    "classic": "Cada anillo, un solo hueco",
     "accumulation": "Las congeladas cierran el paso",
     "multiply": "Cada escape suma pelotas",
     "target": "Solo cuenta el siguiente",
@@ -8006,7 +8021,7 @@
     "journey": "Cada etapa tiene sus reglas",
     "blueprint": "Las reglas deciden el final",
     "runner": "Cada aterrizaje toca una nota",
-    "fightLeague": "Cada uno pelea con su arma",
+    "fightLeague": "Cada uno pelea a su manera",
     "mergeRing": "Dos iguales forman otra mayor",
     "perfectFit": "No puede quedar ni un hueco",
     "spiralGlass": "Cada vuelta añade una bola",

@@ -2259,6 +2259,7 @@
     "clipHookTip": "The question at the top left of the clip, from the first frame until the result takes its place.",
     "clipHookTitle": "Your Own Question",
     "clipHookTitleTip": "Empty shows the mode's own question.",
+    "clipHookOther": "Another line",
     "clipHookLine": "Small Line Above It",
     "clipHookLineTip": "A small grey line over the question. Empty leaves it to the mode.",
     "loopClips": "Loop sound clips",
@@ -3597,6 +3598,8 @@
     "recordedAt": "Recorded at {speeds} speed.",
     "resultSave": "Download again",
     "resultClose": "Close",
+    "resultOther": "Same run, other opening",
+    "resultOpening": "This clip opens with “{line}”.",
     "cancelled": "Fast export cancelled – nothing was saved.",
     "fallbackWebCodecs": "This browser can't encode video by itself (no WebCodecs), so the clip is being recorded in real time with Record Video instead.",
     "fallbackCodecs": "This browser has no H.264, VP9 or VP8 encoder with AAC or Opus sound for the fast export, so the clip is being recorded in real time with Record Video instead.",
@@ -5471,6 +5474,7 @@
   },
   "Publish": {
     "intro": "Share the finished clip to TikTok, Instagram and YouTube with the share sheet or a download. To send in one click, connect accounts through a relay, or your own Google client ID for YouTube.",
+    "guide": "Guide: what the platforms say, with sources",
     "noClip": "No clip yet. Record a video, run a fast export, a batch or the clip planner's render – every finished clip lands here – or choose a video file.",
     "sources": {
       "recording": "Recording",
@@ -5480,6 +5484,9 @@
       "file": "File",
       "edit": "Clip editor"
     },
+    "saveCover": "Save cover picture",
+    "saveCoverTip": "Save one frame of the finished clip to set as its cover",
+    "coverFailed": "This browser cannot take a picture from this file.",
     "seconds": "{sec} s",
     "megabytes": "{mb} MB",
     "removeClip": "Remove this clip from the list",
@@ -5502,10 +5509,16 @@
       "hashtags": "{used}/{max} hashtags",
       "tags": "tags {used}/{max}"
     },
-    "sharedNote": "One set of words for every platform; a platform tab changes that platform's copy only. Each platform gets its own tag (#fyp, #reels, #Shorts).",
+    "sharedNote": "One set of words for every platform. A platform tab changes that platform's copy only. YouTube always gets #Shorts. TikTok gets #fyp and Instagram gets #reels while the post has fewer than five hashtags.",
+    "notes": {
+      "hashtags": "Keep it to five hashtags. {tab, select, tiktok {Buffer reports that TikTok allows no more.} other {Instagram has announced a limit of five a post.}}",
+      "reelLength": "Instagram does not recommend reels over 3 minutes to people who do not follow you.",
+      "shortMusic": "YouTube blocks a Short over 1 minute while its music has a copyright claim.",
+      "tiktokMark": "TikTok does not allow apps that post for you to add their own mark. Upload this free clip by hand."
+    },
     "platformNote": {
       "tiktok": "TikTok: the caption with its hashtags, up to 2,200 characters.",
-      "instagram": "Instagram Reels: up to 2,200 characters and 30 hashtags.",
+      "instagram": "Instagram Reels: up to 2,200 characters and five hashtags.",
       "youtube": "YouTube: a title of up to 100 characters and a description of up to 5,000 bytes (no < or >); #Shorts comes first and the hashtags also become tags."
     },
     "sendTo": "Send to {name}",
@@ -7914,7 +7927,9 @@
     },
     "pinned": "This run is now pinned.",
     "lists": "Lists the first sound, the ending and the words on the clip.",
-    "footer": "These are this site's own rules. They do not predict views."
+    "footer": "These are this site's own rules. They do not predict views.",
+    "cut": "This clip stops before the run ends.",
+    "checkEnding": "Check the ending"
   },
   "ClipHooks": {
     "classic": "Will it get out?",
@@ -8006,7 +8021,7 @@
     "journey": "Every stage plays by new rules",
     "blueprint": "The rules decide how it ends",
     "runner": "Every landing plays a note",
-    "fightLeague": "Every fighter is armed",
+    "fightLeague": "Each fights their own way",
     "mergeRing": "Two of a kind become one",
     "perfectFit": "No empty square is allowed",
     "spiralGlass": "Every lap adds a ball",

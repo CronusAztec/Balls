@@ -1071,6 +1071,24 @@ dialog.ui-dialog[open] {
     font-size: var(--text-xs);
     line-height: 16px;
   }
+  /* --- check-on-result --- the one line of a clip that stops before its run's end, with its link to Clip check: a row under the
+     done line on the card and in the notes column. On a phone's one row (below) it stands in the file name's place, on two
+     lines at most, and the tap that shows the done line whole shows the name and the link */
+  .export-result-note {
+    order: 2;
+    flex-basis: 100%;
+    padding-inline-start: 24px;
+    color: var(--color-ink);
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
+  /* --- second-opening --- Same run, other opening: the card's last row, a text link (the notes column has it among its links) */
+  .export-result-other {
+    order: 2;
+    margin-inline-start: 24px;
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
   @container export-result (width < 34rem) {
     .export-result [data-result-word] {
       display: none;
@@ -1101,8 +1119,86 @@ dialog.ui-dialog[open] {
     .export-result-meta {
       vertical-align: top;
     }
-    .export-result-line {
+    .export-result-line,
+    .export-result-note {
       padding: 0;
+    }
+    .export-result:not([data-whole]) .export-result-name:has(+ .export-result-note) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .export-result:not([data-whole]) .export-result-note {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    /* (out of sight, not out of the Tab order: the focus on it opens the row, ExportResult.tsx. The words are underlined, as what
+       a press opens) */
+    .export-result:not([data-whole]) .export-result-note > button {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .export-result:not([data-whole]) .export-result-note:has(> button) .export-result-note-words {
+      cursor: pointer;
+      text-decoration: underline 1px var(--color-line-strong);
+      text-underline-offset: 3px;
+    }
+    /* (the note last: a tap on the middle of the words folds the row, and its link has a finger's height of its own) */
+    .export-result[data-whole] .export-result-text:has(.export-result-note) {
+      display: flex;
+      flex-direction: column;
+    }
+    .export-result[data-whole] .export-result-note > button {
+      display: block;
+      text-align: left;
+    }
+    @media (pointer: coarse) {
+      .export-result[data-whole] .export-result-note > button {
+        min-height: 44px;
+      }
+    }
+    /* --- second-opening --- in the file name's place too, unless the cut clip's line stands there: then on the tap that shows all */
+    .export-result .export-result-other {
+      min-height: 0;
+      margin: 0;
+      text-align: left;
+    }
+    @media (pointer: coarse) {
+      .export-result .export-result-other {
+        min-height: 24px;
+        margin-bottom: 4px;
+      }
+    }
+    .export-result:not([data-whole]) .export-result-name:has(~ .export-result-other) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .export-result:not([data-whole]) .export-result-note + .export-result-other {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .export-result[data-whole] .export-result-text:has(.export-result-other) {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    @media (pointer: coarse) {
+      .export-result[data-whole] .export-result-other {
+        min-height: 44px;
+      }
     }
     .export-result-line::before {
       content: " · ";
@@ -1441,6 +1537,19 @@ dialog.ui-dialog[open] {
   .export-result-notes .export-result-line {
     border-bottom: 1px solid var(--color-line);
     padding: 7px 0 8px;
+    font-size: var(--text-sm);
+    line-height: 18px;
+  }
+  /* --- check-on-result --- the done line and the cut clip's line in one ruled row, so the block is as tall as a laptop's column takes */
+  .export-result-notes .export-result-line:has(+ .export-result-note) {
+    border-bottom: 0;
+    padding-bottom: 0;
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
+  .export-result-notes .export-result-note {
+    border-bottom: 1px solid var(--color-line);
+    padding: 2px 0 8px;
     font-size: var(--text-sm);
     line-height: 18px;
   }
@@ -2309,6 +2418,85 @@ dialog.ui-dialog[open] {
     .studio .export-result-line::before {
       content: " · ";
       color: var(--color-ink-3);
+    }
+    /* --- check-on-result --- the line of a cut clip in the file name's place (the name stays for a screen reader) */
+    .studio .export-result-note {
+      padding: 0;
+    }
+    .studio .export-result:not([data-whole]) .export-result-name:has(+ .export-result-note) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .studio .export-result:not([data-whole]) .export-result-note {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    /* (out of sight, not out of the Tab order, and the words underlined: as in the card's row above) */
+    .studio .export-result:not([data-whole]) .export-result-note > button {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .studio .export-result:not([data-whole]) .export-result-note:has(> button) .export-result-note-words {
+      cursor: pointer;
+      text-decoration: underline 1px var(--color-line-strong);
+      text-underline-offset: 3px;
+    }
+    .studio .export-result[data-whole] .export-result-text:has(.export-result-note) {
+      display: flex;
+      flex-direction: column;
+    }
+    .studio .export-result[data-whole] .export-result-note > button {
+      display: block;
+      text-align: left;
+    }
+    @media (pointer: coarse) {
+      .studio .export-result[data-whole] .export-result-note > button {
+        min-height: 44px;
+      }
+    }
+    /* --- second-opening --- in the file name's place too, unless the cut clip's line stands there: then on the tap that shows all */
+    .studio .export-result .export-result-other {
+      min-height: 0;
+      margin: 0;
+      text-align: left;
+    }
+    @media (pointer: coarse) {
+      .studio .export-result .export-result-other {
+        min-height: 24px;
+        margin-bottom: 4px;
+      }
+    }
+    .studio .export-result:not([data-whole]) .export-result-name:has(~ .export-result-other) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .studio .export-result:not([data-whole]) .export-result-note + .export-result-other {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .studio .export-result[data-whole] .export-result-text:has(.export-result-other) {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    @media (pointer: coarse) {
+      .studio .export-result[data-whole] .export-result-other {
+        min-height: 44px;
+      }
     }
     .studio:not(.studio-sheet-open) .export-result {
       position: fixed;

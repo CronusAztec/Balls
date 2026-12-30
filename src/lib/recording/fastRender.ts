@@ -47,6 +47,7 @@ import { hardwarePreferred, noteVideoAcceleration, pickDesktopFormat, resolveVid
 import type { VideoCodec } from "@/lib/desktop/contract";
 import { prepareStamp, sealVerdict, sealWatermark } from "@/lib/watermark/seal"; // --- free-watermark ---
 import type { LiveHud } from "@/lib/watermark/liveLayout"; // --- low-findings ---
+import { publishedHead } from "./headBlock"; // --- post-kit --- (when the verdict came)
 import { ClipFeaturesCollector, type ClipFeatures } from "./clipFeatures"; // --- insights ---
 
 /**
@@ -139,6 +140,8 @@ export interface FastRenderJob {
   onChirp: (kind: ChirpKind) => void;
   /** The page's run key of the race being exported (race mode only): the export's cup table scores the race under it. */
   raceKey?: string;
+  /** --- second-opening --- The line the clip opens with in the place of the page's (its question at the top left). */
+  opening?: string;
 }
 
 /** Hands the job in progress to the canvas wrapper (a tiny store for `useSyncExternalStore`). */
@@ -202,6 +205,8 @@ export interface FastRenderOptions {
   audio: ToneGenerator | null;
   /** The page's holds between the run's end and its end screen (winner banner, finished picture…); called once the run is over. */
   endHolds?: (engine: PhysicsEngine) => EndHolds;
+  /** --- second-opening --- The line the clip opens with instead of the page's: the hidden canvas draws it, the page keeps its own. */
+  opening?: string;
   /** Race mode: the page's run key of the exported race (`runKey()`), so the export's cup table matches the page's. */
   raceKey?: string;
   textOverlay: RecordingTextOverlay;
@@ -252,6 +257,11 @@ export interface FastRenderResult {
    * tracker's `finishedAt`, its holds included). Absent when the run did not end inside the render.
    */
   runEndSec?: number;
+  /**
+   * --- post-kit --- When the house look's head block first said the run's verdict ("Escaped.") in place of the question (s): it
+   * can come before the run's end (a race's winner, before the last ball is home). Absent when no frame said one.
+   */
+  verdictSec?: number;
 }
 
 // --- insights ---
@@ -581,7 +591,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
   if (signal?.aborted) return null;
 
   const engine = sandbox(() => options.createEngine());
-  host.start({ id: Math.floor(startedAt), engine, driver, onChirp: (kind) => mix.playCharacterChirp(kind), raceKey: options.raceKey });
+  host.start({ id: Math.floor(startedAt), engine, driver, onChirp: (kind) => mix.playCharacterChirp(kind), raceKey: options.raceKey, opening: options.opening /* --- second-opening --- */ });
 
   let videoEncoder: VideoEncoder | null = null;
   let audioEncoder: AudioEncoder | null = null;
@@ -634,6 +644,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
     // --- loop-foundation --- the whole-loop cut of a looping run (null: the clip ends as it always did)
     const loopCut = options.wholeLoops && engine.getLoopSeams() !== null ? new WholeLoopCut(options.durationSec, 1 / fps) : null;
     let bedStopped = false;
+    let verdictSec: number | null = null; // --- post-kit ---
     let exported = 0;
     let lastYield = performance.now();
     const yieldAfterMs = engine.getUnlimitedView().on ? FRAME_BUDGET_MS : 32; // --- unlimited --- (a heavy run yields every frame budget: the page stays responsive)
@@ -670,6 +681,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
           bedStopped = true;
         }
       });
+      if (verdictSec === null && publishedHead(frameRenderer.canvas)?.verdict) verdictSec = t / 1000; // --- post-kit --- (read only: the frame is drawn)
       // --- loop-foundation --- a frame that shows the seam closing the last whole cycle ends the clip before it (its state is the first frame's)
       if (loopCut && loopCut.frame(t / 1000, engine.getElapsedMs(), engine.getLoopSeams()) === "stop") break;
       // --- uncap-all --- the export frames of this simulation frame (one at 60 fps, none or one at 30, several past 60), and
@@ -753,6 +765,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
       ...(pacer ? { laggedFrames: pacer.laggedFrames } : {}), // --- slow-motion ---
       ...(measured ? { features: measured } : {}), // --- insights ---
       ...(tracker.finishedAt !== null ? { runEndSec: tracker.finishedAt / 1000 } : {}), // --- cut-keeps-ending ---
+      ...(verdictSec !== null ? { verdictSec } : {}), // --- post-kit ---
     };
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") return null;

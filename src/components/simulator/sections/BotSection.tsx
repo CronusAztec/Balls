@@ -13,7 +13,7 @@ import { BOT_COUNT_RANGE, botLookLine, chosenTemplate, endingSelect, lengthSelec
 import { reasonValues, type BotCopy } from "@/lib/bot/copy"; // --- insights --- (a countdown by its name, not its code)
 import { TEMPLATE_FORMAT_IDS, TEMPLATE_FORMATS, endingsAlternate, templateById, templateNameOf } from "@/lib/bot/templates"; // --- bot-templates ---
 import type { ModeId } from "@/lib/physics/types";
-import { modeNameKey } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25: the key the files name a mode by)
+import { captionToPaste, modeNameKey } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25: the key the files name a mode by)
 import { oneTemplateRepeated } from "@/lib/bot/output"; // --- honest-notes ---
 import type { BotClarity, BotPanelProps } from "../useViralBot";
 import WatermarkBadge, { FreeClipsLine } from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
@@ -96,7 +96,7 @@ function ClipRow({ clip, t, b, bot, botCopy }: { clip: ClipPlan; t: Translate; b
   const judged = lookLine === null;
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(clip.post.caption);
+      await navigator.clipboard.writeText(captionToPaste(clip)); // --- post-kit --- (the words of the clip's caption file: five hashtags on TikTok and Reels)
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

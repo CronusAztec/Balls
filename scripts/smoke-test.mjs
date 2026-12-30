@@ -12682,6 +12682,8 @@ await smokeBlock("social-publish", async () => {
     // 2. A computer: pick a clip, the words are written, Send to TikTok downloads + copies + opens the upload page.
     await p1.locator("#publish-file-input").setInputFiles(clipFile);
     const ready = await p1.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready", null, { timeout: 10000 }).then(() => true).catch(() => false);
+    // --- post-kit --- two hashtags leave room for the platform's own tag (at five the clip's own fill the post: publish words (a))
+    await p1.locator('[data-publish-field="hashtags"]').fill("#bouncingball #simulation", { timeout: 10000 }).catch(() => {});
     const caption = await p1.locator('[data-publish-field="caption"]').inputValue().catch(() => "");
     const limits = await block.locator("[data-publish-limits]").count();
     const [download, popup] = await Promise.all([p1.waitForEvent("download", { timeout: 15000 }).catch(() => null), ctx1.waitForEvent("page", { timeout: 15000 }).catch(() => null), p1.getByTestId("publish-share-tiktok").click()]);
@@ -12713,6 +12715,7 @@ await smokeBlock("social-publish", async () => {
     // 4. YouTube straight from the browser: the App setup's client ID, Connect YouTube through the (stubbed) token client.
     await p1.locator("#publish-file-input").setInputFiles(clipFile);
     await p1.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready", null, { timeout: 10000 }).catch(() => {});
+    await p1.locator('[data-publish-field="hashtags"]').fill("#bouncingball #simulation", { timeout: 10000 }).catch(() => {}); // --- post-kit --- (room for #fyp and #reels)
     await block.getByTestId("publish-yt-settings").locator("summary").click();
     await p1.locator("#publish-yt-client").fill("1234567890-smoke.apps.googleusercontent.com");
     await block.getByRole("button", { name: "Save client ID" }).click();
@@ -12824,6 +12827,7 @@ await smokeBlock("social-publish", async () => {
     await openPublish(p2);
     await p2.locator("#publish-file-input").setInputFiles(clipFile);
     await p2.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready", null, { timeout: 10000 }).catch(() => {});
+    await p2.locator('[data-publish-field="hashtags"]').fill("#bouncingball #simulation", { timeout: 10000 }).catch(() => {}); // --- post-kit ---
     await p2.getByTestId("publish-share-instagram").click();
     const sharedNote = await p2.getByTestId("publish-share-note").getAttribute("data-kind", { timeout: 10000 }).catch(() => null);
     const shared = await p2.evaluate(() => window.__shared);
@@ -12874,7 +12878,7 @@ await smokeBlock("publish-words", async () => {
   const pageErrors = [];
   const contexts = [];
   /** A free visitor's studio with a 3 s recording made, its result's Publish pressed and the Publish block holding the clip. */
-  const recorded = async (width, height, touch) => {
+  const recorded = async (width, height, touch, look = "") => {
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"], license: null });
     contexts.push(c);
     const p = await c.newPage();
@@ -12883,7 +12887,7 @@ await smokeBlock("publish-words", async () => {
       if (m.type() === "error" && !IGNORED_CONSOLE.test(m.text())) pageErrors.push(`console: ${m.text()} (page ${p.url()})`);
     });
     const press = (l) => (touch ? l.tap() : l.click());
-    await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=3&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+    await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=3&res=500x500&xfps=30${look}`, { waitUntil: "networkidle" });
     await p.waitForSelector(".studio-transport button", { timeout: 30000 });
     await p.waitForTimeout(800);
     const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
@@ -13014,10 +13018,12 @@ await smokeBlock("publish-words", async () => {
     }
     const tags = shared?.hashtags ?? "";
     const body = (shared?.caption ?? "").trim();
+    // --- post-kit --- TikTok's and Instagram's own tag comes on only while the post has fewer than five hashtags
+    const roomForOwn = tags.split(" ").filter(Boolean).length < 5;
     const expected = {
       all: `${body}\n\n${tags}`,
-      tiktok: `${body}\n\n${tags} #fyp`,
-      instagram: `${body}\n\n${tags} #reels`,
+      tiktok: `${body}\n\n${tags}${roomForOwn ? " #fyp" : ""}`,
+      instagram: `${body}\n\n${tags}${roomForOwn ? " #reels" : ""}`,
       "youtube-title": shared?.title ?? "",
       "youtube-description": `${body}\n\n#Shorts ${tags}`,
     };
@@ -13034,12 +13040,12 @@ await smokeBlock("publish-words", async () => {
       `(${JSON.stringify({ error: seen.error, file: seen.file, ready: seen.ready, source: seen.source, shared: shared && { tab: shared.tab, title: shared.title, caption: ends(shared.caption), hashtags: shared.hashtags } })})`,
     );
     check(
-      `publish words (a): Copy for TikTok puts on the clipboard the caption on screen ending in the hashtags on screen and #fyp, and no Unlock dialog opens; the line says "${said.tiktok}"`,
+      `publish words (a): Copy for TikTok puts on the clipboard the caption on screen ending in the hashtags on screen${roomForOwn ? " and #fyp" : ", five of them, so no #fyp"}, and no Unlock dialog opens; the line says "${said.tiktok}"`,
       !seen.error && !!seen.tabs.TikTok?.[0] && pressOk(seen.tabs.TikTok[0]),
       `(${JSON.stringify({ error: seen.error, expected: ends(expected.tiktok), got: ends(seen.tabs.TikTok?.[0]?.text), status: seen.tabs.TikTok?.[0]?.after.status, dialogs: seen.tabs.TikTok?.[0]?.after.dialogs, buttons: seen.tabs.TikTok?.[0]?.after.buttons })})`,
     );
     check(
-      "publish words (a): every tab's Copy button copies what Send would post there: Instagram's ends in #reels, YouTube's title and description are copied apart with #Shorts first, the All tab's words carry no platform's tag",
+      "publish words (a): every tab's Copy button copies what Send would post there: Instagram's gets #reels only where there is room within five hashtags, YouTube's title and description are copied apart with #Shorts first, the All tab's words carry no platform's tag",
       !seen.error && presses.length === 5 && presses.every(pressOk),
       `(${JSON.stringify(presses.map((x) => ({ id: x.id, ok: pressOk(x), got: ends(x.text), expected: ends(expected[x.id]), status: x.after.status, dialogs: x.after.dialogs, buttons: x.after.buttons.map((b) => `${b.id} "${b.name}"${b.off ? " off" : ""}`) })))})`,
     );
@@ -13293,6 +13299,32 @@ await smokeBlock("publish-words", async () => {
       "publish words (c): on a 390 px touch screen the line is inside the screen on one row, Loop style takes it away with the Copy row where it was, and Suggest brings the mode's words and the line back",
       !byHand.error && !!hw?.source && hw.source.left >= 0 && hw.source.right <= hw.iw && hw.source.h <= 20 && hw.sw <= hw.iw && !!byHand.looped && byHand.looped.source?.text === "" && byHand.looped.source.from === "" && byHand.looped.title !== hw.title && byHand.looped.rowUnder !== null && byHand.looped.rowUnder === hw.rowUnder && byHand.looped.source.h === hw.source.h && sameWords(byHand.suggested, hw) && byHand.suggested.rowUnder === hw.rowUnder,
       `(${JSON.stringify({ error: byHand.error, line: hw?.source, rowUnder: [hw?.rowUnder, byHand.looped?.rowUnder, byHand.suggested?.rowUnder], looped: byHand.looped && { title: byHand.looped.title, source: byHand.looped.source }, suggested: byHand.suggested && { title: byHand.suggested.title, source: byHand.suggested.source }, sw: hw?.sw, iw: hw?.iw })})`,
+    );
+    // (d) --- post-kit --- a recording in the house look with its question on: the words open with that question, the cover is a
+    // JPEG named after the clip, and the Clip editor opens with no hook over the question and the whole frame
+    const asked = {};
+    try {
+      const { p, press, ready } = await recorded(390, 844, true, "&theme=plate&hk=1");
+      asked.ready = ready;
+      asked.words = await p.evaluate(editorState);
+      const cover = p.waitForEvent("download", { timeout: 30000 }).catch(() => null);
+      await p.getByTestId("publish-save-cover").scrollIntoViewIfNeeded({ timeout: 10000 });
+      await press(p.getByTestId("publish-save-cover"));
+      const file = await cover;
+      const bytes = file ? fs.readFileSync(await file.path()) : null;
+      asked.cover = file && { name: file.suggestedFilename(), jpeg: bytes[0] === 0xff && bytes[1] === 0xd8, bytes: bytes.length };
+      await press(p.getByTestId("publish-edit-clip"));
+      await p.getByTestId("clip-editor").waitFor({ timeout: 15000 });
+      asked.cut = await p.evaluate(() => ({ hook: document.querySelector('[data-testid="clip-edit-hook"]')?.value ?? null, zoom: document.querySelector('[data-testid="clip-edit-zoom-value"]')?.value ?? null }));
+    } catch (err) {
+      asked.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const question = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).ClipHooks.classic;
+    check(
+      `publish words (d): a clip that shows "${question}" has it as its title and as its caption's first line, at most five hashtags; Save cover picture downloads a JPEG, and the Clip editor writes no hook over the question and crops nothing`,
+      !asked.error && asked.ready && asked.words?.title === question && (asked.words.caption ?? "").split("\n\n")[0] === question && (asked.words.caption ?? "").split("?").length === 2 && tagsOf(asked.words.hashtags).length <= 5 &&
+        !!asked.cover && /-cover\.jpg$/.test(asked.cover.name) && asked.cover.jpeg && asked.cover.bytes > 2000 && asked.cut?.hook === "" && Number(asked.cut?.zoom) === 1,
+      `(${JSON.stringify({ error: asked.error, title: asked.words?.title, caption: ends(asked.words?.caption), hashtags: asked.words?.hashtags, cover: asked.cover, cut: asked.cut })})`,
     );
     check("publish words: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
   } finally {
@@ -26926,7 +26958,7 @@ await smokeBlock("export-result", async () => {
         // (S2 review) one row: the done line lies beside the buttons, not under them
         beside: (() => {
           const line = result.querySelector(".export-result-line")?.getBoundingClientRect();
-          const button = result.querySelector("button")?.getBoundingClientRect();
+          const button = result.querySelector('button:not([data-testid="export-result-check"])')?.getBoundingClientRect(); // (--- check-on-result --- the four ways on, not the note's link)
           return !!line && !!button && line.top < button.bottom;
         })(),
         tag: !!result.querySelector("[data-watermark-tag]"),
@@ -26936,7 +26968,9 @@ await smokeBlock("export-result", async () => {
           const m = meta?.getBoundingClientRect();
           return words && m && words.width > 0 ? Math.max(0, Math.round(m.right - words.right)) : 0;
         })(),
-        buttons: [...result.querySelectorAll("button")].map((b) => {
+        // (--- check-on-result --- a clip that stops before its run's end: its one line, and its link apart from the four ways on)
+        note: result.querySelector(".export-result-note-words")?.textContent ?? null,
+        buttons: [...result.querySelectorAll('button:not([data-testid="export-result-check"])')].map((b) => {
           const r = b.getBoundingClientRect();
           return { name: (b.getAttribute("aria-label") || b.textContent || "").trim(), w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
         }),
@@ -27191,6 +27225,142 @@ await smokeBlock("export-result", async () => {
     small.every((r) => fastShown(r) && r.after.result.tag && r.after.result.metaOver === 0 && r.after.result.left >= 0 && r.after.result.right <= r.after.transport.right && r.after.result.bottom <= r.after.frame.bottom && r.after.result.buttons.every((b) => b.w >= 44 && b.h >= 44)),
     `(${JSON.stringify(small.map((r) => ({ error: r.error, y: [r.before?.y, r.after?.y], frame: r.after?.frame, transport: r.after?.transport, result: r.after?.result })))})`,
   );
+  // --- check-on-result --- a clip of 1 s stops long before its run's end (three rings): the result says so in one line, and its
+  // link opens Clip check on that run; a whole run's clip and a recording have no such line
+  const cutShort = async (width, height, touch) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=300&dur=1&seed=21&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await press(p.locator(".studio-transport [data-fast-export] button").first());
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+      await p.waitForTimeout(600);
+      seen.after = await p.evaluate(geometry);
+      if (touch) {
+        await press(p.locator(".export-result-text"));
+        await p.waitForTimeout(300);
+        seen.whole = await p.evaluate(geometry);
+      }
+      await press(p.getByTestId("export-result-check"));
+      await p.waitForTimeout(900);
+      seen.check = await p.evaluate(() => {
+        const r = document.querySelector('[data-testid="clip-check"] [data-clip-check-run]')?.getBoundingClientRect();
+        return !!r && r.top >= 0 && r.bottom <= innerHeight && r.width > 0;
+      });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const short1 = [await cutShort(1280, 720, false), await cutShort(390, 844, true)];
+  check(
+    "export-result: a clip that stops before its run's end says so in one line whose link opens Clip check (1280 × 720 and 390 × 844, in the phone's row and whole on a tap), and a whole run's clip and a recording have no such line",
+    short1.every((r) => !r.error && r.after?.result?.note === "This clip stops before the run ends." && inView(r.after) && r.check) && docked(short1[1]) && inView(short1[1].whole) && ended.after?.result?.note === null && recorded.every((r) => r.after?.result?.note === null),
+    `(${JSON.stringify({ short1: short1.map((r) => ({ error: r.error, result: r.after?.result, whole: r.whole?.result, check: r.check })), ended: ended.after?.result?.note, recorded: recorded.map((r) => r.after?.result?.note) })})`,
+  );
+  // --- second-opening --- Same run, other opening: a house look's clip offers one more file of the same run with another line at its
+  // top. The second file has a name of its own and other pictures at the same length, its result says its line, offers no third and
+  // no link (the page's link opens with the page's line); the page's address, seed and question stay. A clip that draws no question
+  // has no such button (the four ways on above)
+  const secondOpening = async (width, height, touch) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      const done = async (button) => {
+        const download = p.waitForEvent("download", { timeout: 120000 });
+        await press(button);
+        const name = (await download).suggestedFilename();
+        await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 });
+        await p.waitForTimeout(600);
+        const run = await p.evaluate(() => {
+          const at = document.querySelector(".studio-transport [data-fast-export]");
+          const result = document.querySelector('[data-testid="fast-export-result"]');
+          return { digest: at.dataset.fastDigest, sec: at.dataset.fastSeconds, seed: result.dataset.exportSeed ?? null, note: result.querySelector(".export-result-note")?.textContent.trim() ?? null, other: !!result.querySelector('[data-testid="export-result-other"]'), copy: !!result.querySelector('[data-testid="export-result-copy"]') };
+        });
+        return { name, ...run };
+      };
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=1&s=1000&dur=20&seed=7&res=500x500&xfps=30&theme=plate&hk=1`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const url = p.url();
+      seen.first = await done(p.locator(".studio-transport [data-fast-export] button").first());
+      seen.place = await p.evaluate(() => {
+        const r = document.querySelector('[data-testid="export-result-other"]').getBoundingClientRect();
+        return { h: Math.round(r.height), inside: r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, sw: document.documentElement.scrollWidth };
+      });
+      seen.row = true;
+      if (touch) {
+        await p.screenshot({ path: path.join(outDir, "export-result-other-phone.png") });
+        // (a tap on the size right under the link opens the row, it does not export: a phone hands a tap to the nearest target)
+        await p.locator(".export-result-sub").tap();
+        await p.waitForTimeout(300);
+        seen.row = await p.evaluate(() => !!document.querySelector(".export-result[data-whole]"));
+        if (seen.row) await p.locator(".export-result-name").tap();
+        await p.waitForTimeout(300);
+      }
+      seen.second = await done(p.getByTestId("export-result-other"));
+      seen.kept = p.url() === url;
+      await p.evaluate(() => window.dispatchEvent(new CustomEvent("jumpingballslive:open-setting", { detail: "clipHookTitle" })));
+      await p.waitForTimeout(700);
+      seen.title = await p.getByTestId("loopHudTitle").inputValue();
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const openings = [await secondOpening(1280, 720, false), await secondOpening(390, 844, true)];
+  check(
+    "export-result: Same run, other opening exports the run again with its second line (1280 × 720 and 390 × 844): a file of its own name, the same seed and length and other pictures, its line said in the result, no third file offered, and the page's address and question unchanged",
+    openings.every((r) => !r.error && r.first.other && r.first.note === null && r.place.inside && r.row && r.second.name.includes("-opening-2.") && r.second.name !== r.first.name && r.second.digest && r.second.digest !== r.first.digest && r.second.sec === r.first.sec && r.second.seed === r.first.seed && r.second.note === "This clip opens with “Every ring has only one gap”." && !r.second.other && !r.second.copy && r.kept && r.title === ""),
+    `(${JSON.stringify(openings)})`,
+  );
+  // --- end second-opening ---
+  // --- check-on-result --- the row of a cut clip under 34rem (700 × 800, a mouse and a keyboard) hides its two links until it is
+  // opened: Tab from the result reaches both, the row opens as the focus gets there, and each is drawn where the focus is
+  const rowKeys = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 700, height: 800 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=5&s=500&dur=4&seed=7&res=500x500&xfps=30&theme=plate&hk=1`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await p.locator(".studio-transport [data-fast-export] button").first().click();
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+      await p.waitForTimeout(600);
+      rowKeys.folded = await p.evaluate(() => !document.querySelector(".export-result[data-whole]"));
+      await p.getByTestId("fast-export-result").evaluate((el) => el.focus());
+      rowKeys.stops = [];
+      for (let i = 0; i < 3; i++) {
+        await p.keyboard.press("Tab");
+        await p.waitForTimeout(200);
+        rowKeys.stops.push(await p.evaluate(() => {
+          const r = document.activeElement.getBoundingClientRect();
+          return { id: document.activeElement.dataset.testid ?? null, seen: r.width > 20 && r.height > 10 && r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.left + 5, r.top + r.height / 2) === document.activeElement, whole: !!document.querySelector(".export-result[data-whole]") };
+        }));
+      }
+    } catch (err) {
+      rowKeys.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "export-result: at 700 × 800 Tab reaches Check the ending, then Same run, other opening, then Download again in a cut clip's folded row, which opens as the focus gets there",
+    !rowKeys.error && rowKeys.folded && rowKeys.stops.map((x) => x.id).join() === "export-result-check,export-result-other,export-result-save" && rowKeys.stops.every((x) => x.seen && x.whole),
+    `(${JSON.stringify(rowKeys)})`,
+  );
+  // --- end check-on-result ---
   // (1.21.1) Export this run from the keyboard: the focus goes on to the result as it arrives, Publish three Tabs on (it stayed on
   // the bar's Fast export, 107 Tabs before it), and Close hands it back to the bar. A focus moved elsewhere during the export stays,
   // and so does the one a mouse press leaves on the bar

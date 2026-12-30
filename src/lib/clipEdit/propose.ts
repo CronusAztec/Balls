@@ -7,7 +7,7 @@
  * that runs long, a length past the file – so a slip costs no retry. Pure, website-safe: the page uses the same rules.
  */
 import { fitText } from "@/lib/desktop/ai/normalise";
-import { CLIP_EDIT_TEXT_MAX, SHORTEST_CUT_SEC, fitClipEdit, parseClipEdit, type ClipEditSpec } from "./spec";
+import { CLIP_EDIT_TEXT_MAX, DEFAULT_CLIP_EDIT, SHORTEST_CUT_SEC, fitClipEdit, parseClipEdit, type ClipEditSpec } from "./spec";
 
 /** The beats of a clip, as far as they are known (null: not measured). */
 export interface ClipBeats {
@@ -319,6 +319,9 @@ export interface RuleCutParts {
   lengthSec: boolean;
   /** (closing fix) whether the End card on screen is the rule's: its cut of whole loops has none */
   cardSec?: boolean;
+  /** --- post-kit --- whether the empty hook and the full frame on screen are there because the clip shows its own question (cutOnQuestion), not because the user set them */
+  hook?: boolean;
+  zoom?: boolean;
 }
 
 /** --- cut-keeps-ending --- (closing fix) The parts the rule's cut of these beats puts on screen: its start, its length, and for whole loops its card. */
@@ -333,7 +336,18 @@ export function ruleCutParts(beats: ClipBeats): RuleCutParts {
  * (closing fix) The same for the card: a loop's cut with no card never takes the End card off the next clip's cut.
  */
 export function rememberedEdit(saved: ClipEditSpec, shown: ClipEditSpec, fromRule: RuleCutParts): ClipEditSpec {
-  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec, cardSec: fromRule.cardSec ? saved.cardSec : shown.cardSec };
+  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec, cardSec: fromRule.cardSec ? saved.cardSec : shown.cardSec, ...(fromRule.hook ? { hook: saved.hook } : {}), ...(fromRule.zoom ? { zoom: saved.zoom } : {}) /* --- post-kit --- */ };
+}
+
+/**
+ * --- post-kit --- What a cut opens with on a clip that shows its own question (`question`) at its top: where the remembered hook is the
+ * editor's default, no hook ("Will it escape?" was written over "Will it get out?"), and where the remembered crop-in is the
+ * default one, the full frame (the crop cut the question off at its sides). What the user set stays.
+ */
+export function cutOnQuestion(spec: ClipEditSpec, question: string | null | undefined, defaultHook: string): { spec: ClipEditSpec; parts: Pick<RuleCutParts, "hook" | "zoom"> } {
+  if (!question || spec.hook !== defaultHook) return { spec, parts: {} };
+  const fullFrame = spec.zoom === DEFAULT_CLIP_EDIT.zoom;
+  return { spec: { ...spec, hook: "", ...(fullFrame ? { zoom: 1 } : {}) }, parts: { hook: true, ...(fullFrame ? { zoom: true } : {}) } };
 }
 
 /** --- cut-keeps-ending --- Where the ending is against a cut: inside it, after its end, before its start; null: no ending known. */

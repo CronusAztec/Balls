@@ -18,7 +18,7 @@
  */
 import { SITE_SLUG } from "@/lib/site";
 import { drawEdgeText } from "@/lib/captions"; // --- edge-text-fit ---
-import { prepareStamp, sealWatermark, stampFrame, type FrameMark } from "@/lib/watermark/seal"; // --- free-watermark ---
+import { prepareStamp, sealVerdict, sealWatermark, stampFrame, type FrameMark } from "@/lib/watermark/seal"; // --- free-watermark ---
 import { liveMarkCovers } from "@/lib/watermark/live"; // --- watermark-everywhere --- (the page's canvas carries the mark itself)
 import type { LiveHud } from "@/lib/watermark/liveLayout"; // --- low-findings ---
 import { drawLoopHud, loopHudLayout, loopHudRoom /* --- hud-room --- */, type LoopHudFrame } from "@/lib/loop/hud"; // --- loop-foundation ---
@@ -210,6 +210,8 @@ export class VideoRecorder {
   private chunks: Blob[] = [];
   private sourceCanvas: HTMLCanvasElement | null;
   private recordingCanvas: HTMLCanvasElement | null = null;
+  private watermarked = false; // --- post-kit ---
+  private verdictSec: number | null = null; // --- post-kit ---
   private animationFrameId: number | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
   private untap: (() => void) | null = null; // --- low-findings ---
@@ -237,6 +239,8 @@ export class VideoRecorder {
     // --- free-watermark --- everyone records; the stored licence, verified again now, decides whether the frames get the mark
     const seal = await sealWatermark();
     if (!this.sourceCanvas) return false;
+    this.watermarked = sealVerdict(seal) === "marked"; // --- post-kit ---
+    this.verdictSec = null; // --- post-kit ---
     this.chunks = [];
     const width = options.resolution?.width || this.sourceCanvas.width;
     const height = options.resolution?.height || this.sourceCanvas.height;
@@ -265,6 +269,11 @@ export class VideoRecorder {
 
       let copied = Number.NaN;
       const startedAt = performance.now(); // --- free-watermark --- the clip's clock (the badge changes corner every 6 s of it)
+      // --- post-kit --- when the verdict on screen came, read off each copied frame: a run started again takes it away
+      const noteVerdict = (from: HTMLCanvasElement) => {
+        if (!publishedHead(from)?.verdict) this.verdictSec = null;
+        else if (this.verdictSec === null) this.verdictSec = (performance.now() - startedAt) / 1000;
+      };
       const drawFrame = () => {
         if (!this.sourceCanvas || !this.recordingCanvas) return;
         const drawn = sourceFrames ? sourceFrames() : Number.NaN;
@@ -272,6 +281,7 @@ export class VideoRecorder {
           copied = drawn;
           if (manual) track?.requestFrame?.();
           drawRecordingFrame(ctx, this.sourceCanvas, width, height, bg, options, textLayout, { seal, clipMs: performance.now() - startedAt }); // --- fast-render --- (shared with the fast export) --- free-watermark --- (the seal of this recording)
+          noteVerdict(this.sourceCanvas); // --- post-kit ---
         }
         this.animationFrameId = requestAnimationFrame(drawFrame);
       };
@@ -284,6 +294,7 @@ export class VideoRecorder {
           copied = sourceFrames ? sourceFrames() : Number.NaN;
           if (manual) track?.requestFrame?.();
           drawRecordingFrame(ctx, source, width, height, bg, options, textLayout, { seal, clipMs: performance.now() - startedAt, hud, unmarkedSource: true });
+          noteVerdict(source); // --- post-kit ---
         });
         this.untap = () => options.registerSourceTap?.(null);
       }
@@ -337,6 +348,16 @@ export class VideoRecorder {
       };
       recorder.stop();
     });
+  }
+
+  /** --- post-kit --- Whether the frames of the last recording started carry the watermark: its seal's verdict, read only (no option here changes it). */
+  isWatermarked() {
+    return this.watermarked;
+  }
+
+  /** --- post-kit --- When the last recording's picture began to say the run's verdict (s into the clip), as fastRender.ts `verdictSec`; null: it does not. */
+  verdictAt(): number | null {
+    return this.verdictSec;
   }
 
   isRecording() {

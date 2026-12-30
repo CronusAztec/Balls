@@ -12,8 +12,11 @@ import { simulateFacts } from "@/lib/bot/planner";
 import { runFactsSync } from "@/lib/insights/score";
 import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings";
 import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest";
-import { simulateSeed } from "@/lib/simulation/finder";
-import { clipCheckFixSec, clipCheckLook, clipCheckOf, clipCheckRequest, clipCheckRun, clipLengthMovesRun, wordsOnClip, type ClipCheckFacts, type ClipCheckLine, type ClipCheckPage } from "@/lib/insights/clipCheck";
+import { createEngineForSettings, simulateSeed, stepPlaybackMs } from "@/lib/simulation/finder";
+import { clipCheckFixSec, clipCheckLook, clipCheckOf, clipCheckRequest, clipCheckRun, clipCutsRun, clipLengthMovesRun, wordsOnClip, type ClipCheckFacts, type ClipCheckLine, type ClipCheckPage } from "@/lib/insights/clipCheck";
+import { startSettings } from "@/lib/studioLooks";
+import { clipQuestionOf, drawsClipQuestion } from "@/lib/clipQuestion";
+import { clipHookPatch } from "@/lib/loop/loopSettings";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -85,8 +88,33 @@ describe("clip-check: the three lines", () => {
     expect(line(clipCheckOf({ ...base, wordsOn: false, facts: facts(0.4, 12) }), "words")).toEqual({ id: "words", state: "note", words: "words.off" });
   });
 
+  // --- clip-question --- the line said "no words" while the start look's question stood on the picture
+  it("words: the question of the house look counts, off or in another look it does not", () => {
+    for (const mode of MODE_IDS) {
+      const start = startSettings(mode);
+      expect(drawsClipQuestion(start), mode).toBe(true);
+      expect(wordsOnClip(start), mode).toBe(true);
+      expect(clipQuestionOf(start, " Will  it? "), mode).toBe("Will it?");
+      expect(clipQuestionOf({ ...start, loopHudTitle: "My own" }, "Will it?"), mode).toBe("My own");
+      const off = { ...start, ...clipHookPatch(false) };
+      expect(drawsClipQuestion(off), mode).toBe(false);
+      expect(clipQuestionOf({ ...off, loopHudTitle: "My own" }, "Will it?"), mode).toBeNull();
+      expect(drawsClipQuestion({ ...start, themeId: "neon" }), mode).toBe(false); // (another look never draws it)
+    }
+    // the modes whose question is their only words
+    for (const mode of ["classic", "accumulation", "multiply", "lines", "paint", "target", "portal", "shatter", "colorMatch", "grow", "drop", "box", "pendulum", "polyrhythm", "collide", "doublePendulum", "illusion", "runner", "vortex", "beatDrop"] as const) {
+      expect(wordsOnClip({ ...startSettings(mode), ...clipHookPatch(false) }), mode).toBe(false);
+      expect(wordsOnClip({ ...startSettings(mode), themeId: "" }), mode).toBe(false);
+    }
+    // a pyramid of one colour has no question until a title is typed
+    const pyramid = { ...startSettings("landClaim"), lcLayout: "pyramid" as const, lcTeams: 1 };
+    expect(drawsClipQuestion(pyramid)).toBe(false);
+    expect(drawsClipQuestion({ ...pyramid, loopHudTitle: "Brick by brick" })).toBe(true);
+    expect(drawsClipQuestion({ ...pyramid, lcTeams: 2 })).toBe(true);
+  });
+
   it("every line names a message in en, pl and es, with the same arguments", () => {
-    const keys = ["run", "stop", "checking", "stale", "firstHit.ok", "firstHit.late", "firstHit.none", "ending.ok", "ending.outside", "ending.loop", "ending.none", "words.on", "words.off", "fix.length", "pinned", "footer"];
+    const keys = ["run", "stop", "checking", "stale", "firstHit.ok", "firstHit.late", "firstHit.none", "ending.ok", "ending.outside", "ending.loop", "ending.none", "words.on", "words.off", "fix.length", "pinned", "footer", "cut", "checkEnding"];
     const at = (messages: unknown, key: string) => key.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], (messages as Record<string, unknown>).ClipCheck);
     const args = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
     for (const key of keys) {
@@ -205,5 +233,34 @@ describe("clip-check: the run is the page's own, played to its own end", () => {
     const stop = { aborted: false };
     const stopped = await clipCheckRun(request, 21, { signal: stop, now: () => (t += 20), pause: async () => void (stop.aborted = true) });
     expect(stopped).toBeNull();
+  });
+});
+
+// --- check-on-result --- a fast export says when it stopped before its run's end, read off its own engine
+describe("clip-check: the finished clip", () => {
+  /** The export's engine after the last frame of a clip of `sec` seconds. */
+  const exportedAfter = (s: SimulatorSettings, seed: number, sec: number) => {
+    const request = clipCheckRequest(s, pageOf(s));
+    const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+    for (let ms = 0; ms < sec * 1000 - 1e-6 && !engine.isSimulationFinished(); ms += stepPlaybackMs(engine, 1000 / 60)) engine.update(1000 / 60, 0);
+    return engine;
+  };
+  const cuts = (s: SimulatorSettings, seed = 1) => clipCutsRun(s, pageOf(s), exportedAfter(s, seed, s.recordingDuration));
+
+  it("a run whose end is past the clip is cut, one that ends inside it is not", () => {
+    const s = startSettings("classic");
+    const end = check(s, 1).facts.endSec!;
+    expect(end).toBeGreaterThan(5);
+    expect(cuts({ ...s, recordingDuration: Math.floor(end) - 1 })).toBe(true);
+    expect(cuts({ ...s, recordingDuration: Math.ceil(end) + 1 })).toBe(false);
+  });
+
+  it("says nothing of a loop, a run with no end, or one that ends with its clip", () => {
+    for (const mode of ["colourSort", "starChords", "waveTank", "beatMachine"] as const) expect(cuts({ ...startSettings(mode), recordingDuration: 4 }), mode).toBe(false);
+    for (const mode of ["multiply", "lines", "grow", "collide"] as const) expect(cuts({ ...defaultSettings(mode), recordingDuration: 4 }), mode).toBe(false);
+    expect(cuts({ ...startSettings("classic"), recordingDuration: 4, neverEscape: true })).toBe(false);
+    const still = { isSimulationFinished: () => false, getLoopSeams: () => null };
+    for (const mode of ["orbGrid", "ctf"] as const) expect(clipCutsRun(startSettings(mode), pageOf(startSettings(mode)), still), mode).toBe(false);
+    expect(clipCutsRun(startSettings("classic"), pageOf(startSettings("classic")), still)).toBe(true);
   });
 });

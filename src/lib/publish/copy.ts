@@ -2,7 +2,7 @@ import { copyString, fillTemplate, parseHashtags, recipeText, tagFamilyOf, type 
 import { HASHTAG_COUNT, RECIPES, type BotRecipe } from "@/lib/bot/playbook";
 import type { ClipPlan } from "@/lib/bot/planner";
 import { DRAFT_FIELDS, parseHashtagInput, withoutPlatformTags, type PublishDraft } from "./caption";
-import { PUBLISH_PLATFORMS } from "./platforms";
+import { LIMITS, PUBLISH_PLATFORMS } from "./platforms";
 
 /*
  * --- social-publish --- The first draft of a clip's copy, from the viral bot's copy generator (lib/bot/copy.ts): a clip the
@@ -15,6 +15,10 @@ import { PUBLISH_PLATFORMS } from "./platforms";
  * day count, since a first clip is no "Day 79". A clip made by hand opens with its mode's one-line description and ends on
  * the credit. Every first draft is tidied (tidyDraft: no line ends on an emoji, five hashtags at most, the clip's own
  * first) and says where its words came from (PublishDraft.source). Suggest writes it again by the same rule.
+ *
+ * --- post-kit --- A clip made by hand that shows a question opens with that question, as its title and as the caption's first line,
+ * where the title was the mode's name. The rest of the caption then asks nothing more: one question a post, the clip's. Where the line
+ * is a statement (the second opening's "Every ring has only one gap"), the caption does not say it again.
  */
 
 /** The page's own strings for clips the bot did not plan: the title ({mode}) and the credit ({site}). */
@@ -93,6 +97,11 @@ export function madeClipWords(clip: { mode: string | null; seed: number | null }
 }
 // --- end words-from-clip ---
 
+// --- second-opening ---
+/** A made clip's words for the same run exported with another opening line: that line is its hook, the rest is the plan's. */
+export const openedWith = (words: ClipWords | null, line: string | undefined): ClipWords | null => (words && line ? { ...words, hook: line } : words);
+// --- end second-opening ---
+
 const hasPlaceholder = (text: string) => /\{\w+\}/.test(text);
 
 /** The bot recipe that plays in a mode (the first one), if any. */
@@ -115,25 +124,73 @@ export function modeHashtags(copy: BotCopy, mode: string | null | undefined): st
   return withoutPlatformTags(out);
 }
 
+// --- post-kit ---
+/** A text without the sentences that ask something. */
+const withoutQuestions = (text: string) =>
+  text
+    .split(/(?<=[.!?…])\s+/)
+    .filter((sentence) => !sentence.endsWith("?"))
+    .join(" ");
+
+/** The words of a text that carry it, cut to the stem that survives a plural or a case ("rings" and "ring", "pierścień" and "pierścieni"). */
+const stemsOf = (text: string) => new Set((text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/\p{L}{3,}/gu) ?? []).map((word) => word.slice(0, 4)));
+
+/** How much of the opening line's words a text has, and how much of the text they are: 0 to 1 each. */
+function sharedWords(line: string, text: string): { ofLine: number; ofText: number } {
+  const said = stemsOf(line);
+  const own = stemsOf(text);
+  const both = [...said].filter((word) => own.has(word)).length;
+  return { ofLine: said.size ? both / said.size : 0, ofText: own.size ? both / own.size : 0 };
+}
+
+/**
+ * A description without the sentences that only say the opening line again (the shared words are most of either, or half of both); one
+ * that shares a word or two and goes on to say more stays, and so does a description with nothing else to say.
+ */
+const withoutRepeats = (line: string, text: string) =>
+  text
+    .split(/(?<=[.!?…])\s+/)
+    .filter((sentence) => {
+      const { ofLine, ofText } = sharedWords(line, sentence);
+      return ofLine + ofText < 1;
+    })
+    .join(" ") || text;
+
+/** The question as a title YouTube takes: a longer one is cut at a space. */
+function titleOfQuestion(question: string): string {
+  const max = LIMITS.youtube.title;
+  const chars = [...question];
+  if (chars.length <= max) return question;
+  const cut = chars.slice(0, max).join("");
+  return cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : undefined).trim();
+}
+// --- end post-kit ---
+
 /**
  * A clip's first draft, tidied (tidyDraft), with where its words came from. --- words-from-clip --- A clip with a plan (the
  * bot's, or Make me a clip's: `botClip`) gets the plan's words, and one with no series loses its hook's day count. Any other
  * clip gets its mode's: the mode's own description first (`modeDescription`), the keywords and question of the bot recipe
- * that plays in the mode, then the credit.
+ * that plays in the mode, then the credit. --- post-kit --- `question`: the question that clip shows, which then opens the words.
  */
-export function defaultDraft(input: { copy: BotCopy; strings: DefaultCopyStrings; modeName: string | null; mode: string | null; modeDescription?: string | null; site: string; botClip?: ClipWords | null }): PublishDraft {
+export function defaultDraft(input: { copy: BotCopy; strings: DefaultCopyStrings; modeName: string | null; mode: string | null; modeDescription?: string | null; site: string; botClip?: ClipWords | null; question?: string | null /* --- post-kit --- */ }): PublishDraft {
   if (input.botClip) {
     const clip = input.botClip.series ? input.botClip : { ...input.botClip, hook: withoutDayCount(input.copy, input.botClip.hook) };
     return { ...tidyDraft(draftFromBotClip(clip)), source: "clip" };
   }
   const vars = { mode: input.modeName ?? input.site, site: input.site };
-  const title = fillTemplate(input.strings.title, vars).trim();
+  const question = input.question?.trim() ?? ""; // --- post-kit ---
+  const title = question ? titleOfQuestion(question) : fillTemplate(input.strings.title, vars).trim();
   const recipe = recipeForMode(input.mode);
-  const lines = [(input.modeDescription ?? "").trim()];
+  const description = (input.modeDescription ?? "").trim();
+  // --- post-kit ---
+  const states = question !== "" && !question.endsWith("?");
+  const rest = question ? withoutQuestions(description) : description;
+  const lines = question ? [question, states ? withoutRepeats(question, rest) : rest] : [rest];
+  // --- end post-kit ---
   if (recipe) {
-    for (const field of ["keywords", "postQuestion"]) {
+    for (const field of question ? ["keywords"] : ["keywords", "postQuestion"]) {
       const text = recipeText(input.copy, recipe, field);
-      if (text && !hasPlaceholder(text)) lines.push(text);
+      if (text && !hasPlaceholder(text) && !(states && sharedWords(question, text).ofLine >= 0.5)) lines.push(text);
     }
   }
   lines.push(fillTemplate(input.strings.caption, vars).trim());

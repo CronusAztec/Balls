@@ -1,4 +1,4 @@
-import { FOREIGN_TAGS, KNOWN_PLATFORM_TAGS, LIMITS, PLATFORM_TAGS, PUBLISH_PLATFORMS, type PublishPlatform } from "./platforms";
+import { FEW_HASHTAG_PLATFORMS, FOREIGN_TAGS, KNOWN_PLATFORM_TAGS, LIMITS, PLATFORM_TAGS, POST_RULES, PUBLISH_PLATFORMS, type PublishPlatform } from "./platforms";
 
 /*
  * --- social-publish --- The words sent with a clip: one shared draft (title, caption, hashtags) with optional per-platform
@@ -103,6 +103,8 @@ export interface ComposedPost {
   counters: Counter[];
   /** Every counter within its limit. */
   ok: boolean;
+  /** --- post-kit --- More hashtags than the platform wants in a post (POST_RULES.hashtags): a note, never a refusal (`ok` stays). */
+  manyHashtags: boolean;
 }
 
 const counter = (id: CounterId, used: number, max: number, unit: Counter["unit"]): Counter => ({ id, used, max, unit, over: used > max });
@@ -124,13 +126,19 @@ export function youtubeTags(hashtags: readonly string[], budget: number = LIMITS
   return out;
 }
 
-/** The platform's hashtags: the list without the other platforms' tags, with its own added (#Shorts first on YouTube, else last). */
+/**
+ * The platform's hashtags: the list without the other platforms' tags, with its own added (#Shorts first on YouTube, else last).
+ * --- post-kit --- On TikTok and Instagram its own is added only while the post stays within POST_RULES.hashtags. A hashtag the
+ * visitor typed is never dropped, the platform's own included.
+ */
 export function platformHashtags(list: string, platform: PublishPlatform): string[] {
   const tags = parseHashtagInput(list);
   const own = PLATFORM_TAGS[platform];
   const foreign = new Set(FOREIGN_TAGS[platform]);
   const rest = tags.filter((t) => t.toLowerCase() !== own.toLowerCase() && !foreign.has(t.toLowerCase()));
-  return platform === "youtube" ? [own, ...rest] : [...rest, own];
+  if (platform === "youtube") return [own, ...rest];
+  const full = FEW_HASHTAG_PLATFORMS.includes(platform) && rest.length >= POST_RULES.hashtags && !tags.some((t) => t.toLowerCase() === own.toLowerCase()); // --- post-kit ---
+  return full ? rest : [...rest, own];
 }
 
 /** What the draft gives one platform, with its counters. */
@@ -138,6 +146,7 @@ export function composePost(draft: PublishDraft, platform: PublishPlatform): Com
   const f = fieldsFor(draft, platform);
   const hashtags = platformHashtags(f.hashtags, platform);
   const tagLine = hashtags.join(" ");
+  const manyHashtags = FEW_HASHTAG_PLATFORMS.includes(platform) && hashtags.length > POST_RULES.hashtags; // --- post-kit ---
   if (platform === "youtube") {
     const firstLine = f.caption.split("\n").find((l) => l.trim()) ?? "";
     const title = stripAngleBrackets((f.title.trim() || firstLine).replace(/\s+/g, " ").trim());
@@ -145,12 +154,12 @@ export function composePost(draft: PublishDraft, platform: PublishPlatform): Com
     const counters = [counter("title", charCount(title), LIMITS.youtube.title, "chars"), counter("description", utf8Bytes(text), LIMITS.youtube.descriptionBytes, "bytes"), counter("hashtags", hashtags.length, LIMITS.youtube.hashtags, "tags")];
     // An empty title is refused too.
     if (!title) counters[0] = { ...counters[0], over: true };
-    return { platform, title, text, hashtags, tags: youtubeTags(hashtags), counters, ok: counters.every((c) => !c.over) };
+    return { platform, title, text, hashtags, tags: youtubeTags(hashtags), counters, ok: counters.every((c) => !c.over), manyHashtags };
   }
   const text = joinBlocks(f.caption, tagLine);
   const title = (f.title.trim() || f.caption.split("\n").find((l) => l.trim()) || "").trim();
   const counters = platform === "tiktok" ? [counter("caption", utf16Count(text), LIMITS.tiktok.caption, "chars")] : [counter("caption", charCount(text), LIMITS.instagram.caption, "chars"), counter("hashtags", hashtags.length, LIMITS.instagram.hashtags, "tags")];
-  return { platform, title, text, hashtags, tags: [], counters, ok: counters.every((c) => !c.over) };
+  return { platform, title, text, hashtags, tags: [], counters, ok: counters.every((c) => !c.over), manyHashtags };
 }
 
 /** Every platform's post. */

@@ -36,6 +36,31 @@ export const LIMITS = {
   youtube: { title: 100, descriptionBytes: 5000, tagsChars: 500, hashtags: 60 },
 } as const;
 
+// --- post-kit ---
+/**
+ * What the platforms advise or do with a post, beyond what their APIs accept (LIMITS, which stays what blocks a send): each one
+ * gives a note in the Publish block and stops nothing. Rules change, so each has its source and the day it was read.
+ */
+export const POST_RULES = {
+  /**
+   * Hashtags in a post, the platform's own tag counted. Instagram announced a limit of five (Social Media Today, 18 December 2025;
+   * its API reference still lists 30). For TikTok it is what Buffer reports the app takes and where it measured the best reach
+   * (1 December 2026). YouTube has no such rule. Read in December 2026.
+   */
+  hashtags: 5,
+  /** Instagram recommends only reels of up to 3 minutes to people who do not follow the account (creators.instagram.com/faq, read in December 2026). */
+  reelSec: 180,
+  /** YouTube blocks a Short of over a minute while a copyright claim is on it (support.google.com/youtube/answer/15424877, read in December 2026). A Short is up to 3 minutes long. */
+  shortClaimSec: 60,
+  shortSec: 180,
+  // TikTok's rules for apps that post through its API: no name, logo or watermark of the app on the video
+  // (developers.tiktok.com/doc/content-sharing-guidelines, updated 30 November 2026): notes.ts "tiktokMark".
+} as const;
+
+/** The platforms POST_RULES.hashtags is for. */
+export const FEW_HASHTAG_PLATFORMS: readonly PublishPlatform[] = ["tiktok", "instagram"];
+// --- end post-kit ---
+
 /** The pages the quick share opens on a desktop, where the clip is uploaded by hand. */
 export const UPLOAD_PAGES: Record<PublishPlatform, string> = {
   tiktok: "https://www.tiktok.com/upload",
@@ -43,7 +68,10 @@ export const UPLOAD_PAGES: Record<PublishPlatform, string> = {
   youtube: "https://www.youtube.com/upload",
 };
 
-/** The platform's own tag, added to the shared hashtags when it is missing (#Shorts marks a YouTube Short). */
+/**
+ * The platform's own tag, added to the shared hashtags when it is missing (#Shorts marks a YouTube Short). --- post-kit --- On TikTok
+ * and Instagram only while there is room for it in POST_RULES.hashtags: the clip's own hashtags come first.
+ */
 export const PLATFORM_TAGS: Record<PublishPlatform, string> = { tiktok: "#fyp", instagram: "#reels", youtube: "#Shorts" };
 
 /** Every platform tag the bot's copy may carry (the bot's own platforms: reels, tiktok, shorts) – dropped from shared hashtags. */

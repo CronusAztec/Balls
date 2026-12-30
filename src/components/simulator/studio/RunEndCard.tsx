@@ -9,6 +9,7 @@ import { cx } from "@/components/ui/cx";
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- run-end-dock ---
 import { modeNeighbours } from "@/lib/siteDesign";
 import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign ---
+import { focusExportCancel } from "./exportFocus";
 import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next ---
 import { formatRunSeconds } from "@/lib/daily"; // --- daily-panel ---
 import { copyDailyLink } from "../DailyChallengeUi";
@@ -102,18 +103,7 @@ export default function RunEndCard({
     const button = e.currentTarget; // (read now: an event's currentTarget is gone once its handler returns)
     const held = document.activeElement === button;
     onExport();
-    if (!held) return;
-    // (the export may first set its run up again: its Cancel is looked for over 4 s, then given up)
-    const until = performance.now() + 4000;
-    const pass = () => {
-      const cancel = document.querySelector<HTMLButtonElement>('.studio-transport [data-fast-export="running"] button');
-      if (cancel) {
-        if (!document.activeElement || document.activeElement === document.body || document.activeElement === button) cancel.focus({ preventScroll: true });
-        return;
-      }
-      if (performance.now() < until) window.setTimeout(pass, 50);
-    };
-    window.setTimeout(pass, 0);
+    if (held) focusExportCancel(button);
   };
   useEffect(() => {
     if (!copied) return;

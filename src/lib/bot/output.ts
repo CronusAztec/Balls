@@ -5,6 +5,7 @@ import type { ClipPlan, ScoreReason } from "./planner";
 import { coverFrameOf, type CoverFrame } from "./cover"; // --- mode-thumbnails ---
 import { endingsAlternate, templateById, templateNameOf } from "./templates"; // --- bot-templates --- (studio2 review round 2, 2; 25: a template's name)
 import { MODE_IDS } from "@/lib/physics/types"; // --- bot-templates --- (studio2 review round 2, 25)
+import { POST_RULES } from "@/lib/publish/platforms"; // --- post-kit ---
 
 /*
  * --- viral-bot --- What a rendered (or planned) batch of clips is delivered as – the same files from the Bot section's ZIP
@@ -129,6 +130,19 @@ export function coverText(cover: CoverFrame, copy: BotCopy): string {
   return fillTemplate(copyString(copy, "cover.at") || "{sec} s – {why}", { sec: cover.atSec.toFixed(1), why: copyString(copy, `cover.sources.${cover.source}`) || cover.source });
 }
 
+// --- post-kit ---
+/**
+ * The caption a clip's file holds: the planner's, with the hashtags the platform takes (lib/publish/platforms.ts POST_RULES, five on
+ * TikTok and Instagram, the clip's own first). The plan keeps its full list, which the manifest records.
+ */
+export function captionToPaste(plan: Pick<ClipPlan, "platform" | "post">): string {
+  const { caption, hashtags } = plan.post;
+  const all = hashtags.join(" ");
+  if (plan.platform === "shorts" || hashtags.length <= POST_RULES.hashtags || !caption.endsWith(all)) return caption;
+  return `${caption.slice(0, caption.length - all.length)}${hashtags.slice(0, POST_RULES.hashtags).join(" ")}`;
+}
+// --- end post-kit ---
+
 /**
  * The caption file of a clip: the caption to paste (it ends with the hashtags), then the posting notes and the details.
  * --- mode-thumbnails --- `renderedSec`: the rendered clip's length, which its cover frame stays inside. --- bot-templates ---
@@ -136,7 +150,7 @@ export function coverText(cover: CoverFrame, copy: BotCopy): string {
  */
 export function captionFileText(plan: ClipPlan, copy: BotCopy, renderedSec?: number | null, modeNames?: ModeNames): string {
   const lines = [
-    plan.post.caption,
+    captionToPaste(plan), // --- post-kit ---
     "",
     "---",
     `${copyString(copy, "schedule.time") || "Time"}: ${postingStamp(plan)} (${copyString(copy, `platforms.${plan.platform}`) || plan.platform})`,
