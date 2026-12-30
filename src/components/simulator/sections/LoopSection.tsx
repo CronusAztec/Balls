@@ -3,7 +3,8 @@
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Toggle, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Toggle, rowBtn /* --- second-opening --- */, type Matcher, type Translate } from "../ControlPrimitives";
+import { openingTitle, otherOpeningOf } from "@/lib/clipQuestion"; // --- second-opening ---
 import type { SimulatorSettings } from "@/lib/settings";
 import { LOOP_HUD_TEXT_MAX, clipHookPatch, showsClipHook } from "@/lib/loop/loopSettings";
 import { isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
@@ -15,6 +16,8 @@ import { isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
  * --- plate-redesign --- In the house look the loop HUD's words are the clip's question at the top left, which the start look
  * says without the loop HUD (`clipHook`), so there the panel has one switch for it, by its name: on whenever the clip shows it,
  * whoever asked for it, and off takes both away. The field under it holds the mode's question until the visitor types one.
+ * --- second-opening --- Another line, under that field, writes the mode's second opening line into it (`ClipHooksAlt`), and pressed
+ * again empties it to the mode's own question. It shows only where the clip draws a question.
  */
 
 export interface LoopSectionProps {
@@ -42,6 +45,11 @@ export default function LoopSection({ t, search, matches, settings: s, update }:
   const shown = house ? showsClipHook(s) : s.loopHud;
   const own = house && hooks.has(s.mode) && (s.mode !== "illusion" || s.ilType === "lines" || s.ilType === "whitespace") ? hooks(s.mode) : t("loopHudPlaceholder"); // (Circle Illusion's other two types have questions of their own)
   // --- end plate-redesign ---
+  // --- second-opening ---
+  const alts = useTranslations("ClipHooksAlt");
+  const lines = { first: hooks.has(s.mode) ? hooks(s.mode) : "", alt: alts.has(s.mode) ? alts(s.mode) : "" };
+  const other = otherOpeningOf(s, lines);
+  // --- end second-opening ---
   return (
     <div className="space-y-3" data-testid="loop-section" data-whole-loops={s.exportWholeLoops ? "1" : "0"} data-loop-hud={s.loopHud ? "1" : "0"}>
       <Searchable search={search} matches={matches} labelKey="exportWholeLoops">
@@ -71,6 +79,12 @@ export default function LoopSection({ t, search, matches, settings: s, update }:
                 className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
                 data-testid={testId}
               />
+              {/* --- second-opening --- */}
+              {key === "clipHookTitle" && other && (
+                <button type="button" onClick={() => update({ loopHudTitle: openingTitle(s, lines, other) })} className={rowBtn} data-testid="clip-hook-other">
+                  {t("clipHookOther")}
+                </button>
+              )}
             </div>
           </Searchable>
         ))}

@@ -11,6 +11,7 @@ import { EXPORT_BASE_NAME, recordingExtension } from "@/lib/recording/recorder";
 import { formatBytes } from "@/lib/project";
 import { pageWritten, withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign ---
 import { modeNeighbours, OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+import { focusExportCancel } from "./exportFocus"; // --- second-opening ---
 import { StageModeContext, stepToMode } from "./StageStrip";
 
 /*
@@ -41,7 +42,13 @@ import { StageModeContext, stepToMode } from "./StageStrip";
  * (lib/insights/clipCheck.ts clipCutsRun: a fact about the file, never a fault, and nothing is held back for it). Any other clip
  * has no such line. On a phone's row the line stands in the file name's place, and the tap that shows the done line whole shows
  * the name and the link too.
+ * --- second-opening --- A fast export whose picture opens with a question offers Same run, other opening: the same run exported once
+ * more with another line in the question's place, so there are two files to try that differ in one thing. Its own result says the line
+ * it opens with. A text link, never a second solid button; on a phone's row it stands in the file name's place.
  */
+
+/** --- second-opening --- The file name of the second clip of a run, beside the first one's EXPORT_BASE_NAME. */
+export const OPENING_BASE_NAME = `${EXPORT_BASE_NAME}-opening-2`;
 
 type FastDone = Extract<FastExportState, { status: "done" }>;
 
@@ -68,11 +75,21 @@ export interface ExportResultState {
   runEnd?: boolean;
   /** --- check-on-result --- The clip stopped before its run ended (absent: it did not, or it is not known, a recording). */
   cut?: boolean;
+  /** --- second-opening --- What a fast export needs to render the same run again: the length asked for and its race's key. */
+  run?: OpeningRun;
+  /** --- second-opening --- The line this clip opens with in the place of the page's (absent: the page's own, any other clip). */
+  opening?: string;
   blob: Blob;
 }
 
+/** --- second-opening --- */
+export interface OpeningRun {
+  clipSec: number;
+  raceKey?: string;
+}
+
 export type ExportResultAction =
-  | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean; runEnd?: boolean; cut?: boolean }
+  | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean; runEnd?: boolean; cut?: boolean; run?: OpeningRun; opening?: string /* --- second-opening --- */ }
   | { type: "recording"; blob: Blob; seed: number | null; linkKey: string; speeds?: readonly number[] }
   /** A new clip is being made (a fast export, a recording, a batch's job): the last one's result goes. */
   | { type: "start" }
@@ -90,7 +107,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
   switch (action.type) {
     case "fast":
       if (action.batch) return state;
-      return { source: "fast", name: `${EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, ...(action.runEnd ? { runEnd: true } : {}), ...(action.cut ? { cut: true } : {}) /* --- check-on-result --- */, blob: action.blob };
+      return { source: "fast", name: `${action.opening ? OPENING_BASE_NAME : EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, ...(action.runEnd ? { runEnd: true } : {}), ...(action.cut ? { cut: true } : {}) /* --- check-on-result --- */, ...(action.run ? { run: action.run } : {}), ...(action.opening ? { opening: action.opening } : {}) /* --- second-opening --- */, blob: action.blob };
     case "recording": {
       const extension = recordingExtension(action.blob.type); // (the recorder's own download name: never .mp4 for VP9 in MP4)
       return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, ...(action.speeds?.some((speed) => speed !== 1) ? { speeds: action.speeds } : {}), blob: action.blob };
@@ -107,7 +124,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
 const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 /** The result of the last clip. `onCopyLink` null: the page's settings are no longer the clip's, so no link can replay it. */
-export default function ExportResult({ result, onCopyLink, onClose, column = false, lead = false, onNewRun = null, next = false }: { result: ExportResultState; onCopyLink: (() => void) | null; onClose: () => void; /** --- plate-redesign --- in the notes column, from 1024 px */ column?: boolean; /** Download again is the one solid button (the bar's is not) */ lead?: boolean; /** The run has ended with its seed pinned: New run, as the run end offers it (null: not) */ onNewRun?: (() => void) | null; /** The run has ended: Next mode, as the run end offers it */ next?: boolean }) {
+export default function ExportResult({ result, onCopyLink, onClose, column = false, lead = false, onNewRun = null, next = false, onOtherOpening = null }: { result: ExportResultState; /** --- second-opening --- Exports the same run with another opening line (null: this clip has none to offer) */ onOtherOpening?: (() => void) | null; onCopyLink: (() => void) | null; onClose: () => void; /** --- plate-redesign --- in the notes column, from 1024 px */ column?: boolean; /** Download again is the one solid button (the bar's is not) */ lead?: boolean; /** The run has ended with its seed pinned: New run, as the run end offers it (null: not) */ onNewRun?: (() => void) | null; /** The run has ended: Next mode, as the run end offers it */ next?: boolean }) {
   const locale = useLocale();
   const t = withPageNumbers(useTranslations("FastExport"), locale);
   const sim = useTranslations("Simulator");
@@ -164,10 +181,30 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
   const publish = () => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }));
   // --- check-on-result ---
   const check = useTranslations("ClipCheck");
-  const note = result.cut ? (
+  // --- second-opening ---
+  const openWords = result.opening ? <span className="export-result-opening-words">{t("resultOpening", { line: result.opening })} </span> : null;
+  const otherOpening = (look: string) => onOtherOpening && (
+    <button
+      type="button"
+      className={look}
+      onClick={(e) => {
+        e.stopPropagation(); // (a tap on the row's words opens and folds it)
+        const button = e.currentTarget;
+        const held = document.activeElement === button;
+        onOtherOpening();
+        if (held) focusExportCancel(button);
+      }}
+      data-testid="export-result-other"
+    >
+      {t("resultOther")}
+    </button>
+  );
+  // --- end second-opening ---
+  const note = result.cut || openWords ? (
     <p className="export-result-note" data-testid="export-result-note">
-      <span className="export-result-note-words">{check("cut")}</span>{" "}
-      {onCopyLink && ( // (the check plays the run on the stage: offered while the page's settings are still the clip's)
+      {openWords}
+      {result.cut && <span className="export-result-note-words">{check("cut")}</span>}{" "}
+      {result.cut && onCopyLink && ( // (the check plays the run on the stage: offered while the page's settings are still the clip's)
         <button
           type="button"
           className="text-link cursor-pointer"
@@ -187,7 +224,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
   if (column) {
     const link = "text-link cursor-pointer text-left text-sm";
     return (
-      <div ref={root} tabIndex={-1} className="export-result-notes" role="status" data-testid="fast-export-result" data-export-source={result.source}>
+      <div ref={root} tabIndex={-1} className="export-result-notes" role="status" data-testid="fast-export-result" data-export-source={result.source} data-export-seed={result.seed}>
         <div className="export-result-text">
           <p className="export-result-name" data-testid="fast-export-file" title={result.name}>
             <span className="export-result-base">{result.name.slice(0, dot)}</span>
@@ -204,7 +241,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
           {line && <p className="export-result-line">{line}</p>}
           {note}
         </div>
-        <Button block size="md" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension)} icon={<IconDownload size={16} />} data-testid="export-result-save">
+        <Button block size="md" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension, result.name.slice(0, dot))} icon={<IconDownload size={16} />} data-testid="export-result-save">
           {t("resultSave")}
         </Button>
         <div className="run-end-links">
@@ -219,6 +256,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
           <button type="button" onClick={close} className={link} data-testid="export-result-close">
             {t("resultClose")}
           </button>
+          {otherOpening(link) /* --- second-opening --- */}
           {/* (last: Save, Copy link, Publish and Close keep their order for the Tab key) */}
           {onNewRun && (
             <button type="button" onClick={onNewRun} title={sim("newRunTip")} className={link}>
@@ -235,16 +273,18 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
     );
   }
   return (
-    <div ref={root} tabIndex={-1} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-whole={whole || undefined}>
+    <div ref={root} tabIndex={-1} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-export-seed={result.seed} data-whole={whole || undefined}>
       <IconCheck size={16} className="export-result-tick text-ok" />
-      <div className="export-result-text" onClick={line || note ? () => setWhole((w) => !w) : undefined}>
+      <div className="export-result-text" onClick={line || note || onOtherOpening ? () => setWhole((w) => !w) : undefined}>
         <p className="export-result-name" data-testid="fast-export-file" title={result.name}>
           {/* a short row cuts the name, never its extension: "jumpingballslive-ex….webm" */}
           <span className="export-result-base">{result.name.slice(0, dot)}</span>
           <span className="shrink-0">{result.name.slice(dot)}</span>
         </p>
         {note}
-        <p className="export-result-sub" title={line ?? undefined}>
+        {otherOpening("export-result-other text-link cursor-pointer") /* --- second-opening --- */}
+        {/* --- second-opening --- (a tap here is the row's own: a phone hands a tap to the nearest thing that takes one, and that was the link above) */}
+        <p className="export-result-sub" onClick={onOtherOpening ? () => {} : undefined} title={line ?? undefined}>
           <span className="export-result-meta num">
             {length && `${length} · `}
             {speeds && `${speeds} · `}
@@ -255,7 +295,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
         </p>
       </div>
       <div className="export-result-actions">
-        <Button size="sm" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension)} aria-label={t("resultSave")} title={t("resultSave")} icon={<IconDownload size={16} />} className={icon} data-testid="export-result-save" />
+        <Button size="sm" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension, result.name.slice(0, dot))} aria-label={t("resultSave")} title={t("resultSave")} icon={<IconDownload size={16} />} className={icon} data-testid="export-result-save" />
         {onCopyLink && (
           <Button
             size="sm"

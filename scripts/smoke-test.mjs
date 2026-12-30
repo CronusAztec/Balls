@@ -27236,6 +27236,67 @@ await smokeBlock("export-result", async () => {
     short1.every((r) => !r.error && r.after?.result?.note === "This clip stops before the run ends." && inView(r.after) && r.check) && docked(short1[1]) && inView(short1[1].whole) && ended.after?.result?.note === null && recorded.every((r) => r.after?.result?.note === null),
     `(${JSON.stringify({ short1: short1.map((r) => ({ error: r.error, result: r.after?.result, whole: r.whole?.result, check: r.check })), ended: ended.after?.result?.note, recorded: recorded.map((r) => r.after?.result?.note) })})`,
   );
+  // --- second-opening --- Same run, other opening: a house look's clip offers one more file of the same run with another line at its
+  // top. The second file has a name of its own and other pictures at the same length, its result says its line, offers no third and
+  // no link (the page's link opens with the page's line); the page's address, seed and question stay. A clip that draws no question
+  // has no such button (the four ways on above)
+  const secondOpening = async (width, height, touch) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      const done = async (button) => {
+        const download = p.waitForEvent("download", { timeout: 120000 });
+        await press(button);
+        const name = (await download).suggestedFilename();
+        await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 });
+        await p.waitForTimeout(600);
+        const run = await p.evaluate(() => {
+          const at = document.querySelector(".studio-transport [data-fast-export]");
+          const result = document.querySelector('[data-testid="fast-export-result"]');
+          return { digest: at.dataset.fastDigest, sec: at.dataset.fastSeconds, seed: result.dataset.exportSeed ?? null, note: result.querySelector(".export-result-note")?.textContent.trim() ?? null, other: !!result.querySelector('[data-testid="export-result-other"]'), copy: !!result.querySelector('[data-testid="export-result-copy"]') };
+        });
+        return { name, ...run };
+      };
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=1&s=1000&dur=20&seed=7&res=500x500&xfps=30&theme=plate&hk=1`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const url = p.url();
+      seen.first = await done(p.locator(".studio-transport [data-fast-export] button").first());
+      seen.place = await p.evaluate(() => {
+        const r = document.querySelector('[data-testid="export-result-other"]').getBoundingClientRect();
+        return { h: Math.round(r.height), inside: r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, sw: document.documentElement.scrollWidth };
+      });
+      seen.row = true;
+      if (touch) {
+        await p.screenshot({ path: path.join(outDir, "export-result-other-phone.png") });
+        // (a tap on the size right under the link opens the row, it does not export: a phone hands a tap to the nearest target)
+        await p.locator(".export-result-sub").tap();
+        await p.waitForTimeout(300);
+        seen.row = await p.evaluate(() => !!document.querySelector(".export-result[data-whole]"));
+        if (seen.row) await p.locator(".export-result-name").tap();
+        await p.waitForTimeout(300);
+      }
+      seen.second = await done(p.getByTestId("export-result-other"));
+      seen.kept = p.url() === url;
+      await p.evaluate(() => window.dispatchEvent(new CustomEvent("jumpingballslive:open-setting", { detail: "clipHookTitle" })));
+      await p.waitForTimeout(700);
+      seen.title = await p.getByTestId("loopHudTitle").inputValue();
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const openings = [await secondOpening(1280, 720, false), await secondOpening(390, 844, true)];
+  check(
+    "export-result: Same run, other opening exports the run again with its second line (1280 × 720 and 390 × 844): a file of its own name, the same seed and length and other pictures, its line said in the result, no third file offered, and the page's address and question unchanged",
+    openings.every((r) => !r.error && r.first.other && r.first.note === null && r.place.inside && r.row && r.second.name.includes("-opening-2.") && r.second.name !== r.first.name && r.second.digest && r.second.digest !== r.first.digest && r.second.sec === r.first.sec && r.second.seed === r.first.seed && r.second.note === "This clip opens with “Every ring has only one gap”." && !r.second.other && !r.second.copy && r.kept && r.title === ""),
+    `(${JSON.stringify(openings)})`,
+  );
+  // --- end second-opening ---
   // (1.21.1) Export this run from the keyboard: the focus goes on to the result as it arrives, Publish three Tabs on (it stayed on
   // the bar's Fast export, 107 Tabs before it), and Close hands it back to the bar. A focus moved elsewhere during the export stays,
   // and so does the one a mouse press leaves on the bar

@@ -2083,6 +2083,10 @@ it still offers the third and explains the other two in a line each.
   as a JPEG, so a free clip's cover has its watermark.
   The Clip editor opens on such a clip with no default hook over the question, no default crop-in and the address on the end card
   only; what the visitor set stays.
+  (feature second-opening) Under the finished fast export of such a clip, **Same run, other opening** exports the run once more
+  with another line in the question's place (`ClipHooksAlt`, or the mode's own question; `otherOpeningOf()` in
+  `lib/clipQuestion.ts` leaves out a line the settings make untrue), so there are two files to try. The line goes to the export's
+  hidden canvas only: the page's settings, seed and address stay. **Another line** under Your Own Question types it into the field.
 - **Path A – YouTube straight from the browser** (`lib/publish/youtube.ts`): Google Identity Services
   (`https://accounts.google.com/gsi/client`, loaded when the block mounts with a client ID, so the click can open its popup
   at once) asks for an access token with `youtube.upload` (and `youtube.readonly`, for the channel's name and avatar from

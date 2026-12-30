@@ -139,6 +139,8 @@ export interface FastRenderJob {
   onChirp: (kind: ChirpKind) => void;
   /** The page's run key of the race being exported (race mode only): the export's cup table scores the race under it. */
   raceKey?: string;
+  /** --- second-opening --- The line the clip opens with in the place of the page's (its question at the top left). */
+  opening?: string;
 }
 
 /** Hands the job in progress to the canvas wrapper (a tiny store for `useSyncExternalStore`). */
@@ -202,6 +204,8 @@ export interface FastRenderOptions {
   audio: ToneGenerator | null;
   /** The page's holds between the run's end and its end screen (winner banner, finished picture…); called once the run is over. */
   endHolds?: (engine: PhysicsEngine) => EndHolds;
+  /** --- second-opening --- The line the clip opens with instead of the page's: the hidden canvas draws it, the page keeps its own. */
+  opening?: string;
   /** Race mode: the page's run key of the exported race (`runKey()`), so the export's cup table matches the page's. */
   raceKey?: string;
   textOverlay: RecordingTextOverlay;
@@ -581,7 +585,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
   if (signal?.aborted) return null;
 
   const engine = sandbox(() => options.createEngine());
-  host.start({ id: Math.floor(startedAt), engine, driver, onChirp: (kind) => mix.playCharacterChirp(kind), raceKey: options.raceKey });
+  host.start({ id: Math.floor(startedAt), engine, driver, onChirp: (kind) => mix.playCharacterChirp(kind), raceKey: options.raceKey, opening: options.opening /* --- second-opening --- */ });
 
   let videoEncoder: VideoEncoder | null = null;
   let audioEncoder: AudioEncoder | null = null;

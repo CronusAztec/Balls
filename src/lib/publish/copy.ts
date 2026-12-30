@@ -96,6 +96,11 @@ export function madeClipWords(clip: { mode: string | null; seed: number | null }
 }
 // --- end words-from-clip ---
 
+// --- second-opening ---
+/** A made clip's words for the same run exported with another opening line: that line is its hook, the rest is the plan's. */
+export const openedWith = (words: ClipWords | null, line: string | undefined): ClipWords | null => (words && line ? { ...words, hook: line } : words);
+// --- end second-opening ---
+
 const hasPlaceholder = (text: string) => /\{\w+\}/.test(text);
 
 /** The bot recipe that plays in a mode (the first one), if any. */

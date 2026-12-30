@@ -110,6 +110,14 @@ export function houseHookWords(spec: HouseHookSpec): { hook: string; sub: string
   return loopHudHouseWords({ title: spec.title ?? "", subtitle: spec.sub, house: spec }, { title: spec.title ?? "", subtitle: spec.sub });
 }
 
+// --- second-opening ---
+/** The words of a clip that opens with another line: as if `title` had been typed, and nothing else of them. */
+export function withOpeningLine(spec: LoopHudSpec, title: string): LoopHudSpec {
+  const { house, ...words } = spec;
+  return { ...words, title, customTitle: true, ...(house ? { house: { ...house, title } } : {}) };
+}
+// --- end second-opening ---
+
 /**
  * --- plate-redesign --- What the house look's head block says for a loop HUD: the hook, the quiet line over it and how
  * strong the hook is. A typed title wins (it is the hook, with the subtitle, while the HUD's own frame shows them: `shown`

@@ -6,11 +6,11 @@ import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
 import { useViralBot, type MadeClip } from "./useViralBot"; // --- viral-bot ---
 import { useHeroStill } from "./useHeroStill"; // --- mode-thumbnails ---
 import { offerPublishClip, type ClipKit } from "@/lib/publish/clips"; // --- social-publish --- finished clips go to the Publish block
-import { clipQuestionOf } from "@/lib/clipQuestion"; // --- post-kit ---
+import { clipQuestionOf, otherOpeningOf, type OpeningLines } from "@/lib/clipQuestion"; // --- post-kit --- · --- second-opening --- (otherOpeningOf)
 import { beatsOfExport, wholeLoopExport } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending --- (a fast export's beats travel with its clip)
 import { measuredFirstImpactSec } from "@/lib/crew/clip"; // --- cut-keeps-ending ---
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings --- (a clip keeps the loop-style words of its run)
-import { madeClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (closing fix: a made clip's words travel with its clip)
+import { madeClipWords, openedWith /* --- second-opening --- */ } from "@/lib/publish/copy"; // --- words-from-clip --- (closing fix: a made clip's words travel with its clip)
 import { isBotLocale, type BotCopy } from "@/lib/bot/copy"; // --- viral-bot ---
 import { botModeNames } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25)
 import { parseSeed } from "@/lib/recording/batch"; // --- viral-bot ---
@@ -112,6 +112,7 @@ import { growLookOf } from "./growRenderer";
 import { isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
 import { isLightColor, loopHudCount, loopHudFrame, withHudPicture /* --- hud-room --- */, loopHudModeText, type HouseHookSpec /* --- plate-redesign --- */, type LoopHudSpec } from "@/lib/loop/hud"; // (--- low-findings-2 --- the words by the page: loopHudModeText())
 import { loopHudMessageKey } from "@/lib/loop/hud"; // --- ellipse-foci ---
+import { withOpeningLine } from "@/lib/loop/hud"; // --- second-opening ---
 import { EF_RESTART_FIELDS, ellipseFociSettingsOf } from "@/lib/physics/ellipseFoci"; // --- ellipse-foci ---
 import { BM_RESTART_FIELDS, beatMachineHudKeys, beatMachineSettingsOf } from "@/lib/physics/beatMachine"; // --- beat-machine ---
 import { WT_RESTART_FIELDS, waveTankHudKeys, waveTankSettingsOf } from "@/lib/physics/waveTank"; // --- wave-tank ---
@@ -130,7 +131,7 @@ import { barSeconds } from "@/lib/simulation/outcomes";
 import { hoopsClipSec, hoopsSettingsOf } from "@/lib/physics/hoopsFields";
 import { END_STOP_DELAY_MS, expectedExportFrames, resolveFastExportFps, type EndHolds } from "@/lib/recording/fastRenderPlan";
 import { FastExportButton, FastExportStatus, type FastExportState } from "./sections/FastExportSection";
-import ExportResult, { exportResultReducer, type ExportResultState } from "./studio/ExportResult"; // --- export-result --- (round four S2.2)
+import ExportResult, { OPENING_BASE_NAME, exportResultReducer, type ExportResultState } from "./studio/ExportResult"; // --- export-result --- (round four S2.2)
 // --- project-files ---
 import ProjectDropZone from "./ProjectDropZone";
 import { ShareCodeNotice, useShareCodeLoader, useShortShareLink } from "./shareLinks";
@@ -960,8 +961,9 @@ export default function Simulator() {
   const loopHudRef = useRef({ spec: loopHudSpec, locale: hudLocale });
   loopHudRef.current = { spec: loopHudSpec, locale: hudLocale };
   /** The HUD of a frame of `engine`'s run (null without the HUD), for the recorder and the fast export. */
-  const loopHudFrameOf = useCallback((engine: PhysicsEngine | null) => {
-    const { spec, locale } = loopHudRef.current;
+  const loopHudFrameOf = useCallback((engine: PhysicsEngine | null, opening?: string /* --- second-opening --- */) => {
+    const { spec: own, locale } = loopHudRef.current;
+    const spec = own && opening ? withOpeningLine(own, opening) : own;
     return spec && engine ? loopHudFrame(spec, loopHudCount(engine), locale) : null;
   }, []);
   // --- ring-escape --- Classic's Ring Escape look for the canvas: the rainbow by ring and the time-in-ring line's words (null elsewhere)
@@ -3337,7 +3339,10 @@ export default function Simulator() {
   // --- whole-run-export --- (round four S2.3) `untilSec`: the length of the finished run the run-end card's Export this run
   // renders (only that caller passes it): the file lasts the whole run (lib/runLink.ts exportSecondsOf), never less than the
   // Clip Length. The bar's button hands its click event here and the batch nothing: both keep the Clip Length.
-  const startFastExport = useCallback(async (untilSec?: number) => {
+  // --- second-opening --- `opening`: a finished clip's run once more, with another line at its top (the export result's Same run,
+  // other opening). Its seed, its length and its race are the first clip's, so the two files differ in that line alone. The line goes
+  // to the hidden canvas (fastRenderCanvas.tsx): the page's settings, its stage and its address are never touched.
+  const startFastExport = useCallback(async (untilSec?: number, opening?: { line: string; from: ExportResultState }) => {
     const batchJob = batchExportRef.current; // --- batch-render ---
     batchExportRef.current = null;
     const page = engineRef.current;
@@ -3354,7 +3359,7 @@ export default function Simulator() {
     }
     const resolution = resolutionToSize(s.recordingResolution);
     const fps = resolveFastExportFps(s.fastExportFps);
-    const clipSec = !batchJob && typeof untilSec === "number" ? exportSecondsOf(s.recordingDuration, untilSec) : s.recordingDuration; // --- whole-run-export ---
+    const clipSec = opening?.from.run?.clipSec /* --- second-opening --- */ ?? (!batchJob && typeof untilSec === "number" ? exportSecondsOf(s.recordingDuration, untilSec) : s.recordingDuration); // --- whole-run-export ---
     // --- plate-redesign --- the progress counts to the finished run's own end (with the page's holds and the recorder's 0.5 s), not
     // to the Clip Length: a 9 s run in a 30 s clip counted to 1800 and jumped from a third to the end
     let expectedSec: number | undefined;
@@ -3362,9 +3367,10 @@ export default function Simulator() {
       const holds = fastExportEndHolds(page, teamsPlayRef.current);
       expectedSec = untilSec + (holds.preMs + holds.postMs + END_STOP_DELAY_MS) / 1000;
     }
+    if (opening) expectedSec = opening.from.durationSec ?? undefined; // --- second-opening --- (the same run: as long as the first clip)
     if (!fastRenderSupported()) {
       setFastExport({ status: "fallback", reason: "webcodecs" });
-      void toggleRecording();
+      if (!opening) void toggleRecording();
       return;
     }
     const controller = new AbortController();
@@ -3373,10 +3379,10 @@ export default function Simulator() {
     if (!(await pickExportFormat(resolution.width, resolution.height, fps))) {
       fastAbortRef.current = null;
       setFastExport({ status: "fallback", reason: "codecs" });
-      void toggleRecording();
+      if (!opening) void toggleRecording(); // --- second-opening --- (a recording plays the page's own line)
       return;
     }
-    const seed = batchJob?.seed ?? page.getSeed(); // --- batch-render --- (a batch job renders its own seed)
+    const seed = opening?.from.seed /* --- second-opening --- */ ?? batchJob?.seed ?? page.getSeed(); // --- batch-render --- (a batch job renders its own seed)
     const resume = isStarted && !isPaused;
     if (resume) setIsPaused(true);
     // Everything the page engine got from its settings effects beyond the config and the mode's settings (initEngineForMode).
@@ -3391,7 +3397,7 @@ export default function Simulator() {
     const teamsPlay = teamsPlayRef.current;
     // The export's engine is new, so its race's run serial starts at 1: its cup table scores the race under the page's key.
     const raceKey = page.isRaceMode() ? runKey(RACE_RUN_PREFIX, page.getRaceView()) : undefined;
-    const exportRaceKey = batchJob && raceKey ? `${RACE_RUN_PREFIX}:batch-${batchJob.key}` : raceKey; // --- batch-render --- (a batch job's race is a race of its own)
+    const exportRaceKey = batchJob && raceKey ? `${RACE_RUN_PREFIX}:batch-${batchJob.key}` : (opening?.from.run?.raceKey /* --- second-opening --- */ ?? raceKey); // --- batch-render --- (a batch job's race is a race of its own)
     let lastProgress = 0;
     // --- video-beats --- the video background seeks to every exported frame (left out, with a note, when seeking is too slow)
     const videoLayerOn = await videoBeatsRef.current.prepareExport().catch(() => false);
@@ -3420,6 +3426,7 @@ export default function Simulator() {
         audio: audioRef.current,
         endHolds: (engine) => fastExportEndHolds(engine, teamsPlay),
         raceKey: exportRaceKey, // --- batch-render ---
+        opening: opening?.line, // --- second-opening ---
         textOverlay: { topText: s.topText, bottomText: s.bottomText, textSize: s.textSize, watermarkText: s.watermarkText },
         backgroundColor: s.backgroundColors[0],
         onProgress: (p) => {
@@ -3431,20 +3438,24 @@ export default function Simulator() {
         signal: controller.signal,
         beforeFrame: videoLayerOn ? videoBeatsRef.current.exportFrame : undefined, // --- video-beats ---
         wholeLoops: s.exportWholeLoops, // --- loop-foundation --- (a looping run: whole cycles)
-        loopHud: loopHudRef.current.spec ? loopHudFrameOf : undefined, // --- loop-foundation ---
+        loopHud: loopHudRef.current.spec ? (engine) => loopHudFrameOf(engine, opening?.line) : undefined, // --- loop-foundation ---
       });
       batchJob?.settle(result ? { result, kit: clipKitRef.current(s) /* --- post-kit --- */ } : { cancelled: true }); // --- batch-render --- the batch names, downloads and zips its files
-      if (!result) setFastExport({ status: "cancelled" });
-      else {
-        if (!batchJob) downloadExport(result.blob, result.format.extension); // --- batch-render --- (not for a batch job)
+      const fileBase = opening ? OPENING_BASE_NAME : EXPORT_BASE_NAME; // --- second-opening --- (two files to tell apart)
+      if (!result) {
+        setFastExport({ status: "cancelled" });
+        if (opening) setExportResult((last) => last ?? opening.from); // --- second-opening --- (the first clip's result is back: that file is made)
+      } else {
+        if (!batchJob) downloadExport(result.blob, result.format.extension, fileBase); // --- batch-render --- (not for a batch job)
         if (!batchJob) trackClipExport({ kind: "fast", mode: s.mode, res: s.recordingResolution, secs: result.durationSec, watermark: result.watermarked ? "free" : "pro" }); // --- analytics --- (a batch counts its ZIP instead)
-        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */, ...clipKitRef.current(s), watermarked: result.watermarked /* --- post-kit --- */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
+        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${fileBase}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */, ...clipKitRef.current(s), watermarked: result.watermarked /* --- post-kit --- */, ...(opening ? { question: opening.line, words: openedWith(madeClipWords({ mode: s.mode, seed }, lastMadeRef.current), opening.line) } : {}) /* --- second-opening --- (its words open with its own line) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
-        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number", cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */ })); // --- export-result --- (a batch's clip sets none)
+        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number" || !!opening /* --- second-opening --- (its button is gone, as that card's) */, cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */, run: { clipSec, raceKey: exportRaceKey }, opening: opening?.line /* --- second-opening --- */ })); // --- export-result --- (a batch's clip sets none)
       }
     } catch (err) {
       batchJob?.settle({ error: err instanceof Error ? err.message : String(err) }); // --- batch-render ---
+      if (opening) setExportResult((last) => last ?? opening.from); // --- second-opening ---
       if (err instanceof FastRenderUnsupportedError) setFastExport({ status: "fallback", reason: "codecs" }); // --- free-watermark --- (no refusal to turn into the Unlock dialog any more)
       else {
         console.warn("Fast export failed:", err);
@@ -5521,7 +5532,10 @@ export default function Simulator() {
   // (the notes: the column beside the frame from 1024 px, the sheet the row's clock opens below. The strip's head, the state
   // line, a finished run's block, the run's facts, Find, the notes and today's run at the foot)
   // (--- export-result --- the last clip's result: over the stage's foot below 1024 px, in the notes column from there up)
-  const clipResult = exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} onNewRun={isStarted && finished && !isRecording && runEnd?.pinned ? newRun : null} next={isStarted && finished && !isRecording && !!runEnd} />;
+  // --- second-opening --- offered on a fast export of the page's own settings whose picture says a question, while the page can export
+  const openingLines: OpeningLines = { first: t.has(`ClipHooks.${s.mode}`) ? t(`ClipHooks.${s.mode}`) : "", alt: t.has(`ClipHooksAlt.${s.mode}`) ? t(`ClipHooksAlt.${s.mode}`) : "" };
+  const otherLine = exportResult?.run && !exportResult.opening && exportResultLinked && !fastRunning && !fastExportPanel.disabled && !handPlayed ? otherOpeningOf(s, openingLines) : null;
+  const clipResult = exportResult && <ExportResult result={exportResult} onOtherOpening={otherLine ? () => void startFastExport(undefined, { line: otherLine, from: exportResult }) : null} onCopyLink={exportResultLinked && !exportResult.opening /* (the link opens with the page's line) */ ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} onNewRun={isStarted && finished && !isRecording && runEnd?.pinned ? newRun : null} next={isStarted && finished && !isRecording && !!runEnd} />;
   const notesBlock = (
     <div ref={notesRef} className="stage-notes">
       <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes={wide} layout={wide ? undefined : "facts"} recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
