@@ -622,7 +622,8 @@ describe("the bot's own look", () => {
   // --- aimed-launch --- (round two A10a) and Accumulation's aimed first launch, a setting since: off, the link base, in every plan
   // (--- steady-verdict --- round two A10b: and String Circle's steady verdict, the same)
   // --- plate-redesign --- and the question at the top of the clip, a setting since: off, the link base, in every plan
-  const OVERLAY_DEFAULTS: Readonly<Record<string, unknown>> = { journeyHud: true, sgHud: true, colorMatchSegments: 12, shatterHits: 1, shatterSegments: 18, shatterEvenBricks: false, ...defaultSongRingFields(), ...defaultSandPlateFields(), mzFirstOut: false, pdGoal: 0 /* --- finales-in-clip --- */, multiplyRace: false, bmTune: "ode", glassLead: false, ilStage: false, cpPourAt: 0, cpPulse: false, lnStrings: 0, paintGuide: false, ptCount: 3, ptUses: 4 /* --- multiply-race --- (merge check) */, accumulationAim: false /* --- aimed-launch --- */, sbSteady: false /* --- steady-verdict --- */, clipHook: false /* --- plate-redesign --- */ };
+  // --- heavy-rules --- and Fight League's rules, a setting since: classic, today's play, in every plan
+  const OVERLAY_DEFAULTS: Readonly<Record<string, unknown>> = { journeyHud: true, sgHud: true, colorMatchSegments: 12, shatterHits: 1, shatterSegments: 18, shatterEvenBricks: false, ...defaultSongRingFields(), ...defaultSandPlateFields(), mzFirstOut: false, pdGoal: 0 /* --- finales-in-clip --- */, multiplyRace: false, bmTune: "ode", glassLead: false, ilStage: false, cpPourAt: 0, cpPulse: false, lnStrings: 0, paintGuide: false, ptCount: 3, ptUses: 4 /* --- multiply-race --- (merge check) */, accumulationAim: false /* --- aimed-launch --- */, sbSteady: false /* --- steady-verdict --- */, clipHook: false /* --- plate-redesign --- */, flRules: "classic" /* --- heavy-rules --- */ };
   const withoutOverlayDefaults = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (key, v) => (Object.hasOwn(OVERLAY_DEFAULTS, key) && v === OVERLAY_DEFAULTS[key] ? undefined : v)));
   const overlaysShown = (plans: readonly ClipPlan[]) => plans.map((p) => [p.recipe, p.settings.journeyHud, p.settings.sgHud]);
   const digest = (value: unknown) => hashString(JSON.stringify(withoutOverlayDefaults(value)));
@@ -828,6 +829,8 @@ describe("the bot's own look", () => {
     // (--- multiply-race --- merge check: and the ten fields since, off or at the mode's own in every plan)
     expect(planned.map((p) => [p.recipe, p.settings.multiplyRace, p.settings.bmTune, p.settings.glassLead, p.settings.ilStage, p.settings.cpPourAt, p.settings.cpPulse])).toEqual(planned.map((p) => [p.recipe, false, "ode", false, false, 0, false]));
     expect(planned.map((p) => [p.recipe, p.settings.lnStrings, p.settings.paintGuide, p.settings.ptCount, p.settings.ptUses])).toEqual(planned.map((p) => [p.recipe, 0, false, 3, 4]));
+    // (--- heavy-rules --- and Fight League's rules: classic in every plan)
+    expect(planned.map((p) => [p.recipe, p.settings.flRules])).toEqual(planned.map((p) => [p.recipe, "classic"]));
   });
 
   it("is the default: look 'bot' plans what no look plans", () => {
