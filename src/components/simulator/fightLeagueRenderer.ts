@@ -58,14 +58,14 @@ import { FlShowsPainter } from "./fightLeague/shows";
 import { DEFAULT_FL_SHOW_LABELS } from "./fightLeague/frame";
 import { FB_DOUBLE_KO, FB_DRAW, FB_WIN, PK_BOMB, flWinnerShownMs } from "@/lib/physics/modes/fightLeague"; // (--- fl-overhaul --- Stage 7: PK_BOMB)
 // --- plate-redesign --- the chrome of the house look (fightLeague/house.ts): the places, the health bars, the head block's words
-import { handCounter, handHook, handHookParts, handVerdict, type HeadHookPart } from "@/lib/recording/headBlock";
+import { handCounter, handHook, handHookParts, handVerdict, keepHeadColumn, type HeadHookPart } from "@/lib/recording/headBlock";
 import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE, FL_HOUSE_STAGE_FAN, FL_HOUSE_TALL, FlHouseHudPainter, flHouseBeaten, flHouseBout, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseLayout, flHouseMatchup, flHouseName, flHouseSide, flHouseWinner, type FlHouseLayout } from "./fightLeague/house";
 import { textFont } from "./clipType";
 import { houseFrame } from "./ringHouseRenderer";
 // --- heavy-rules --- the house look's own painters of the fight (each file's head is its contract)
 import { HouseBodies } from "./fightLeague/houseBodies";
 import { fillHouseInks } from "./fightLeague/houseColour";
-import { drawFlHouseClear, flHouseVerdictIn, HouseFinish } from "./fightLeague/houseFinish";
+import { drawFlHouseClear, flHouseThings, flHouseVerdictIn, HouseFinish } from "./fightLeague/houseFinish";
 import { HouseFx } from "./fightLeague/houseFx";
 import { HouseProjectiles } from "./fightLeague/houseProjectiles";
 import { HouseWeapons } from "./fightLeague/houseWeapons";
@@ -816,7 +816,13 @@ export class FightLeagueLayer {
     this.clipArena(ctx, field);
     this.zoom(ctx);
     this.houseFx.drawFloor(ctx, fr, view);
-    this.houseShots.drawUnder(ctx, fr, view);
+    // (what stands and rolls about goes with the cracks: whoever has won stands alone in the last picture. No shot is left then either)
+    const things = flHouseThings(view, this.houseFinish.lastMs);
+    if (things > 0) {
+      ctx.globalAlpha = things;
+      this.houseShots.drawUnder(ctx, fr, view);
+      ctx.globalAlpha = 1;
+    }
     this.houseBodies.drawTrails(ctx, fr, view);
     this.houseFinish.drawUnder(ctx, fr, view);
     for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawWeapons(ctx, fr, view, f, fr.x(f), fr.y(f));
@@ -827,7 +833,7 @@ export class FightLeagueLayer {
     }
     for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawShields(ctx, fr, view, f, fr.x(f), fr.y(f));
     this.houseFx.drawSigns(ctx, fr, view);
-    this.projectilesDrawn = this.houseShots.drawShots(ctx, fr, view);
+    this.projectilesDrawn = things > 0 ? this.houseShots.drawShots(ctx, fr, view) : 0;
     this.houseFinish.drawOver(ctx, fr, view);
     ctx.restore();
     ctx.save();
@@ -835,7 +841,7 @@ export class FightLeagueLayer {
     this.clipArena(ctx, field);
     this.zoom(ctx);
     this.houseFx.drawChips(ctx, fr, view);
-    const tags = view.settings.tags === "on" || (view.settings.tags !== "off" && view.fighters.length >= 3);
+    const tags = view.settings.tags === "on"; // (the names stand in the question: here only for who asked for them)
     for (const f of view.fighters) {
       if (!f.alive) continue;
       this.houseBodies.drawHealth(ctx, fr, view, f, o.numbers);
@@ -1053,6 +1059,7 @@ export class FightLeagueLayer {
    */
   private handHouse(view: FightLeagueView, L: FightLeagueLabels) {
     const words = L.house ?? DEFAULT_FL_HOUSE_LABELS;
+    keepHeadColumn();
     if (this.question) {
       const key = `${view.generation}|${view.matchSerial}`;
       if (key !== this.hookKey || words !== this.hookWords) {

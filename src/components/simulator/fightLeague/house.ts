@@ -133,6 +133,8 @@ export function flHouseShortName(row: { name: string; short?: string }): string 
 
 /** What the head's words read of a view. */
 type HeadView = Pick<FightLeagueView, "fighters" | "match"> & { show: Pick<FlShow, "kind" | "entrants" | "score" | "wave" | "champion"> };
+/** The same with how the match in play stands: what the number at the right counts from. */
+type CountView = HeadView & Pick<FightLeagueView, "matchOver" | "finished"> & { show: Pick<FlShow, "rematchNext"> };
 
 /** The names of a fight, one a side: the roster's own in a duel, the short ones where the two are long together, for teams and from three fighters on. */
 export function flHouseName(view: Pick<FightLeagueView, "fighters">, f: FlFighter): string {
@@ -212,13 +214,14 @@ export function flHouseHook(view: HeadView, words: FlHouseLabels, inks: readonly
 
 /**
  * The number at the right while the fight is on, or null: a series' games won, from the first win on; how many the boss has
- * beaten, from 0 on (its question asks for that number). A duel has none: its health is in the bodies and the bars.
+ * beaten, from 0 on (its question asks for that number), a win counted from its blow on. A duel has none: its health is in the bodies and the bars.
  */
-export function flHouseCounter(view: HeadView, words: Pick<FlHouseLabels, "won">): HeadCounter | null {
+export function flHouseCounter(view: CountView, words: Pick<FlHouseLabels, "won">): HeadCounter | null {
   const { show } = view;
   if (show.kind === "series" && (show.score[0] > 0 || show.score[1] > 0)) return { value: `${show.score[0]} : ${show.score[1]}`, label: words.won };
   if (show.kind === "boss") {
-    return { value: String(flHouseBeaten(show)) };
+    // (the run goes on only when the boss has won, or for a rematch; its `wave` moves up with the next bout)
+    return { value: String(flHouseBeaten(show) + (view.matchOver && !view.finished && !show.rematchNext ? 1 : 0)) };
   }
   return null;
 }

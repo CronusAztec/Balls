@@ -64,11 +64,11 @@ export function flHouseOpeningAngle(openMs: number, angle: number, left: boolean
 
 /**
  * The finish, in ms from the last blow. The cut runs out in `cut[0]`, everything holds until `hold`, the cut is gone at `cut[1]`; the
- * halves slide apart until `apart`, turn grey (`grey`) and go into the ground (`gone`); the winner's weapon swings through and comes
- * to rest (`swing`) while the view closes on it (`close`, at most `zoom`); the verdict slides up from `verdict` on. `clear`: how long
- * an arena takes to empty before the next match of a show.
+ * halves slide apart until `apart`, turn grey (`grey`) and go into the ground (`gone`), and what else stands or rolls about in the arena
+ * goes with the cracks (`things`); the winner's weapon swings through and comes to rest (`swing`) while the view closes on it (`close`,
+ * at most `zoom`); the verdict slides up from `verdict` on. `clear`: how long an arena takes to empty before the next match of a show.
  */
-export const FL_HOUSE_FINISH = { hold: 200, cut: [60, 420], apart: 820, grey: [300, 720], gone: [720, 1100], swing: [260, 1310], close: [420, 1140], zoom: 2.7, verdict: 450, slide: 180, clear: 200 } as const;
+export const FL_HOUSE_FINISH = { hold: 200, cut: [60, 420], apart: 820, things: [200, 520], grey: [300, 720], gone: [720, 1100], swing: [260, 1310], close: [420, 1140], zoom: 2.7, verdict: 450, slide: 180, clear: 200 } as const;
 /** With reduced motion the cut is one still shape this long; then the halves stand this far apart (of the radius) until they are gone. */
 export const FL_HOUSE_STILL = { cut: 400, gap: 0.5 } as const;
 /** The cut, in radii of the loser: how far it reaches each way, half its thickness at the middle; its angle to the line between the two; how near it may come to a disc that stands; how far it reaches for a fighter that falls while the fight goes on. */
@@ -117,6 +117,12 @@ export function flHouseCleared(view: Pick<FightLeagueView, "matchOver" | "finish
   const card = view.rules === "heavy" && show.kind === "series" ? 0 : view.settings.cardSec; // (fightLeague.ts `shortInterlude()`: no card)
   if (show.phase !== "card" && !(show.phase === "finale" && !(card > 0))) return 0;
   return share(1 - (show.phaseUntil - view.timeMs) / FL_HOUSE_FINISH.clear);
+}
+
+/** How much is left to see of what stands and rolls about in the arena (decoys, summoned bodies, traps, walls), 1 while the match is on: the winner stands alone at the end. `ms`: since the last blow. */
+export function flHouseThings(view: Pick<FightLeagueView, "matchOver">, ms: number): number {
+  const [from, to] = FL_HOUSE_FINISH.things;
+  return view.matchOver ? 1 - share((ms - from) / (to - from)) : 1;
 }
 
 /** What a standing fighter with its weapon raised takes up, in its radii: along the weapon from its middle, half its breadth there, and whether it goes all round. */
@@ -175,8 +181,41 @@ export function flHouseExtent(f: Pick<FlFighter, "weapons" | "reachK" | "sizeK" 
   return out;
 }
 
-/** Where the winner's weapon comes to rest: up to the right; of two or more that stand side by side the left ones' leans left. */
+/** The half breadth of a body with its crest, in its radii: what no neighbour in a row and no wall may cover. */
+export const FL_HOUSE_CORE = 1.4;
+
+/**
+ * Where `n` survivors stand side by side in `room`: each one's place from the row's middle into `out` (the painter's own array). `full[i]`
+ * is what one takes up to each side with its weapon, `core[i]` its body with the crest. Where all of it does not fit, the weapons go over
+ * each other first, then over the walls; the bodies never do. Returns how much smaller the row has to be seen to fit: 1, or less where
+ * even the bodies are wider than `room`.
+ */
+export function flHouseRow(n: number, full: ArrayLike<number>, core: ArrayLike<number>, room: number, out: Float64Array): number {
+  const ends = full[0] + full[n - 1];
+  const coreEnds = core[0] + core[n - 1];
+  let steps = 0;
+  let coreSteps = 0;
+  for (let i = 1; i < n; i++) {
+    steps += full[i - 1] + full[i];
+    coreSteps += core[i - 1] + core[i];
+  }
+  // (of what lies past the bodies: the share kept between two of them, and at the row's two ends)
+  const between = steps > coreSteps ? share((room - ends - coreSteps) / (steps - coreSteps)) : 1;
+  const outside = ends > coreEnds ? share((room - coreEnds - coreSteps) / (ends - coreEnds)) : 1;
+  const at = (i: number, k: number) => core[i] + (full[i] - core[i]) * k;
+  let x = 0;
+  for (let i = 0; i < n; i++) {
+    x += i === 0 ? at(0, outside) : at(i - 1, between) + at(i, between);
+    out[i] = x;
+  }
+  const wide = x + at(n - 1, outside);
+  for (let i = 0; i < n; i++) out[i] -= wide / 2;
+  return wide > room ? room / wide : 1;
+}
+
+/** Where the winner's weapon comes to rest: up to the right; of two or more that stand side by side the left ones' leans left, the right ones' right, and the middle one's stands upright. */
 const REST = -Math.PI / 4;
+const REST_MIDDLE = -Math.PI / 2;
 const REST_LEFT = -1.85;
 const REST_RIGHT = -1.2;
 
@@ -259,6 +298,11 @@ export class HouseFinish {
   lastMs = -1;
   private readonly falls = new Falls();
   private readonly extent: FlHouseExtent = { long: 0, half: 0, round: false };
+  /** The survivors of a side from the left, what each takes up to its sides (whole, the body alone) and its place in the row (reused). */
+  private readonly row: FlFighter[] = [];
+  private readonly rowFull = new Float64Array(FL_MAX_SLOTS);
+  private readonly rowCore = new Float64Array(FL_MAX_SLOTS);
+  private readonly rowX = new Float64Array(FL_MAX_SLOTS);
   /** A slot's colours on their way to the ground, kept while they do not change. */
   private readonly inks: readonly FlHouseInk[] = Array.from({ length: FL_MAX_SLOTS }, () => ({ main: "", second: "" }));
   private readonly inkStep = new Float64Array(FL_MAX_SLOTS).fill(-1);
@@ -339,24 +383,38 @@ export class HouseFinish {
       if (q > 0) fr.pose[lead.slot] = this.swung(lead, REST, q);
       return;
     }
-    // side by side, by where they stood: the weapons lean out, the group in the middle
+    // side by side, by where they stood: the weapons lean out, the group in the middle; where the row is wider than the arena, closer together
     const high = round ? low : Math.max(1.5, long);
-    let wide = 0;
-    for (const f of view.fighters) if (f.alive && f.team === won) wide += 2 * this.besides(f);
-    const k = Math.max(1, Math.min(zoom, room / wide, room / ((high + low) * r)));
+    const { row, rowFull, rowCore, rowX } = this;
+    row.length = 0;
     for (const f of view.fighters) {
       if (!f.alive || f.team !== won || f.slot >= fr.dx.length) continue;
-      let i = 0;
-      let x = field.cx - wide / 2 + this.besides(f);
-      for (const g of view.fighters) {
-        if (!g.alive || g.team !== f.team || !(g.x < f.x || (g.x === f.x && g.slot < f.slot))) continue;
-        i++;
-        x += 2 * this.besides(g);
-      }
+      let i = row.length;
+      for (; i > 0 && row[i - 1].x > f.x; i--) row[i] = row[i - 1];
+      row[i] = f;
+    }
+    let wide = 0;
+    for (let i = 0; i < n; i++) {
+      rowFull[i] = this.besides(row[i]);
+      rowCore[i] = Math.min(rowFull[i], FL_HOUSE_CORE * row[i].r);
+      wide += 2 * rowFull[i];
+    }
+    let k = Math.max(1, Math.min(zoom, room / wide, room / ((high + low) * r)));
+    let down = ((high - low) / 2) * r;
+    let free = wide;
+    if (!(k > 1)) {
+      const wall = 0.96 * field.half;
+      const circle = field.kind === "circle";
+      down = Math.max(0, Math.min(down, (circle ? 0.5 * wall : wall) - low * r)); // (the bodies stay over the arena's foot)
+      free = 2 * (circle ? Math.sqrt(Math.max(0, wall * wall - (down + 0.9 * r) ** 2)) : wall);
+    }
+    k *= flHouseRow(n, rowFull, rowCore, free, rowX);
+    for (let i = 0; i < n; i++) {
+      const f = row[i];
+      fr.dx[f.slot] = f.x + (field.cx + rowX[i] - f.x) * p;
+      fr.dy[f.slot] = f.y + (field.cy + down - f.y) * p;
       const at = i - (n - 1) / 2;
-      fr.dx[f.slot] = f.x + (x - f.x) * p;
-      fr.dy[f.slot] = f.y + (field.cy + ((high - low) / 2) * r - f.y) * p;
-      if (q > 0) fr.pose[f.slot] = this.swung(f, at < 0 ? REST_LEFT : at > 0 ? REST_RIGHT : -Math.PI / 2, q);
+      if (q > 0) fr.pose[f.slot] = this.swung(f, at < 0 ? REST_LEFT : at > 0 ? REST_RIGHT : REST_MIDDLE, q);
     }
     fr.zoomK = 1 + (k - 1) * p;
   }
@@ -381,7 +439,7 @@ export class HouseFinish {
     return w.angle + flHouseSwing(w.angle, to, w.spec.kind === "sword" ? w.sweepDir : 1) * q;
   }
 
-  /** Over the floor and the tails, under all weapons and bodies: the cut and the halves of the fallen. */
+  /** Over the floor and the tails, under all weapons and bodies: the halves of the fallen, and the cut of one that fell while the fight goes on – whoever still stands flies over it. */
   drawUnder(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     if (this.falls.note(view)) this.inkStep.fill(-1);
     const last = lastFallen(view, this.lastMs);
@@ -389,18 +447,18 @@ export class HouseFinish {
       const t = fallenMs(fr, view, f, last, this.lastMs);
       if (t >= 0) this.drawHalves(ctx, fr, f, t);
     }
-  }
-
-  /** Over the bodies and the shots, under the chips and the numbers: the cuts, so that nothing in the air crosses the last one while it is held. */
-  drawOver(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    const last = lastFallen(view, this.lastMs);
     for (const f of view.fighters) {
       const t = fallenMs(fr, view, f, last, this.lastMs);
-      if (!(t >= 0) || this.falls.by[f.slot] < 0) continue;
-      const final = last >= 0 && f.koMs === view.lastKoMs;
-      // (one cut at the end, in the winner's colour; none where nobody stands to have made it)
-      if (!final || (f.slot === last && !view.doubleKo)) this.drawCut(ctx, fr, f, t, final);
+      if (t >= 0 && this.falls.by[f.slot] >= 0 && !(last >= 0 && f.koMs === view.lastKoMs)) this.drawCut(ctx, fr, f, t, false);
     }
+  }
+
+  /** Over the bodies and the shots, under the chips and the numbers: the last blow's cut, so that nothing in the air crosses it while it is held. */
+  drawOver(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+    const last = lastFallen(view, this.lastMs);
+    if (last < 0 || view.doubleKo || this.falls.by[last] < 0) return;
+    // (one cut, in the winner's colour; none where nobody stands to have made it)
+    for (const f of view.fighters) if (f.slot === last && this.lastMs < FL_HOUSE_FINISH.gone[1]) this.drawCut(ctx, fr, f, this.lastMs, true);
   }
 
   /** The cut `t` ms after the blow: flat, pointed at both ends, a bone core along it. */

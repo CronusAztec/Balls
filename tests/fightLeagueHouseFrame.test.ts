@@ -8,7 +8,10 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FightLeagueLayer, DEFAULT_FIGHT_LEAGUE_LABELS, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE_FAN, FL_HOUSE_LOST_MS, flHouseBout, flHouseCounter, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide, flHouseWinner } from "@/components/simulator/fightLeague/house";
-import { FL_HOUSE_CUT, FL_HOUSE_FINISH, FL_HOUSE_OPENING, FL_HOUSE_STILL, HouseFinish, flHouseCleared, flHouseCutReach, flHouseExtent, flHouseOpeningAngle, flHouseOpeningZoom, flHouseSwing } from "@/components/simulator/fightLeague/houseFinish";
+import { HouseBodies } from "@/components/simulator/fightLeague/houseBodies";
+import { HouseFx } from "@/components/simulator/fightLeague/houseFx";
+import { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
+import { FL_HOUSE_CORE, FL_HOUSE_CUT, FL_HOUSE_FINISH, FL_HOUSE_OPENING, FL_HOUSE_STILL, HouseFinish, flHouseCleared, flHouseCutReach, flHouseExtent, flHouseOpeningAngle, flHouseOpeningZoom, flHouseRow, flHouseSwing, flHouseThings } from "@/components/simulator/fightLeague/houseFinish";
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -19,7 +22,8 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import { FL_BLOW_CAP, flWinnerShownMs, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_HITSTOP_FACTOR } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
-import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, headStage, headSubLines, type HeadFrame } from "@/lib/recording/headBlock";
+import { FL_INTERLUDE_FINALE_MS } from "@/lib/physics/modes/fightLeagueShow";
+import { beginHead, drawHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, headStage, headSubLines, type HeadFrame } from "@/lib/recording/headBlock";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { BADGE_SWITCH_MS, badgeMetrics } from "@/lib/watermark/layout";
@@ -41,6 +45,7 @@ afterEach(() => {
   endHead();
   endHouse();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function engineOf(query: string, seed = 2): PhysicsEngine {
@@ -340,6 +345,33 @@ describe("the question", () => {
   });
 });
 
+describe("a head without its question", () => {
+  it("keeps to the same column over the arena of a wide clip, in the fight and at its end; a typed title too", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(HEAVY);
+    const [width, height] = FRAMES.wide;
+    const g = headPlace(width, height).geometry;
+    const left = (over: (head: HeadFrame) => void = () => {}) => {
+      const layer = new FightLeagueLayer();
+      layer.tall = false;
+      layer.clip = true;
+      layer.question = false;
+      const { head } = frameOf(engine, layer);
+      over(head);
+      expect(head.hookParts).toBeUndefined();
+      const ctx = fakeCanvas(width, height).ctx;
+      const rect = drawHead(ctx as unknown as CanvasRenderingContext2D, head, g);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(484 + 952 + 1e-6);
+      return rect.x;
+    };
+    expect(left()).toBeCloseTo(484, 6);
+    expect(left((head) => (head.hook = "My own words"))).toBeCloseTo(484, 6);
+    run(engine, 90, () => engine.getFightLeagueView().finished);
+    run(engine, 1);
+    expect(left()).toBeCloseTo(484, 6);
+  });
+});
+
 describe("the first frame", () => {
   it("settles the view from 1.2 to 1 in half a second, about the arena's middle; with reduced motion it stands still", () => {
     expect([-1, 0, 500, 5000].map(flHouseOpeningZoom)).toEqual([1, 1.2, 1, 1]);
@@ -550,7 +582,7 @@ describe("the last two seconds", () => {
   const standing = (view: FightLeagueView) => view.fighters.filter((f) => f.alive);
 
   /** The shapes a finish filled in world px, each with its colour: a canvas that knows its own transform. */
-  function filled(finish: HouseFinish, fr: unknown, view: FightLeagueView) {
+  function filled(finish: HouseFinish, fr: unknown, view: FightLeagueView, part: "under" | "over" | "both" = "both") {
     const out: { fill: string; points: [number, number][] }[] = [];
     let m = [1, 0, 0, 1, 0, 0];
     const stack: number[][] = [];
@@ -574,8 +606,8 @@ describe("the last two seconds", () => {
       clip: () => {},
       fill: () => void out.push({ fill: ctx.fillStyle, points }),
     };
-    finish.drawUnder(ctx as unknown as CanvasRenderingContext2D, fr as never, view);
-    finish.drawOver(ctx as unknown as CanvasRenderingContext2D, fr as never, view);
+    if (part !== "over") finish.drawUnder(ctx as unknown as CanvasRenderingContext2D, fr as never, view);
+    if (part !== "under") finish.drawOver(ctx as unknown as CanvasRenderingContext2D, fr as never, view);
     return out;
   }
   /** How near a filled shape's edge comes to a point. */
@@ -640,6 +672,39 @@ describe("the last two seconds", () => {
       }
     }
     expect(cuts).toBeGreaterThan(6);
+  });
+
+  it("draws the cut of a fighter that falls while the fight goes on under everybody who still stands, all its time, and only the last one over them", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    let early = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const engine = engineOf(`${HEAVY}&flM=ffa4`, seed);
+      const view = engine.getFightLeagueView();
+      run(engine, 120, () => view.fighters.some((f) => !f.alive));
+      const { finish } = alone();
+      const bone = (part: "under" | "over") => filled(finish, frameFor(view), view, part).filter((s) => s.fill === CLIP.bone).length;
+      const fell = view.timeMs;
+      while (!view.matchOver && view.timeMs < fell + FL_HOUSE_FINISH.cut[1] - 1) {
+        const young = view.fighters.filter((f) => !f.alive && view.timeMs - f.koMs < FL_HOUSE_FINISH.cut[1] - 1).length;
+        expect([bone("under"), bone("over")], `${seed} at ${view.timeMs - fell}`).toEqual([young, 0]);
+        early++;
+        run(engine, 1 / 60);
+      }
+      run(engine, 120, () => view.finished);
+      if (view.doubleKo || view.byTime) continue;
+      finish.lastMs = 60;
+      expect(bone("over"), String(seed)).toBe(0); // (not seen fall yet: `drawUnder()` notes it)
+      filled(finish, frameFor(view), view, "under");
+      expect(bone("over"), String(seed)).toBe(1);
+    }
+    expect(early).toBeGreaterThan(40);
+    // the layer draws what lies under before the first body, and the last blow's cut after them all
+    const engine = engineOf(`${HEAVY}&flM=ffa4`);
+    const [under, body, over] = [vi.spyOn(HouseFinish.prototype, "drawUnder"), vi.spyOn(HouseBodies.prototype, "drawFighter"), vi.spyOn(HouseFinish.prototype, "drawOver")];
+    frameOf(engine);
+    expect(body).toHaveBeenCalledTimes(4);
+    expect(under.mock.invocationCallOrder[0]).toBeLessThan(body.mock.invocationCallOrder[0]);
+    expect(over.mock.invocationCallOrder[0]).toBeGreaterThan(body.mock.invocationCallOrder[3]);
   });
 
   it("holds the loser whole for 200 ms, then two halves that turn grey and are gone by 1100", { timeout: 60_000 }, () => {
@@ -713,6 +778,98 @@ describe("the last two seconds", () => {
       expect(Math.cos(from + way * dir + Math.PI / 4)).toBeCloseTo(1, 6);
     }
     expect(flHouseExtent({ weapons: [], reachK: 1, sizeK: 1, form: 1 }).long).toBeGreaterThan(1);
+  });
+
+  it("sets a row closer together where it is wider than its room: the weapons over each other, then over the walls, the bodies never", () => {
+    const lay = (full: number[], core: number[], room: number) => {
+      const out = new Float64Array(6);
+      const k = flHouseRow(full.length, full, core, room, out);
+      return { k, at: [...out.slice(0, full.length)] };
+    };
+    // room for all: each beside the next, the row's middle in the middle
+    expect(lay([10, 20, 10], [5, 5, 5], 80)).toEqual({ k: 1, at: [-30, 0, 30] });
+    // too narrow: the steps shrink and the ends stay whole, then the ends too, then the row is seen smaller
+    expect(lay([10, 20, 10], [5, 5, 5], 60)).toEqual({ k: 1, at: [-20, 0, 20] });
+    expect(lay([10, 20, 10], [5, 5, 5], 35)).toEqual({ k: 1, at: [-10, 0, 10] });
+    expect(lay([10, 20, 10], [5, 5, 5], 15)).toEqual({ k: 0.5, at: [-10, 0, 10] });
+    for (let i = 0; i < 300; i++) {
+      const n = 2 + (i % 4);
+      const core = Array.from({ length: n }, (_, j) => 4 + ((i * 7 + j * 5) % 6));
+      const full = core.map((c, j) => c + ((i * 3 + j * 11) % 23));
+      const room = 20 + ((i * 13) % 160);
+      const { k, at } = lay(full, core, room);
+      for (let j = 0; j < n; j++) {
+        expect(k * (Math.abs(at[j]) + core[j]), `${i} ${j}`).toBeLessThanOrEqual(room / 2 + 1e-9);
+        if (j > 0) expect(at[j] - at[j - 1], `${i} ${j}`).toBeGreaterThanOrEqual(core[j] + core[j - 1] - 1e-9);
+      }
+    }
+  });
+
+  it("stands every surviving team whole in the arena, crests and all: two and three of the whole roster, full-grown weapons, ordinary and large balls, both arenas", { timeout: 60_000 }, () => {
+    let wide = 0;
+    let n = 0;
+    for (const arena of ["", "&flA=circle"]) {
+      for (const size of [10, 22]) {
+        for (let i = 0; i < 74; i++) {
+          const ids = Array.from({ length: 6 }, (_, k) => FL_ROSTER[(i * 6 + k * 37 + size) % FL_ROSTER.length].id);
+          const engine = engineOf(`${HEAVY}&flM=3v3&r=${size}${arena}&${ids.map((id, k) => `fl${k + 1}=${id}`).join("&")}`, i + 1);
+          const view = engine.getFightLeagueView();
+          const field = view.field!;
+          const team = i % 2;
+          // (the last blow has just been struck: the side that stands, at its weapons' last form, wherever its fighters were)
+          Object.assign(view, { matchOver: true, finished: true, winnerTeam: team });
+          Object.assign(view.show, { champion: team });
+          view.fighters.forEach((f, k) => Object.assign(f, { alive: f.team === team && !(i % 5 === 0 && k % 3 === 0), form: 3, reachK: 1.3, sizeK: 2.08, x: field.cx + (((i * 31 + k * 57) % 100) / 50 - 1) * 0.8 * field.half }));
+          const { finish } = alone();
+          const fr = { ...frameFor(view), zoomK: 1, zoomX: 0, zoomY: 0, dx: new Float64Array(6), dy: new Float64Array(6), pose: new Float64Array(6).fill(NaN), grey: new Float64Array(6) };
+          finish.lastMs = 1400;
+          finish.pose(fr as never, view);
+          const row = standing(view).sort((a, b) => a.x - b.x || a.slot - b.slot);
+          let last = -Infinity;
+          for (const f of row) {
+            const x = fr.zoomX + (fr.dx[f.slot] - fr.zoomX) * fr.zoomK - field.cx;
+            const y = fr.zoomY + (fr.dy[f.slot] - fr.zoomY) * fr.zoomK - field.cy;
+            const r = f.r * fr.zoomK;
+            const at = `${row.map((g) => g.row.name).join(" + ")} at ${size}${arena}`;
+            if (arena) expect(Math.hypot(x, y) + r, at).toBeLessThanOrEqual(field.half);
+            else expect(Math.max(Math.abs(x) + FL_HOUSE_CORE * r, Math.abs(y) + 1.07 * r), at).toBeLessThanOrEqual(field.half);
+            expect(x - last, at).toBeGreaterThanOrEqual(r); // (in the order they stood in, no disc on another)
+            last = x + r;
+          }
+          if (fr.zoomK <= 1) wide++;
+          n++;
+        }
+      }
+    }
+    expect(n).toBe(296);
+    expect(wide).toBeGreaterThan(30); // (the rows that did not fit)
+  });
+
+  it("leaves the winner alone: what stands and rolls about in the arena goes with the cracks, under either rules", { timeout: 60_000 }, () => {
+    const [from, to] = FL_HOUSE_FINISH.things;
+    expect([[false, 900], [true, 0], [true, from], [true, (from + to) / 2], [true, to], [true, 5000]].map(([matchOver, ms]) => flHouseThings({ matchOver } as never, ms as number))).toEqual([1, 1, 1, 0.5, 0, 0]);
+    vi.stubGlobal("document", fakeDocument());
+    const alphas: number[] = [];
+    vi.spyOn(HouseProjectiles.prototype, "drawUnder").mockImplementation((ctx) => void alphas.push(ctx.globalAlpha));
+    for (const query of [START, HEAVY]) {
+      const engine = engineOf(`${query}&fl1=thor&fl2=loki`);
+      const view = engine.getFightLeagueView();
+      run(engine, 3);
+      for (const still of [false, true]) {
+        alphas.length = 0;
+        frameOf(engine, new FightLeagueLayer(), { reducedMotion: still });
+        expect(alphas, query).toEqual([1]);
+      }
+      run(engine, 120, () => view.finished);
+      const struck = view.lastKoMs;
+      for (const ms of [100, 360, 540, 1900]) {
+        run(engine, 5, () => view.timeMs >= struck + ms - 1);
+        alphas.length = 0;
+        const { layer } = frameOf(engine);
+        expect(alphas, `${query} ${ms}`).toEqual(ms > to ? [] : [expect.closeTo(flHouseThings(view, view.timeMs - struck), 6)]);
+        if (ms > to) expect(layer.projectilesDrawn).toBe(0);
+      }
+    }
   });
 
   it("runs on the stop's own clock while the simulation all but stands still in it", { timeout: 60_000 }, () => {
@@ -839,6 +996,9 @@ describe("a series, a bracket and a boss run", () => {
 
   it("counts from the first win of a series and from nought beaten by a boss, and answers the boss's question", { timeout: 60_000 }, () => {
     const at = (s: object) => flHouseCounter({ fighters: [], match: "1v1", show: s } as never, { won: "won" });
+    // (a win counts from its blow on, not from the next bout; a draw before a rematch does not)
+    const between = (s: object, over: object = {}) => flHouseCounter({ fighters: [], match: "1v1", matchOver: true, finished: false, show: s, ...over } as never, { won: "won" })?.value;
+    expect([between(show("boss")), between(show("boss", { wave: 3 })), between(show("boss", { wave: 3, rematchNext: true })), between(show("boss", { wave: 4, champion: 0 }), { finished: true })]).toEqual(["1", "3", "2", "4"]);
     expect([at(show("series")), at(show("series", { score: [0, 1] }))]).toEqual([null, { value: "0 : 1", label: "won" }]);
     expect([at(show("boss")), at(show("boss", { wave: 3 })), at(show("boss", { wave: 4, champion: 0 }))]).toEqual([{ value: "0" }, { value: "2" }, { value: "4" }]);
     vi.stubGlobal("document", fakeDocument());
@@ -852,6 +1012,7 @@ describe("a series, a bracket and a boss run", () => {
           const { head } = frameOf(engine, layer);
           expect(head.verdict).toBeNull();
           if (view.matchOver) expect(inside(layer).fr.zoomK).toBe(1); // (the full finish is the last match's)
+          if (view.show.kind === "boss" && !view.finished) expect(head.counter, `${format} ${seed} ${i}`).toMatchObject({ value: String(view.show.wins[0]) });
           run(engine, 0.7, () => view.finished);
         }
         expect(view.finished, `${format} ${seed}`).toBe(true);
@@ -866,6 +1027,29 @@ describe("a series, a bracket and a boss run", () => {
       }
     }
     expect([...seen].sort()).toEqual(["boss", "bracket", "series"]);
+  });
+
+  it("goes from bout to bout without a wait where the link has no card (flCard 0), the arena cleared, the boss healed", { timeout: 60_000 }, () => {
+    for (const format of ["flM=boss&flBw=3", "flM=bracket&flBr=4"]) {
+      const engine = engineOf(`${HEAVY}&${format}&flHp=40&flCard=0`);
+      const view = engine.getFightLeagueView();
+      let bouts = 0;
+      while (!view.finished && view.timeMs < 200_000) {
+        run(engine, 120, () => view.matchOver);
+        if (view.finished) break;
+        const [over, serial, hp] = [view.finishMs, view.matchSerial, view.show.bossHp];
+        let cleared = 0;
+        while (view.matchSerial === serial) {
+          cleared = flHouseCleared(view);
+          run(engine, 1 / 60);
+        }
+        expect(cleared, format).toBeGreaterThan(0.85);
+        expect(view.show.matchStartMs - over, format).toBeLessThanOrEqual(FL_INTERLUDE_FINALE_MS + STEP + 1e-6);
+        if (view.show.kind === "boss") expect(view.show.bossHp).toBeGreaterThan(hp);
+        bouts++;
+      }
+      expect(bouts, format).toBeGreaterThan(0);
+    }
   });
 
   it("shows the last ten seconds of a clock as the number, then the verdict at the cap", { timeout: 60_000 }, () => {
@@ -901,8 +1085,28 @@ describe("the painters' rules", () => {
     expect(a.chrome.ctx.calls.length).toBeLessThan(80);
   });
 
+  it("writes no name over the arena, in no format, unless the link asks for the tags", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const tag = vi.spyOn(HouseBodies.prototype, "drawTag");
+    for (const query of [START, HEAVY]) {
+      for (const match of ["1v1", "2v2", "ffa3", "ffa4", "3v3"]) {
+        const engine = engineOf(`${query}&flM=${match}`);
+        run(engine, 2);
+        const { view, world } = frameOf(engine);
+        const names = view.fighters.flatMap((f) => [f.row.name, f.row.short ?? f.row.name].map((w) => w.toLowerCase()));
+        const said = world.ctx.calls.filter((c) => /Text$/.test(c.name)).map((c) => String(c.args[0]).toLowerCase());
+        expect(said.filter((w) => names.includes(w)), `${query} ${match}`).toEqual([]);
+        expect(tag, `${query} ${match}`).not.toHaveBeenCalled();
+      }
+    }
+    const { view } = frameOf(engineOf(`${HEAVY}&flM=2v2&flTg=on`));
+    expect(tag).toHaveBeenCalledTimes(view.fighters.length);
+  });
+
   it("draws no card, no count and no word over the arena under either rules, from the first frame to the last", { timeout: 60_000 }, () => {
     vi.stubGlobal("document", fakeDocument());
+    // (the ability's name has its own place under the arena: the layout's first test, and tests/fightLeagueHouseFx.test.ts)
+    vi.spyOn(HouseFx.prototype, "drawAbilityWord").mockImplementation(() => {});
     for (const query of [START, HEAVY]) {
       const engine = engineOf(query);
       const layer = new FightLeagueLayer();
