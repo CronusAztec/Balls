@@ -6,6 +6,8 @@ import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_SH
 import type { PhysicsConfig } from "@/lib/physics/types";
 import { defaultSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
+import { outcomeContextOfSettings } from "@/lib/simulation/outcomeContext";
+import { availableOutcomes } from "@/lib/simulation/outcomes";
 
 /*
  * --- heavy-rules --- How a fight plays under the heavy rules (`flRules: "heavy"`, fightLeagueRules2.ts): a hurt fighter's weapon
@@ -37,12 +39,14 @@ function step(engine: PhysicsEngine, n = 1) {
 type Rules = { hit(ctx: unknown, attacker: FlFighter, target: FlFighter, damage: number, dx: number, dy: number, kb: number, sound: string, opts: Record<string, unknown>): number; ctxRef: unknown };
 const rulesOf = (engine: PhysicsEngine) => Object.values(engine as unknown as Record<string, unknown>).find((v): v is Rules => v instanceof FightLeagueMode) as Rules;
 /** A blow of `base` (before every factor) from `a` on `b`; what it took. */
-function strike(engine: PhysicsEngine, a: FlFighter, b: FlFighter, base: number, weapon = -1): number {
+function strike(engine: PhysicsEngine, a: FlFighter, b: FlFighter, base: number, weapon = -1, opts: Record<string, unknown> = {}): number {
   const mode = rulesOf(engine);
   const before = b.hp;
-  mode.hit(mode.ctxRef, a, b, base, 1, 0, 0, "blunt", { ignoreIframes: true, unblockable: true, weapon });
+  mode.hit(mode.ctxRef, a, b, base, 1, 0, 0, "blunt", { ignoreIframes: true, unblockable: true, weapon, ...opts });
   return before - b.hp;
 }
+/** A shot of `a` that was in the air already: it lands on `b` also when `a` fell in the meantime (nothing else of a fallen fighter does). */
+const shot = (engine: PhysicsEngine, a: FlFighter, b: FlFighter, base: number) => strike(engine, a, b, base, -1, { projectile: engine.getFightLeagueView().projectiles[0] });
 /** Takes `share` of its full health from `b`, exactly. */
 const hurt = (engine: PhysicsEngine, a: FlFighter, b: FlFighter, share: number) => {
   const probe = strike(engine, a, b, 1e-6);
@@ -260,5 +264,96 @@ describe("heavy rules: fewer, heavier blows", () => {
     }
     expect(factors[1]).toBeGreaterThan(0);
     expect(factors[0]).toBeCloseTo(factors[1], 6);
+  });
+});
+
+describe("heavy rules: somebody always wins", () => {
+  /** Lets the pair strike each other down in one step: A fells B, and the shot of B that was already on its way lands after. */
+  const trade = (engine: PhysicsEngine, view: FightLeagueView, first: number, second: number) => {
+    strike(engine, view.fighters[first], view.fighters[second], 10_000);
+    shot(engine, view.fighters[second], view.fighters[first], 10_000);
+    step(engine);
+  };
+
+  it("never both: the side that struck first keeps its last point and wins, from either slot", () => {
+    for (const [first, second] of [[0, 1], [1, 0]]) {
+      const { engine, view } = fight();
+      step(engine, 6);
+      trade(engine, view, first, second);
+      expect([view.fighters[first].hp, view.fighters[second].alive]).toEqual([1, false]);
+      expect([view.doubleKo, view.winnerTeam, view.rigAbsorbed]).toEqual([false, first, 0]);
+      const classic = fight({ classic: true });
+      step(classic.engine, 6);
+      trade(classic.engine, classic.view, first, second);
+      expect([classic.view.doubleKo, classic.view.winnerTeam]).toEqual([true, -1]);
+    }
+  });
+
+  it("keeps what is left when that is less than a point, and spares nobody while a foe still stands", () => {
+    const { engine, view } = fight();
+    step(engine, 6);
+    const [a, b] = view.fighters;
+    a.hp = 0.4;
+    strike(engine, a, b, 10_000);
+    shot(engine, b, a, 10_000);
+    expect(a.hp).toBe(0.4);
+    // four ways: the last two fall together, the others are down already – and while a third stands, both may fall
+    const four = fight({ match: "ffa4", fighters: ["thor", "loki", "hulk", "ironman"], hp: 170 });
+    step(four.engine, 6);
+    const f = four.view.fighters;
+    strike(four.engine, f[0], f[1], 10_000);
+    strike(four.engine, f[2], f[0], 10_000);
+    expect([f[0].hp > 0, f[1].hp > 0]).toEqual([false, false]);
+    step(four.engine);
+    strike(four.engine, f[2], f[3], 10_000);
+    shot(four.engine, f[3], f[2], 10_000);
+    expect([f[2].hp, f[3].hp > 0]).toEqual([1, false]);
+    step(four.engine);
+    expect([four.view.winnerTeam, four.view.doubleKo]).toEqual([2, false]);
+    // teams: a fighter whose partner stands falls as any other
+    const teams = fight({ match: "2v2", fighters: ["thor", "loki", "hulk", "ironman"], hp: 170 });
+    step(teams.engine, 6);
+    const t = teams.view.fighters;
+    strike(teams.engine, t[0], t[2], 10_000);
+    strike(teams.engine, t[1], t[3], 10_000);
+    shot(teams.engine, t[2], t[0], 10_000);
+    expect(t[0].hp).toBeLessThanOrEqual(0);
+    shot(teams.engine, t[3], t[1], 10_000);
+    expect(t[1].hp).toBe(1);
+  });
+
+  it("offers neither a double KO nor an upset in Find, and the rest as before", () => {
+    const s = defaultSettings("fightLeague");
+    const classic = availableOutcomes("fightLeague", outcomeContextOfSettings(s));
+    const heavy = availableOutcomes("fightLeague", outcomeContextOfSettings({ ...s, flRules: "heavy" }));
+    expect(classic).toEqual(expect.arrayContaining(["double-ko", "upset"]));
+    expect(heavy).toEqual(classic.filter((o) => o !== "double-ko" && o !== "upset"));
+    // (a mode that is no fight never reads the setting; a classic fight's context is the very one it was)
+    expect(outcomeContextOfSettings({ ...defaultSettings("classic"), flRules: "heavy" })).not.toHaveProperty("flHeavy");
+    expect(outcomeContextOfSettings(s)).not.toHaveProperty("flHeavy");
+  });
+
+  it("shows no win chance and names no upset: the ratings are the classic rules'", () => {
+    expect(fight({ odds: true, classic: true }).view.story.oddsShown).toBe(true);
+    const { engine, view } = fight({ odds: true });
+    expect(view.story.oddsShown).toBe(false);
+    while (!view.finished && view.timeMs < 70_000) step(engine);
+    expect([view.finished, view.story.upset]).toEqual([true, false]);
+  });
+
+  it("keeps the forced winner's word: every side, in a duel, teams, four ways and a series", { timeout: 120_000 }, () => {
+    const formats: { fl: Partial<FightLeagueSettings>; sides: number }[] = [
+      { fl: { fighters: ["mario", "sonic", "random", "random"] }, sides: 2 },
+      { fl: { match: "2v2", hp: 170 }, sides: 2 },
+      { fl: { match: "ffa4", hp: 170 }, sides: 4 },
+      { fl: { bestOf: 3, hp: 70 }, sides: 2 },
+    ];
+    for (const { fl, sides } of formats)
+      for (let side = 0; side < sides; side++)
+        for (let seed = 1; seed <= 4; seed++) {
+          const { engine, view } = fight(fl, seed, { forcedWinner: side });
+          while (!view.finished && view.timeMs < 150_000) step(engine);
+          expect([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, view.finished, view.winnerTeam, view.doubleKo]).toEqual([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, true, side, false]);
+        }
   });
 });

@@ -24,7 +24,7 @@ import {
   type FlConference,
 } from "./fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the finale's time warp (pure visual maths; the rules never read it)
-import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAUNCH_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt } from "./fightLeagueRules2"; // --- heavy-rules ---
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAST_HP, FL2_LAUNCH_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt } from "./fightLeagueRules2"; // --- heavy-rules ---
 import { FL_COMBO_MS, FL_DAMAGE_MERGE_MS, FL_FINALE_BANNER_MS, FL_FINALE_MS, FL_IMPACT_DAMAGE, FL_IMPACT_GAP_MS, flFinaleScale } from "./fightLeagueFx";
 // --- fl-heavy --- (Stop The World) the heavy hits' tiers and the lead turn's thresholds (visual only: EV_HEAVY, EV_TURN and the cues)
 import { FL_CRIT_FRAC, FL_TURN_FRAC, FL_TURN_GAP_MS } from "./fightLeagueFx";
@@ -3500,7 +3500,7 @@ export class FightLeagueMode implements GameMode {
     st.chances = odds.chances;
     // a boss's numbers are no rating's: its chance is an estimate
     st.est = odds.est || v.show.kind === "boss";
-    st.oddsShown = v.settings.odds && !handicapped;
+    st.oddsShown = v.settings.odds && !handicapped && v.rules !== "heavy"; // --- heavy-rules --- (the ratings are the classic rules': no win chance of theirs is a fact here)
     st.handicapped = handicapped;
   }
 
@@ -6165,6 +6165,7 @@ export class FightLeagueMode implements GameMode {
     if (!(amount > 0)) return HIT_NONE;
     const before = target.hp;
     target.hp -= amount;
+    this.holdLastSide(target, before); // --- heavy-rules --- (before the rig's backstop: no double KO there)
     this.absorbLethal(target, before);
     this.growWeapon(target, now); // --- heavy-rules ---
     // --- fl-overhaul --- (Stage 5) the story: how the hit landed (a KO's finisher) – a giant hit is its ability's, a deflected shot a reflection
@@ -6224,6 +6225,7 @@ export class FightLeagueMode implements GameMode {
       const back = amount * target.reflectFrac;
       const had = attacker.hp;
       attacker.hp -= back;
+      this.holdLastSide(attacker, had); // --- heavy-rules ---
       this.absorbLethal(attacker, had);
       this.growWeapon(attacker, now); // --- heavy-rules ---
       attacker.lastVia = FL_VIA_REFLECT; // --- fl-overhaul --- (Stage 5) the story's finisher: damage reflected back
@@ -6336,6 +6338,17 @@ export class FightLeagueMode implements GameMode {
     if (step < f.form) return;
     this.setForm(f, step);
     f.formMs = now;
+  }
+
+  /**
+   * --- heavy-rules --- No double KO: after `f`'s health dropped from `before`, the last fighter of its side keeps its last point
+   * when no foe is left standing – the blow that felled the other side came first, and it won. Checked before the rig's backstop,
+   * whose count (`rigAbsorbed`) stays the rig's own.
+   */
+  private holdLastSide(f: FlFighter, before: number) {
+    if (this.view.rules !== "heavy" || f.hp > 0 || !(before > 0) || !this.lastOfTeam(f)) return;
+    for (const o of this.view.fighters) if (o.team !== f.team && o.alive && o.hp > 0) return;
+    f.hp = Math.min(before, FL2_LAST_HP);
   }
 
   /**
@@ -7486,7 +7499,7 @@ export class FightLeagueMode implements GameMode {
     st.winnerHpFrac = max > 0 ? hp / max : 0;
     st.perfect = perfect;
     st.clutch = !perfect && max > 0 && st.winnerHpFrac <= FL_CLUTCH_FRAC + 1e-9;
-    st.upset = !st.handicapped && (st.chances[winnerTeam] ?? 1) < FL_UNDERDOG - 1e-9;
+    st.upset = v.rules !== "heavy" /* --- heavy-rules --- (as the win chance) */ && !st.handicapped && (st.chances[winnerTeam] ?? 1) < FL_UNDERDOG - 1e-9;
     st.comeback = (st.deficit[winnerTeam] ?? 0) >= FL_COMEBACK_DEFICIT - 1e-9;
     st.tags = flStoryTags(st);
   }
