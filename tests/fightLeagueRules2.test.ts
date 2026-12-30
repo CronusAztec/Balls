@@ -343,19 +343,24 @@ describe("heavy rules: somebody always wins", () => {
     expect([view.finished, view.story.upset]).toEqual([true, false]);
   });
 
-  it("keeps the forced winner's word: every side, in a duel, teams, four ways and a series", { timeout: 120_000 }, () => {
+  it("keeps the forced winner's word: every side, in a duel, teams, four ways, a series, a bracket and a boss run", { timeout: 120_000 }, () => {
     const formats: { fl: Partial<FightLeagueSettings>; sides: number }[] = [
       { fl: { fighters: ["mario", "sonic", "random", "random"] }, sides: 2 },
       { fl: { match: "2v2", hp: 170 }, sides: 2 },
       { fl: { match: "ffa4", hp: 170 }, sides: 4 },
       { fl: { bestOf: 3, hp: 70 }, sides: 2 },
+      { fl: { match: "bracket", bracketSize: 4, hp: 40, fighters: ["thor", "loki", "hulk", "ironman"] }, sides: 4 },
+      { fl: { match: "boss", bossWaves: 3, hp: 60 }, sides: 2 },
     ];
     for (const { fl, sides } of formats)
       for (let side = 0; side < sides; side++)
         for (let seed = 1; seed <= 4; seed++) {
           const { engine, view } = fight(fl, seed, { forcedWinner: side });
           while (!view.finished && view.timeMs < 150_000) step(engine);
-          expect([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, view.finished, view.winnerTeam, view.doubleKo]).toEqual([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, true, side, false]);
+          // (a show's winner is its own: a bracket's champion by the slot it was entered from, a boss run's 0 the boss, 1 the challengers)
+          const { kind, entrants, champion, winnerSide } = view.show;
+          const won = kind === "bracket" ? [entrants[champion]?.slot, winnerSide] : kind === "boss" ? [champion, winnerSide] : [view.winnerTeam, winnerSide];
+          expect([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, view.finished, ...won, view.doubleKo]).toEqual([fl.match ?? "1v1", fl.bestOf ?? 1, side, seed, true, side, side, false]);
         }
   });
 });
