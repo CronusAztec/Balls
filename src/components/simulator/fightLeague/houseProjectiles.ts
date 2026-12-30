@@ -26,7 +26,7 @@ import { CLIP, clipMix } from "@/lib/clipLook";
 import { FL_MAX_SLOTS, PK_BOMB, PK_HAMMER, PK_SHIELD, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
 import type { FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import type { FlFrame } from "./frame";
-import { designPx } from "./houseFx";
+import { FULL_BEAM, decided, designPx, fullShape } from "./houseFx";
 import type { HouseBodies } from "./houseBodies";
 import { shapeOf, type FlProjectilesPainter } from "./projectiles";
 import { TWO_PI } from "./sprites";
@@ -517,9 +517,11 @@ export class HouseProjectiles {
     for (const p of view.projectiles) {
       if (p.active && p.kind === PK_BOMB && fr.now >= p.born && view.fighters[p.owner]) landing(ctx, p, this.tones[p.owner][MAIN], view.field ? designPx(view.field) : 1, fr.now);
     }
-    this.old.drawFireRings(ctx, fr, view);
     this.old.drawTasks(ctx, fr, view);
-    this.old.drawBeams(ctx, fr, view);
+    if (!decided(fr, view)) {
+      drawFlames(ctx, this, fr, view);
+      drawBeams(ctx, fr, view);
+    }
     this.old.drawMinions(ctx, fr, view);
     this.old.drawWalls(ctx, fr, view);
   }
@@ -546,6 +548,37 @@ export class HouseProjectiles {
     }
     return n;
   }
+}
+
+/** What a ring of fire is made of: the object, its size in radii of its owner, how far it reaches outwards in its own size. */
+const FLAMES = { shape: "flames", size: 0.34, out: 1.35 } as const;
+const KICKS = { shape: "kicks", size: 0.36, out: 0.85 } as const;
+const BLADES = { shape: "dagger", size: 0.3, out: 1.3 } as const;
+/** The ring turns a radian in this time (ms). */
+const FLAME_TURN_MS = 320;
+
+/** A straight bar from (`x0`, `y0`), pointed there, `w` wide at the other end, with a bone core; `colour` null: the core alone. */
+function bar(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, w: number, colour: string | null): void {
+  const l = Math.hypot(x1 - x0, y1 - y0);
+  if (!(l > 0) || !(w > 0)) return;
+  const ux = (x1 - x0) / l;
+  const uy = (y1 - y0) / l;
+  if (colour) barPart(ctx, x0, y0, ux, uy, l, Math.min(0.7 * w, l), 0.2 * w, 0.5 * w, colour);
+  barPart(ctx, x0, y0, ux, uy, l, Math.min(w, l), 0.1 * w, 0.22 * w, CLIP.bone);
+}
+
+/** One tone of it: from half its width `a` at the start to `b` from `n` on. */
+function barPart(ctx: CanvasRenderingContext2D, x: number, y: number, ux: number, uy: number, l: number, n: number, a: number, b: number, colour: string): void {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(x + uy * a, y - ux * a);
+  ctx.lineTo(x + ux * n + uy * b, y + uy * n - ux * b);
+  ctx.lineTo(x + ux * l + uy * b, y + uy * l - ux * b);
+  ctx.lineTo(x + ux * l - uy * b, y + uy * l + ux * b);
+  ctx.lineTo(x + ux * n - uy * b, y + uy * n + ux * b);
+  ctx.lineTo(x - uy * a, y + ux * a);
+  ctx.closePath();
+  ctx.fill();
 }
 
 /** The flat wedge behind a shot, in its owner's colour 45 % to the ground. */
@@ -586,4 +619,39 @@ function landing(ctx: CanvasRenderingContext2D, p: FlProjectile, colour: string,
   ctx.arc(p.x, p.y, 1.2 * p.r, 0, TWO_PI);
   ctx.fill();
   ctx.restore();
+}
+
+/** Six flat flames round a fighter – the kicks and the blades of a ring made of those –, their outer edge where the ring stops hurting. */
+function drawFlames(ctx: CanvasRenderingContext2D, shots: HouseProjectiles, fr: FlFrame, view: FightLeagueView): void {
+  for (const f of view.fighters) {
+    if (!f.alive || !(fr.now < f.fireRingUntil)) continue;
+    const kind = f.fireRingShape === "flames" ? FLAMES : f.fireRingShape === "kicks" ? KICKS : BLADES;
+    const s = kind.size * f.r;
+    const d = f.fireRingRadius - kind.out * s;
+    const turn = fr.still ? 0 : fr.now / FLAME_TURN_MS;
+    for (let i = 0; i < 6; i++) {
+      const a = turn + (i * TWO_PI) / 6;
+      shots.drawShape(ctx, kind.shape, s, "", f, fr.x(f) + d * Math.cos(a), fr.y(f) + d * Math.sin(a), a + Math.PI / 2, 1);
+    }
+  }
+}
+
+/** The beams, as thick as they hurt: a straight bar with a bone core, the core alone while another shape has the arena; and the thin bar of a drain, to the fighter it feeds on. */
+function drawBeams(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+  const px = view.field ? designPx(view.field) : 1;
+  const full = fullShape(fr, view);
+  for (let i = 0; i < view.beams.length; i++) {
+    const b = view.beams[i];
+    if (!b.active || !view.fighters[b.owner] || !(fr.now >= b.born)) continue;
+    // (out in 60 ms, thin to nothing in its last 80)
+    const out = fr.still ? 1 : Math.min(1, 0.4 + (fr.now - b.born) / 100);
+    const w = Math.max(b.ability ? 14 * px : 9 * px, b.width) * (fr.still ? 1 : Math.min(1, Math.max(0, (b.until - fr.now) / 80)));
+    const main = b.ability && full !== FULL_BEAM + i ? null : fr.inks[b.owner].main;
+    bar(ctx, b.x0, b.y0, b.x0 + (b.x1 - b.x0) * out, b.y0 + (b.y1 - b.y0) * out, w, main);
+  }
+  for (const f of view.fighters) {
+    const t = view.fighters[f.targetSlot];
+    if (!f.alive || !(fr.now < f.drainUntil) || !t?.alive || t.team === f.team) continue;
+    bar(ctx, fr.x(t), fr.y(t), fr.x(f), fr.y(f), 14 * px, fr.inks[f.slot].main);
+  }
 }

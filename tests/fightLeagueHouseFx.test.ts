@@ -9,13 +9,13 @@ import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import type { FlFrame } from "@/components/simulator/fightLeague/frame";
-import { HOUSE_BEND, HOUSE_CHIP_MS, HOUSE_CRACKS, HOUSE_NUMBER_MS, HOUSE_WEDGE_MS, designPx, houseNumberPx, houseNumberText, type HouseFx } from "@/components/simulator/fightLeague/houseFx";
+import { HOUSE_BEND, HOUSE_CAST_MS, HOUSE_CHIP_MS, HOUSE_CRACKS, HOUSE_NUMBER_MS, HOUSE_WEDGE_MS, HOUSE_WORD_MS, designPx, houseNumberPx, houseNumberText, type HouseFx } from "@/components/simulator/fightLeague/houseFx";
 import type { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { CLIP, clipMix } from "@/lib/clipLook";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
-import { EV_BLOCK, EV_CLASH, EV_POP, EV_RIM, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, PK_ABILITY, PK_BOMB, PK_CARD, PK_HAMMER, PK_SHOT, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
+import { EV_BLINK, EV_BLOCK, EV_CAST, EV_CLASH, EV_LIGHTNING, EV_POP, EV_RIM, EV_SHOCK, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, PK_ABILITY, PK_BOMB, PK_CARD, PK_HAMMER, PK_SHOT, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
 import { FL_SHAPES, FL_SUMMON_SHAPES, type FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
@@ -96,6 +96,11 @@ function recorder(): { ctx: FakeContext; g: CanvasRenderingContext2D; drawn: Dra
   wrap("fill", () => note("fill", ctx.fillStyle));
   wrap("stroke", () => note("stroke", ctx.strokeStyle));
   wrap("drawImage", () => note("image", ""));
+  wrap("fillRect", (x: number, y: number, w: number, h: number) => {
+    points = [at(x, y), at(x + w, y + h)];
+    shapes = 1;
+    note("fill", ctx.fillStyle);
+  });
   wrap("fillText", (text: string) => note("text", ctx.fillStyle, text));
   wrap("strokeText", (text: string) => note("edge", ctx.strokeStyle, text));
   return { ctx, g: ctx as unknown as CanvasRenderingContext2D, drawn };
@@ -113,6 +118,9 @@ const step = (engine: PhysicsEngine) => {
   engine.consumeSoundEvents();
 };
 
+/** Where the abilities' names stand in these tests (screen px). */
+const WORD_BOX = { cx: 225, y: 480, px: 24, w: 160 };
+
 /** A heavy fight stopped 0.9 s in with nothing on its rings: a stage for blows of the test's own. */
 function stage(query = HEAVY, still = false) {
   vi.stubGlobal("document", fakeDocument());
@@ -126,7 +134,7 @@ function stage(query = HEAVY, still = false) {
   const inner = layer as unknown as Inner;
   const opts = options({ reducedMotion: still });
   /** The painters' part of the frame `ms` on. */
-  const at = (ms: number, part: "drawFloor" | "drawChips" | "drawNumbers") => {
+  const at = (ms: number, part: "drawFloor" | "drawSigns" | "drawChips" | "drawNumbers" | "drawUnder" | "word") => {
     const real = view.timeMs;
     view.timeMs = real + ms;
     beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
@@ -134,6 +142,8 @@ function stage(query = HEAVY, still = false) {
     inner.begin(view, opts);
     const rec = recorder();
     if (part === "drawNumbers") inner.houseFx.drawNumbers(rec.g, inner.fr, view, opts.labels);
+    else if (part === "drawUnder") inner.houseShots.drawUnder(rec.g, inner.fr, view);
+    else if (part === "word") inner.houseFx.drawAbilityWord(rec.g, inner.fr, view, WORD_BOX);
     else inner.houseFx[part](rec.g, inner.fr, view);
     endHouse();
     view.timeMs = real;
@@ -554,6 +564,229 @@ describe("the shots in the house look", () => {
       expect(closing.length).toBe(2);
       expect(closing[1].points[1][0] - 260).toBeCloseTo((40 + 6) / 2, 5);
     }
+  });
+});
+
+describe("an ability", () => {
+  const strokes = (drawn: Drawn[]) => drawn.filter((d) => d.kind === "stroke");
+  /** A stroked circle's or a point set's middle and half width. */
+  const span = (d: Drawn) => {
+    const xs = d.points.map((p) => p[0]);
+    const ys = d.points.map((p) => p[1]);
+    return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, r: (Math.max(...xs) - Math.min(...xs)) / 2, top: Math.min(...ys), bottom: Math.max(...ys) };
+  };
+  /** The stage with both fighters where the test wants them and nothing that runs on them. */
+  const quiet = (still = false, query = HEAVY) => {
+    const s = stage(query, still);
+    const field = s.view.field!;
+    s.view.fighters.forEach((f, i) => Object.assign(f, { x: field.cx + (i ? 1 : -1) * 0.4 * field.half, y: field.cy + 0.3 * field.half, telegraphUntil: -1, frozenUntil: -Infinity, heldBy: -1, pinUntil: -Infinity }));
+    return { ...s, field, px: designPx(field), a: s.view.fighters[0], b: s.view.fighters[1], now: s.view.timeMs };
+  };
+  const beam = (s: ReturnType<typeof quiet>, more: Record<string, unknown> = {}) => {
+    const b = s.view.beams.find((v) => !v.active)!;
+    return Object.assign(b, { active: true, owner: 0, team: s.a.team, ability: true, born: s.now, until: s.now + 1000, width: 40 * s.px, x0: s.a.x, y0: s.a.y, x1: s.field.cx + s.field.half, y1: s.a.y }, more);
+  };
+
+  it("closes a ring on its caster over the last 300 ms before it comes, in the caster's colour", () => {
+    const s = quiet();
+    s.a.telegraphStart = s.now;
+    s.a.telegraphUntil = s.now + 500;
+    expect(s.at(500 - HOUSE_CAST_MS - 10, "drawFloor")).toEqual([]);
+    const rings = [210, 300, 400, 490].map((ms) => s.at(ms, "drawFloor"));
+    for (const d of rings) expect([d.length, d[0].kind, d[0].colour]).toEqual([1, "stroke", s.inner.fr.inks[0].main]);
+    const sizes = rings.map((d) => span(d[0]).r / s.a.r);
+    expect(sizes).toEqual([...sizes].sort((p, q) => q - p));
+    expect(sizes[0]).toBeGreaterThan(2.4);
+    expect(sizes[3]).toBeLessThan(1.4);
+    // (reduced motion: it stands)
+    const t = quiet(true);
+    t.a.telegraphUntil = t.now + 500;
+    same(t.at(210, "drawFloor"), t.at(490, "drawFloor"));
+  });
+
+  it("raises its name under the arena beside the caster's square for 1.3 s, one at a time and never wider than its place", () => {
+    for (const still of [false, true]) {
+      const s = quiet(still);
+      expect(s.at(0, "word")).toEqual([]);
+      s.event(EV_CAST, { slot: 0 });
+      const heights = [0, 40, 80, 160, 1000].map((ms) => texts(s.at(ms, "word"))[0].points[0][1]);
+      if (still) expect(new Set(heights).size).toBe(1);
+      else expect(heights).toEqual([...heights].sort((p, q) => q - p));
+      expect(heights[4]).toBe(WORD_BOX.y);
+      const drawn = s.at(500, "word");
+      expect(texts(drawn).map((d) => [d.text, d.colour])).toEqual([[s.a.row.ability.name, CLIP.bone]]);
+      expect(fills(drawn).map((d) => d.colour)).toEqual([s.inner.fr.inks[0].main]);
+      expect(span(fills(drawn)[0]).x).toBeLessThan(texts(drawn)[0].points[0][0]);
+      expect(s.at(HOUSE_WORD_MS, "word")).toEqual([]);
+      s.event(EV_CAST, { slot: 1 });
+      expect(texts(s.at(0, "word")).map((d) => d.text)).toEqual([s.b.row.ability.name]);
+      s.view.matchOver = true;
+      expect(s.at(200, "word")).toEqual([]);
+    }
+    const s = quiet();
+    const row = s.a.row;
+    (s.a as { row: typeof row }).row = { ...row, ability: { ...row.ability, name: "A name far too long for the room it has under the arena" } };
+    s.event(EV_CAST, { slot: 0 });
+    const size = Number(/(\d+(?:\.\d+)?)px/.exec(texts(s.at(500, "word"))[0].font)![1]);
+    expect(size).toBeLessThan(WORD_BOX.px / 2);
+  });
+
+  it("strikes in one flat zigzag from the top wall to the victim, and the floor cracks where it lands", () => {
+    const s = quiet();
+    s.event(EV_LIGHTNING, { slot: 0, x: s.b.x, y: s.b.y });
+    const bolt = fills(s.at(50, "drawFloor")).filter((d) => d.points.length === 11);
+    expect(bolt.map((d) => d.colour)).toEqual([CLIP.bone]);
+    expect(span(bolt[0]).top).toBeLessThan(s.field.cy - s.field.half);
+    expect(bolt[0].points[5][0]).toBeCloseTo(s.b.x, 6);
+    expect(Math.hypot(bolt[0].points[5][0] - s.b.x, bolt[0].points[5][1] - s.b.y)).toBeLessThan(s.b.r);
+    expect(cracks(s.at(50, "drawFloor"))).toHaveLength(1);
+    expect(fills(s.at(300, "drawFloor")).filter((d) => d.points.length === 11)).toEqual([]);
+    expect(cracks(s.at(300, "drawFloor"))).toHaveLength(1); // (once, however many frames)
+    // (a blow of 12 % on the spot has opened the floor already)
+    const t = quiet();
+    t.event(EV_LIGHTNING, { slot: 0, x: t.b.x, y: t.b.y });
+    t.blow(0.2);
+    expect(cracks(t.at(0, "drawFloor"))).toHaveLength(1);
+  });
+
+  it("cracks the floor under a giant hit, once", () => {
+    const s = quiet();
+    s.event(EV_SHOCK, { slot: 0, aux: 2, x: s.b.x, y: s.b.y, value: 30 });
+    expect(cracks(s.at(0, "drawFloor"))).toHaveLength(1);
+    expect(cracks(s.at(500, "drawFloor"))).toHaveLength(1);
+    expect(s.at(0, "drawFloor")).toHaveLength(1); // (no ring of its own)
+  });
+
+  it("sends a shockwave out as one 8 px ring to where it hurts, and the walls within its reach bend as it comes to them", () => {
+    const s = quiet();
+    Object.assign(s.a, { x: s.field.cx, y: s.field.cy });
+    s.event(EV_SHOCK, { slot: 0, x: s.a.x, y: s.a.y, value: 1.5 * s.field.half });
+    const rings = [0, 100, 200, 370].map((ms) => strokes(s.at(ms, "drawFloor")));
+    for (const d of rings) expect([d.length, d[0].colour]).toEqual([1, s.inner.fr.inks[0].main]);
+    expect(rings[0][0].width / s.px).toBeCloseTo(8, 6);
+    const sizes = rings.map((d) => span(d[0]).r);
+    expect(sizes).toEqual([...sizes].sort((p, q) => p - q));
+    expect(sizes[3]).toBeGreaterThan(1.49 * s.field.half);
+    expect(sizes[3]).toBeLessThanOrEqual(1.5 * s.field.half);
+    expect(s.at(380, "drawFloor")).toEqual([]);
+    const flat = s.wall(0).points;
+    const reached = [...Array(38)].map((_, i) => i * 10).find((ms) => span(strokes(s.at(ms, "drawFloor"))[0]).r >= s.field.half)!;
+    expect(s.wall(reached - 20).points).toEqual(flat);
+    expect(s.wall(reached + 60).points).not.toEqual(flat);
+    expect(s.wall(1200).points).toEqual(flat);
+    // (reduced motion: the ring stands at its reach, no wall bends)
+    const t = quiet(true);
+    t.event(EV_SHOCK, { slot: 0, x: t.a.x, y: t.a.y, value: 100 });
+    same(t.at(0, "drawFloor"), t.at(300, "drawFloor"));
+    expect(span(strokes(t.at(0, "drawFloor"))[0]).r).toBeCloseTo(100, 6);
+  });
+
+  it("holds a beam as thick as it hurts, in the owner's colour round a bone core; a drain's bar is thin", () => {
+    const s = quiet();
+    const b = beam(s);
+    const parts = fills(s.at(300, "drawUnder"));
+    expect(parts.map((d) => d.colour)).toEqual([s.inner.fr.inks[0].main, CLIP.bone]);
+    expect(span(parts[0]).bottom - span(parts[0]).top).toBeCloseTo(b.width, 6);
+    expect(Math.max(...parts[0].points.map((p) => p[0]))).toBeCloseTo(b.x1, 6);
+    expect(span(parts[1]).bottom - span(parts[1]).top).toBeLessThan(0.5 * b.width);
+    b.active = false;
+    Object.assign(s.a, { drainUntil: s.now + 2000, targetSlot: 1 });
+    const thin = fills(s.at(300, "drawUnder"));
+    expect(thin).toHaveLength(2);
+    expect((span(thin[0]).bottom - span(thin[0]).top) / s.px).toBeCloseTo(14, 6);
+  });
+
+  it("never holds more than one large shape at a time: the first keeps the arena, the others are small or thin, and none is left once the match is decided", () => {
+    const s = quiet();
+    const big = (ms: number) => {
+      const floor = s.at(ms, "drawFloor");
+      return (
+        floor.filter((d) => d.points.length === 11 && span(d).top < s.field.cy - s.field.half).length +
+        strokes(floor).filter((d) => d.width > 5 * s.px).length +
+        fills(s.at(ms, "drawUnder")).filter((d) => d.colour === s.inner.fr.inks[0].main).length
+      );
+    };
+    // (two victims of one cast, a shockwave and a beam in the same moment)
+    s.event(EV_LIGHTNING, { slot: 0, x: s.b.x, y: s.b.y });
+    s.event(EV_LIGHTNING, { slot: 0, x: s.a.x, y: s.a.y - 10 });
+    s.event(EV_SHOCK, { slot: 1, x: s.b.x, y: s.b.y, value: 200 });
+    beam(s);
+    expect([0, 100, 290, 310, 500].map(big)).toEqual([1, 1, 1, 1, 1]);
+    // (nothing is left out: both strikes, the ring and the beam's core)
+    expect(fills(s.at(50, "drawFloor")).filter((d) => d.points.length === 11)).toHaveLength(2);
+    expect(strokes(s.at(50, "drawFloor"))).toHaveLength(1);
+    expect(fills(s.at(50, "drawUnder"))).toHaveLength(1);
+    s.view.matchOver = true;
+    expect(strokes(s.at(100, "drawFloor"))).toEqual([]);
+    expect(s.at(100, "drawUnder")).toEqual([]);
+  });
+
+  it("turns six things about its caster, their edge where the ring hurts, and lets them stand under reduced motion", () => {
+    for (const still of [false, true])
+      for (const shape of ["flames", "kicks", "blades"] as const) {
+        const s = quiet(still);
+        Object.assign(s.a, { fireRingUntil: s.now + 3000, fireRingRadius: 3.2 * s.a.r, fireRingShape: shape });
+        const reach = (ms: number) => Math.max(...s.at(ms, "drawUnder").flatMap((d) => d.points.map(([x, y]) => Math.hypot(x - s.a.x, y - s.a.y)))) / s.a.fireRingRadius;
+        expect(reach(0), shape).toBeGreaterThan(0.85);
+        expect(reach(0), shape).toBeLessThan(1.12);
+        const one = s.at(0, "drawUnder");
+        expect(one.length % 6, shape).toBe(0);
+        expect(one.length, shape).toBeGreaterThan(0);
+        if (still) same(one, s.at(200, "drawUnder"));
+        else expect(one.map((d) => d.points)).not.toEqual(s.at(200, "drawUnder").map((d) => d.points));
+      }
+  });
+
+  it("puts two chevrons over a stronger or faster striking fighter, under it where the wall is too near, and none for a change of form", () => {
+    const s = quiet();
+    for (const [until, mult] of [["dmgMulUntil", "dmgMul"], ["atkMulUntil", "atkMul"]] as const) {
+      Object.assign(s.a, { [until]: s.now + 1000, [mult]: 1.5 });
+      const sign = fills(s.at(0, "drawSigns"));
+      expect(sign.map((d) => [d.shapes, d.colour])).toEqual([[2, CLIP.bone]]);
+      expect(span(sign[0]).bottom).toBeLessThan(s.a.y - s.a.r);
+      s.a.y = s.field.cy - s.field.half + 1.2 * s.a.r;
+      expect(span(fills(s.at(0, "drawSigns"))[0]).top).toBeGreaterThan(s.a.y + s.a.r);
+      s.a.y = s.field.cy;
+      s.a.transformUntil = s.now + 1000;
+      expect(s.at(0, "drawSigns")).toEqual([]);
+      Object.assign(s.a, { [until]: -Infinity, transformUntil: -Infinity });
+    }
+  });
+
+  it("closes corner brackets round a fighter that is frozen, choked, trapped or pinned", () => {
+    for (const how of [{ frozenUntil: Infinity }, { heldBy: 0 }, { pinUntil: Infinity }]) {
+      const s = quiet();
+      expect(s.at(0, "drawSigns")).toEqual([]);
+      Object.assign(s.b, how);
+      const seen = [0, 60, 180, 600].map((ms) => fills(s.at(ms, "drawSigns")));
+      for (const d of seen) expect(d.map((v) => [v.shapes, v.colour])).toEqual([[4, CLIP.bone]]);
+      const sizes = seen.map((d) => span(d[0]).r / s.b.r);
+      expect(sizes[0]).toBeGreaterThan(sizes[1]);
+      expect(sizes[2]).toBeCloseTo(1.28, 6);
+      expect(sizes[3]).toBeCloseTo(1.28, 6);
+    }
+  });
+
+  it("leaves three flat copies of the body behind a burst of speed and along a blink, without a number, each nearer to the ground's colour", () => {
+    const s = quiet();
+    const body = vi.spyOn((s.inner as unknown as { houseBodies: { drawBody: (...a: unknown[]) => void } }).houseBodies, "drawBody");
+    const copies = (ms: number) => {
+      body.mockClear();
+      expect(texts(s.at(ms, "drawFloor"))).toEqual([]);
+      return body.mock.calls.map((c) => ({ x: c[3] as number, ink: (c[6] as { main: string }).main }));
+    };
+    Object.assign(s.a, { speedMulUntil: s.now + 1000, speedMul: 1.6, trailHead: 0, trailCount: 10 });
+    for (let i = 0; i < 10; i++) [s.a.trail[2 * i], s.a.trail[2 * i + 1]] = [s.a.x - (10 - i) * 0.2 * s.a.r, s.a.y];
+    const run = copies(0);
+    expect(run.map((c) => (s.a.x - c.x) / s.a.r)).toEqual([1.8, 1.2, 0.6].map((v) => expect.closeTo(v, 5)));
+    expect(new Set(run.map((c) => c.ink)).size).toBe(3);
+    // (a body that stands leaves none)
+    s.a.trail.fill(s.a.x);
+    for (let i = 0; i < 10; i++) s.a.trail[2 * i + 1] = s.a.y;
+    expect(copies(0)).toEqual([]);
+    s.a.speedMulUntil = -Infinity;
+    s.event(EV_BLINK, { slot: 0, x: s.a.x, y: s.a.y, x2: s.b.x, y2: s.b.y });
+    expect([0, 100, 200, 259, 260].map((ms) => copies(ms).length)).toEqual([3, 2, 1, 1, 0]);
   });
 });
 

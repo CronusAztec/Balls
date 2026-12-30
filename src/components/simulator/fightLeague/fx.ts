@@ -121,7 +121,7 @@ const IMPACT_FLASH_MS = 90;
  * one number off the blows ring, houseFinish.ts the last one), every word and call-out over the arena, a summoned body's going and
  * the dust of a wall (it bends). What is left is the abilities'.
  */
-const HOUSE_LEAVES: readonly number[] = [EV_HIT, EV_DAMAGE, EV_IMPACT, EV_HEAVY, EV_TURN, EV_KO, EV_BLOCK, EV_CLASH, EV_GRAZE, EV_IMMUNE, EV_INTERRUPT, EV_DODGE, EV_POP, EV_SLAM];
+const HOUSE_LEAVES: readonly number[] = [EV_HIT, EV_DAMAGE, EV_IMPACT, EV_HEAVY, EV_TURN, EV_KO, EV_BLOCK, EV_CLASH, EV_GRAZE, EV_IMMUNE, EV_INTERRUPT, EV_DODGE, EV_POP, EV_SLAM, EV_LIGHTNING, EV_SHOCK, EV_BLINK, EV_CAST, EV_FREEZE];
 /** --- fl-heavy --- The KO blowout's shards (12 on the lite tier). */
 const SHARDS = 24;
 const SHARDS_LITE = 12;

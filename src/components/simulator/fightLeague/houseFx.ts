@@ -3,8 +3,8 @@
  * behind a body struck hard, the chips, the one damage number, the wall that bends, the signs of an ability. Drawn in place of
  * fx.ts while `fr.house` is on, under either rules.
  *
- * Owner: lane `hits`. The blows are drawn here; the abilities still come from today's painter (`old`), which leaves everything of a
- * blow out of a frame in this look (fx.ts `HOUSE_LEAVES`). As a method gets its own drawing it stops calling `old`, and the last
+ * Owner: lane `hits`. The blows and the first thirteen effects of an ability are drawn here and in houseProjectiles.ts; the others
+ * still come from today's painter (`old`), which leaves the rest out of a frame in this look (fx.ts `HOUSE_LEAVES`). As a method gets its own drawing it stops calling `old`, and the last
  * one takes the constructor's argument out. The stops are not here (the page's camera: `FightLeagueLayer.cameraCue()`, lane
  * `frame`), the last blow's cut and halves neither (houseFinish.ts).
  *
@@ -32,12 +32,32 @@
  * `drawNumbers()` last, over the health numbers. `wallPath()` is the outline of the arena's frame, asked for by the renderer.
  */
 import { CLIP, clipMix } from "@/lib/clipLook";
-import { EV_BLOCK, EV_CLASH, EV_POP, EV_RIM, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, type FightLeagueView, type FlBlow, type FlField } from "@/lib/physics/modes/fightLeague";
+import {
+  EV_BLINK,
+  EV_BLOCK,
+  EV_CAST,
+  EV_CLASH,
+  EV_LIGHTNING,
+  EV_POP,
+  EV_RIM,
+  EV_SHOCK,
+  EV_SLAM,
+  FL_BLOW_CAP,
+  FL_EVENT_CAP,
+  FL_MAX_SLOTS,
+  FL_TRAIL_LEN,
+  type FightLeagueView,
+  type FlBlow,
+  type FlEvent,
+  type FlField,
+  type FlFighter,
+} from "@/lib/physics/modes/fightLeague";
 import { FL2_HEAVY, FL2_MEDIUM } from "@/lib/physics/modes/fightLeagueRules2";
 import { clipFont } from "../clipType";
 import type { FightLeagueLabels, FlFrame } from "./frame";
 import type { FlFxPainter } from "./fx";
 import type { HouseBodies } from "./houseBodies";
+import type { FlHouseInk } from "./houseColour";
 import { TWO_PI } from "./sprites";
 
 // --- heavy-rules --- the blows: every shape is one flat wedge, open already on a frame that a stop holds
@@ -308,6 +328,24 @@ class Cracks {
     this.colour[i] = clipMix(ink, CLIP.ground, 0.73);
   }
 
+  /** The floor cracks where a strike or a giant hit lands, whatever its size: once, so not where its blow has opened one already. */
+  strike(fr: FlFrame, view: FightLeagueView, field: FlField, e: FlEvent): void {
+    let share = 0;
+    let r = fr.unit;
+    let a = Math.PI / 2;
+    for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
+      const b = view.blows[s % FL_BLOW_CAP];
+      if (b.t < e.t - STEP_MS) break; // (a blow tells of its step's first hit)
+      const f = view.fighters[b.slot];
+      if (!f || Math.hypot(b.x - e.x, b.y - e.y) > f.r) continue;
+      if (opens(b)) return;
+      share = b.share;
+      r = f.r;
+      a = Math.atan2(b.dy, b.dx);
+    }
+    this.add(field, e.x, e.y, (1.5 + 3 * share) * r, a, fr.inks[e.slot]?.main ?? CLIP.bone, e.t);
+  }
+
   draw(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField): void {
     const left = fr.endMs < 0 ? 1 : 1 - (fr.endMs - CRACKS_GO[0]) / (CRACKS_GO[1] - CRACKS_GO[0]);
     if (this.made === 0 || left <= 0) return;
@@ -377,6 +415,7 @@ class Bends {
     if (fr.still) return;
     for (let s = view.eventSerial - 1; s >= 0 && s >= view.eventSerial - FL_EVENT_CAP; s--) {
       const e = view.events[s % FL_EVENT_CAP];
+      if (e.kind === EV_SHOCK && e.aux === 0) this.shock(fr, field, e);
       if (e.kind !== EV_RIM && e.kind !== EV_SLAM) continue;
       const age = fr.now - e.t;
       if (!(age >= 0 && age < BEND_MS)) continue;
@@ -387,6 +426,24 @@ class Bends {
     for (let i = 0; i < this.count; i++) {
       const q = (fr.now - this.t[i]) / 1000;
       this.out[i] *= px * (q < 0.03 ? q / 0.03 : Math.exp(-9 * (q - 0.03)) * Math.cos(26 * (q - 0.03)));
+    }
+  }
+
+  /** A shockwave's ring (`drawShock()`) meets the walls within its reach: each gives as the ring comes to it, the less the farther it has come. */
+  private shock(fr: FlFrame, field: FlField, e: FlEvent): void {
+    const round = field.kind === "circle";
+    const dx = e.x - field.cx;
+    const dy = e.y - field.cy;
+    const off = Math.hypot(dx, dy);
+    for (let side = 0; side < (round ? 1 : 4); side++) {
+      const d = field.half - (round ? off : side === 0 ? -dy : side === 1 ? dx : side === 2 ? dy : -dx);
+      if (!(d < e.value)) continue;
+      const t = e.t + shockAt(Math.max(0, d) / e.value);
+      const age = fr.now - t;
+      if (!(age >= 0 && age < BEND_MS)) continue;
+      const x = round ? field.cx + (off > 0 ? dx / off : 1) * field.half : side === 1 ? field.cx + field.half : side === 3 ? field.cx - field.half : e.x;
+      const y = round ? field.cy + (off > 0 ? dy / off : 0) * field.half : side === 0 ? field.cy - field.half : side === 2 ? field.cy + field.half : e.y;
+      this.add(field, x, y, HOUSE_BEND.bounce + (HOUSE_BEND.slam - HOUSE_BEND.bounce) * (1 - Math.max(0, d) / e.value), t);
     }
   }
 
@@ -450,6 +507,317 @@ class Bends {
   }
 }
 
+// --- heavy-rules --- the abilities: a ring closes on the caster, its name rises under the arena, one large flat shape appears
+
+/** The ring's time, up to the cast; the word's, and its way up; a strike's, a shockwave's, a burst's and a blink's copies' (ms). */
+export const HOUSE_CAST_MS = 300;
+export const HOUSE_WORD_MS = 1300;
+const WORD_IN_MS = 160;
+const WORD_OUT_MS = 100;
+/** The caster's square before the word (in its letters' size), and where the word begins (in squares). */
+const WORD_SQUARE = 0.52;
+const WORD_GAP = 1.4;
+const BOLT_MS = 300;
+const SHOCK_MS = 380;
+const BURST_MS = 300;
+const BLINK_MS = 260;
+/** A step of the simulation. */
+const STEP_MS = 1000 / 60;
+/** The ring that closes: from this many radii of the caster to that many. */
+const CAST_RING = [2.6, 1.3] as const;
+/** The line of a shape across the arena, and of one that gives way to another (px of the design). */
+const FULL_LINE = 8;
+export const THIN_LINE = 3;
+
+/** How far a shockwave's ring has come at `age`, of its reach. */
+function shockOpen(fr: FlFrame, age: number): number {
+  return fr.still ? 1 : ease(START + (1 - START) * (age / SHOCK_MS));
+}
+
+/** When it comes that far (ms from the cast): the other way round. */
+function shockAt(open: number): number {
+  return Math.max(0, (SHOCK_MS * (1 - Math.cbrt(1 - open) - START)) / (1 - START));
+}
+
+/** Whether the match is decided: the last blow's cut has the arena, and no ability is drawn any more. */
+export function decided(fr: FlFrame, view: FightLeagueView): boolean {
+  return view.matchOver || fr.endMs >= 0;
+}
+
+/** What `fullShape()` answers for the beam at `view.beams[i]`: this plus `i` (an event of the ring: its serial). */
+export const FULL_BEAM = 2 ** 40;
+
+/**
+ * The one shape across the arena of this frame (−1: none): a strike, a shockwave or an ability's beam. The first to begin keeps the
+ * arena until it is over; what comes meanwhile is drawn small or as a thin line, so nothing that hurts is ever left out.
+ */
+export function fullShape(fr: FlFrame, view: FightLeagueView): number {
+  if (decided(fr, view)) return -1;
+  let best = -1;
+  let from = Infinity;
+  let low = 0;
+  for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
+    const e = view.events[s % FL_EVENT_CAP];
+    const life = e.kind === EV_LIGHTNING ? BOLT_MS : e.kind === EV_SHOCK && e.aux === 0 ? SHOCK_MS : 0;
+    const age = fr.now - e.t;
+    // (of the strikes of one cast the longest is the large one)
+    if (!(age >= 0 && age < life) || e.t > from || (e.t === from && e.y <= low)) continue;
+    best = s;
+    from = e.t;
+    low = e.y;
+  }
+  for (let i = 0; i < view.beams.length; i++) {
+    const b = view.beams[i];
+    if (!b.active || !b.ability || !(fr.now >= b.born) || b.born >= from) continue;
+    best = FULL_BEAM + i;
+    from = b.born;
+  }
+  return best;
+}
+
+/** The zigzag of a strike, from its top to its point: half widths across, shares of its length down. */
+const BOLT = [-0.7, 0, -1.25, 0.44, -0.32, 0.405, -0.95, 0.75, -0.12, 0.715, 0, 1, 0.95, 0.575, 0.2, 0.6, 1.15, 0.255, 0.36, 0.285, 0.9, 0] as const;
+
+/** A strike on (`x`, `y`): one bone zigzag, from the top wall if it is the frame's large shape, else from a little over the victim. */
+function drawBolt(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField, e: FlEvent, r: number, age: number, full: boolean): void {
+  const px = designPx(field);
+  const y1 = e.y - 0.55 * r;
+  const top = full ? field.cy - field.half - 20 * px : y1 - 2.6 * r;
+  const L = y1 - top;
+  if (!(L > 0)) return;
+  // (it leans in from the middle's side; whole to a third of its time, then it narrows to nothing)
+  const u = fr.still ? 0 : Math.max(0, (age / BOLT_MS - 0.3) / 0.7);
+  const w = Math.min(92 * px, 0.2 * L) * (1 - u * u);
+  const lean = full ? 150 * px : 0.5 * r;
+  const lim = field.half - 120 * px;
+  const dir = e.x > field.cx + 0.24 * field.half ? -1 : 1;
+  const x0 = Math.min(field.cx + lim, Math.max(field.cx - lim, e.x + dir * lean));
+  const side = x0 < e.x ? -1 : 1;
+  ctx.fillStyle = CLIP.bone;
+  ctx.beginPath();
+  for (let i = 0; i < BOLT.length; i += 2) {
+    const t = BOLT[i + 1];
+    ctx.lineTo(x0 + (e.x - x0) * t + BOLT[i] * w * side, top + L * t);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+const BURST_FAN = Array.from({ length: 16 }, (_, i) => (i % 2 ? 1 : (i * Math.PI) / 8));
+
+/** The flat copies of a body behind a burst of speed (steps back in its trail) and a blink (shares of the way), the farthest first, each nearer to the ground's colour. */
+const COPIES = 3;
+const COPY_STEPS = [9, 6, 3] as const;
+const COPY_WAY = [0, 0.34, 0.68] as const;
+const COPY_FADE = [0.8, 0.66, 0.5] as const;
+
+/** Whether a burst (`until`) runs that is the fighter's own, not a transform's: its new size tells of that one. */
+function bursts(f: FlFighter, now: number, until: number, mult: number): boolean {
+  return now < until && mult > 1 && !(now < f.transformUntil && until === f.transformUntil);
+}
+
+/** Fills the current path in bone, cut out of what is behind it by an edge of the ground: a sign over a body. */
+function fillSign(ctx: CanvasRenderingContext2D, r: number): void {
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 0.14 * r;
+  ctx.strokeStyle = CLIP.ground;
+  ctx.stroke();
+  ctx.fillStyle = CLIP.bone;
+  ctx.fill();
+}
+
+/** The corner brackets round a held body, `d` radii from its middle. */
+function drawBrackets(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, d: number): void {
+  const a = d * r;
+  const l = (d - 0.52) * r;
+  const w = (d - 0.15) * r;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const sx = i % 2 ? 1 : -1;
+    const sy = i < 2 ? -1 : 1;
+    ctx.moveTo(x + sx * a, y + sy * a);
+    ctx.lineTo(x + sx * l, y + sy * a);
+    ctx.lineTo(x + sx * l, y + sy * w);
+    ctx.lineTo(x + sx * w, y + sy * w);
+    ctx.lineTo(x + sx * w, y + sy * l);
+    ctx.lineTo(x + sx * a, y + sy * l);
+    ctx.closePath();
+  }
+  fillSign(ctx, r);
+}
+
+/** Two chevrons, the lower one's foot at `y`. */
+function drawChevrons(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.beginPath();
+  for (let i = 0; i < 2; i++) {
+    const b = y - 0.26 * i * r;
+    ctx.moveTo(x - 0.42 * r, b - 0.13 * r);
+    ctx.lineTo(x, b - 0.39 * r);
+    ctx.lineTo(x + 0.42 * r, b - 0.13 * r);
+    ctx.lineTo(x + 0.42 * r, b);
+    ctx.lineTo(x, b - 0.26 * r);
+    ctx.lineTo(x - 0.42 * r, b);
+    ctx.closePath();
+  }
+  fillSign(ctx, r);
+}
+/** Its height (radii), and where a sign over a body begins: over a plain disc, over a crest. */
+const CHEVRONS_H = 0.65;
+const OVER = 1.17;
+const OVER_CREST = 1.45;
+
+/** The room over `f` for a sign of `h` radii (px; below 0: the arena's top is too near). */
+function roomOver(fr: FlFrame, field: FlField, f: FlFighter, h: number): number {
+  const dx = fr.x(f) - field.cx;
+  return fr.y(f) - (overOf(f) + h) * f.r - field.cy + (field.kind === "circle" ? Math.sqrt(Math.max(0, field.half ** 2 - dx * dx)) : field.half);
+}
+const overOf = (f: FlFighter) => (f.row.look && f.row.look.crest !== "none" ? OVER_CREST : OVER);
+
+/** Whether `f` is held: frozen, choked, in a trap or pinned to a wall. */
+function held(f: FlFighter, now: number): boolean {
+  return now < f.frozenUntil || f.heldBy >= 0 || now < f.pinUntil;
+}
+/** The brackets close on a body this fast, from this far (radii) to there. */
+const HOLD_MS = 180;
+const BRACKETS = [1.8, 1.28] as const;
+
+/** The ring that closes on a caster over the last 300 ms before its ability comes: closed, it fires. (Under reduced motion it stands closed.) */
+function drawCasts(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+  const px = view.field ? designPx(view.field) : 1;
+  for (const f of view.fighters) {
+    const left = f.telegraphUntil - fr.now;
+    if (!f.alive || f.telegraphUntil < 0 || !(left < HOUSE_CAST_MS)) continue;
+    const p = fr.still ? 1 : 1 - Math.max(0, left) / HOUSE_CAST_MS;
+    ctx.strokeStyle = fr.inks[f.slot].main;
+    ctx.lineWidth = (6 + 8 * p) * px;
+    ctx.beginPath();
+    ctx.arc(fr.x(f), fr.y(f), (CAST_RING[0] + (CAST_RING[1] - CAST_RING[0]) * p) * f.r, 0, TWO_PI);
+    ctx.stroke();
+  }
+}
+
+/** The strikes, the shockwaves' rings and the bursts of what explodes. */
+function drawShapes(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField): void {
+  const full = fullShape(fr, view);
+  const over = decided(fr, view);
+  const px = designPx(field);
+  for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
+    const e = view.events[s % FL_EVENT_CAP];
+    const age = fr.now - e.t;
+    if (!(age >= 0 && age < SHOCK_MS)) continue;
+    const main = fr.inks[e.slot]?.main ?? CLIP.bone;
+    if (e.kind === EV_LIGHTNING) {
+      if (age < BOLT_MS && !over) drawBolt(ctx, fr, field, e, view.fighters[e.slot]?.r ?? fr.unit, age, s === full);
+    } else if (e.kind === EV_SHOCK && e.aux === 0) {
+      if (over) continue;
+      ctx.strokeStyle = main;
+      ctx.lineWidth = (s === full ? FULL_LINE : THIN_LINE) * px;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.value * shockOpen(fr, age), 0, TWO_PI);
+      ctx.stroke();
+    } else if (e.kind === EV_SHOCK && e.aux === 1 && age < BURST_MS) {
+      // (as far as it hurts)
+      const p = runOf(fr, age, BURST_MS);
+      fillFan(ctx, BURST_FAN, e.x, e.y, 0, e.value, 0.17 * e.value, p, main);
+      fillFan(ctx, BURST_FAN, e.x, e.y, 0, 0.6 * e.value, 0.1 * e.value, p, CLIP.bone);
+    }
+  }
+}
+
+/** The flat copies' colours, a slot's worked out again when its own change. */
+class Copies {
+  private readonly inks: FlHouseInk[][] = Array.from({ length: FL_MAX_SLOTS }, () => COPY_FADE.map(() => ({ main: "", second: "" })));
+  private readonly of: FlHouseInk[] = Array.from({ length: FL_MAX_SLOTS }, () => ({ main: "", second: "" }));
+
+  /** The three colours of a slot's copies. */
+  tint(slot: number, ink: FlHouseInk | undefined): void {
+    const of = this.of[slot];
+    if (!of || !ink || (of.main === ink.main && of.second === ink.second)) return;
+    of.main = ink.main;
+    of.second = ink.second;
+    for (let i = 0; i < COPIES; i++) {
+      this.inks[slot][i].main = clipMix(ink.main, CLIP.ground, COPY_FADE[i]);
+      this.inks[slot][i].second = clipMix(ink.second, CLIP.ground, COPY_FADE[i]);
+    }
+  }
+
+  /** Three flat copies of a body along the way of a burst of speed and of a blink. */
+  draw(ctx: CanvasRenderingContext2D, bodies: HouseBodies, fr: FlFrame, view: FightLeagueView): void {
+    if (decided(fr, view)) return;
+    for (const f of view.fighters) {
+      if (!f.alive || !bursts(f, fr.now, f.speedMulUntil, f.speedMul)) continue;
+      let nx = fr.x(f);
+      let ny = fr.y(f);
+      let from = COPIES;
+      // (told from the body outwards: a copy that would lie under the one before it is left out, with all behind it)
+      while (from > 0) {
+        const back = COPY_STEPS[from - 1];
+        if (back > f.trailCount) break;
+        const i = (f.trailHead - back + 2 * FL_TRAIL_LEN) % FL_TRAIL_LEN;
+        const d = Math.hypot(f.trail[2 * i] - nx, f.trail[2 * i + 1] - ny);
+        if (d < 0.2 * f.r || d > 4 * f.r) break; // (a standing body, a blink)
+        nx = f.trail[2 * i];
+        ny = f.trail[2 * i + 1];
+        from--;
+      }
+      for (let c = from; c < COPIES; c++) {
+        const i = (f.trailHead - COPY_STEPS[c] + 2 * FL_TRAIL_LEN) % FL_TRAIL_LEN;
+        bodies.drawBody(ctx, fr, f.row, f.trail[2 * i], f.trail[2 * i + 1], f.r, this.inks[f.slot][c]);
+      }
+    }
+    for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
+      const e = view.events[s % FL_EVENT_CAP];
+      const age = fr.now - e.t;
+      const f = view.fighters[e.slot];
+      if (e.kind !== EV_BLINK || !f || !(age >= 0 && age < BLINK_MS)) continue;
+      // (a short way holds one copy, where it left, not three in a heap)
+      const way = Math.hypot(e.x2 - e.x, e.y2 - e.y) / f.r;
+      for (let c = 0; c < (way < 1.6 ? (way < 0.3 ? 0 : 1) : COPIES); c++) {
+        // (they go one by one, from where it left)
+        if (!fr.still && age >= ((c + 1) * BLINK_MS) / COPIES) continue;
+        bodies.drawBody(ctx, fr, f.row, e.x + (e.x2 - e.x) * COPY_WAY[c], e.y + (e.y2 - e.y) * COPY_WAY[c], f.r, this.inks[f.slot][c]);
+      }
+    }
+  }
+}
+
+/** The signs over the bodies: since when a slot is held (NaN: it is not), and whether its sign stands under it. */
+class Signs {
+  private readonly heldFrom = new Float64Array(FL_MAX_SLOTS).fill(NaN);
+  private readonly under = new Uint8Array(FL_MAX_SLOTS);
+
+  clear(): void {
+    this.heldFrom.fill(NaN);
+    this.under.fill(0);
+  }
+
+  /** Reads the frame of `f`: a hold's beginning. */
+  read(f: FlFighter, now: number): void {
+    if (!f.alive || !held(f, now)) this.heldFrom[f.slot] = NaN;
+    else if (Number.isNaN(this.heldFrom[f.slot])) this.heldFrom[f.slot] = now;
+  }
+
+  /** The foot of a sign of `h` radii at `f`: over the body, or under it where the arena's top is too near – until there is room and to spare, or it would jump at the wall. */
+  private footOf(fr: FlFrame, field: FlField, f: FlFighter, h: number): number {
+    const room = roomOver(fr, field, f, h);
+    if (room < 0) this.under[f.slot] = 1;
+    else if (room > 0.5 * f.r) this.under[f.slot] = 0;
+    return fr.y(f) + (this.under[f.slot] ? OVER + h : -overOf(f)) * f.r;
+  }
+
+  draw(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField): void {
+    const now = fr.now;
+    for (const f of view.fighters) {
+      if (!f.alive) continue;
+      const x = fr.x(f);
+      const y = fr.y(f);
+      const from = this.heldFrom[f.slot];
+      if (!Number.isNaN(from)) drawBrackets(ctx, x, y, f.r, fr.still ? BRACKETS[1] : BRACKETS[0] + (BRACKETS[1] - BRACKETS[0]) * ease((now - from) / HOLD_MS));
+      if (bursts(f, now, f.dmgMulUntil, f.dmgMul) || bursts(f, now, f.atkMulUntil, f.atkMul)) drawChevrons(ctx, x, this.footOf(fr, field, f, CHEVRONS_H), f.r);
+    }
+  }
+}
+
 export class HouseFx {
   private readonly cracks = new Cracks();
   private readonly bends = new Bends();
@@ -458,6 +826,13 @@ export class HouseFx {
   private match = -1;
   /** The blows noted: a crack outlives the ring's entry. */
   private seen = 0;
+  // --- heavy-rules --- the abilities
+  /** The events noted: where a strike or a giant hit lands the floor cracks. */
+  private seenEvents = 0;
+  private readonly copies = new Copies();
+  private readonly signs = new Signs();
+  /** The word under the arena: its cast, the room it was measured for, its size and width. */
+  private readonly word = { serial: -1, room: 0, max: 0, px: 0, w: 0, font: "" };
 
   constructor(
     private readonly old: FlFxPainter,
@@ -467,13 +842,19 @@ export class HouseFx {
 
   /** Once a drawn frame, before anything else (the old painter has begun its own): a new run or match starts the painter's memory over (`view.generation`, `view.matchSerial`). */
   begin(fr: FlFrame, view: FightLeagueView): void {
-    void this.bodies;
-    if (view.generation !== this.run || view.matchSerial !== this.match || view.blowSerial < this.seen) {
+    if (view.generation !== this.run || view.matchSerial !== this.match || view.blowSerial < this.seen || view.eventSerial < this.seenEvents) {
       this.run = view.generation;
       this.match = view.matchSerial;
       this.number.serial = -1;
       this.seen = 0;
+      this.seenEvents = 0;
+      this.signs.clear();
+      this.word.serial = -1;
       this.cracks.clear();
+    }
+    for (const f of view.fighters) {
+      this.signs.read(f, fr.now);
+      this.copies.tint(f.slot, fr.inks[f.slot]);
     }
     const field = view.field;
     if (!field) return;
@@ -483,13 +864,18 @@ export class HouseFx {
       if (f && opens(b)) this.cracks.add(field, b.x, b.y, (1.5 + 3 * Math.min(1, b.share)) * f.r, Math.atan2(b.dy, b.dx), fr.inks[b.by]?.main ?? CLIP.bone, b.t);
     }
     this.seen = view.blowSerial;
+    for (let s = Math.max(this.seenEvents, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
+      const e = view.events[s % FL_EVENT_CAP];
+      if (e.kind === EV_LIGHTNING || (e.kind === EV_SHOCK && e.aux === 2)) this.cracks.strike(fr, view, field, e);
+    }
+    this.seenEvents = view.eventSerial;
     this.bends.read(fr, view, field);
   }
 
   /** On the floor, under everything: the cracks, the wedges, an ability's closing ring and its large shape. */
   drawFloor(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     if (view.field) this.cracks.draw(ctx, fr, view.field);
-    this.old.drawTelegraphs(ctx, fr, view);
+    if (!decided(fr, view)) drawCasts(ctx, fr, view);
     // the wedges of a heavy blow, behind both bodies: the victim's colour
     for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
       const b = view.blows[s % FL_BLOW_CAP];
@@ -499,17 +885,18 @@ export class HouseFx {
       if (!f || !opens(b)) continue;
       fillFan(ctx, HEAVY_FAN, b.x - 0.92 * f.r * b.dx, b.y - 0.92 * f.r * b.dy, Math.atan2(b.dy, b.dx), 3.1 * f.r, 0.36 * f.r, runOf(fr, age, HOUSE_WEDGE_MS), fr.inks[b.slot].main);
     }
+    this.copies.draw(ctx, this.bodies, fr, view);
+    if (view.field) drawShapes(ctx, fr, view, view.field);
   }
 
   /**
-   * The signs on a fighter that an ability leaves, over the bodies, and the only place they are drawn: held, frozen, choked,
-   * trapped or pinned; slowed; confused; invulnerable or reflecting; faster, stronger or healing; about to strike. (A disarmed
-   * fighter's sign is its faint weapon, houseWeapons.ts.) For now this draws the last alone and today's bodies.ts draws the others
-   * inside `drawFighter()` (`drawStatuses()`): lane `fighters` leaves them out of its own body, lane `hits` draws them all here, so
-   * until both are merged a sign may be missing or stand twice.
+   * The signs on a fighter that an ability leaves, over the bodies, in bone, and the only place they are drawn (lane `fighters` leaves
+   * them out of its body): corner brackets round a held one – frozen, choked, trapped or pinned –, two chevrons over a stronger or
+   * faster striking one. A disarmed fighter's sign is its faint weapon, a loaded giant hit's its large one (houseWeapons.ts); a burst
+   * of speed leaves copies (`drawFloor()`). None once the match is decided.
    */
   drawSigns(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    this.old.drawArmed(ctx, fr, view);
+    if (view.field && !decided(fr, view)) this.signs.draw(ctx, fr, view, view.field);
   }
 
   /**
@@ -607,13 +994,51 @@ export class HouseFx {
 
   /**
    * The ability's name under the arena, with the caster's square: screen px, outside the world's transform, its middle at `box.cx`
-   * on the baseline `box.y`, letters `box.px` high at most and no wider than `box.w`. The renderer of lane `frame` calls it from
-   * `drawOverlay()` with the place of its layout; until then nobody does. (For now: nothing is drawn.)
+   * on the baseline `box.y`, letters `box.px` high at most and no wider than `box.w`. The renderer calls it from its overlay with the place
+   * of its layout. One name at a time, the newest cast's: up in 160 ms, 1.3 s in all, none once the match is decided.
    */
   drawAbilityWord(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, box: { cx: number; y: number; px: number; w: number }): void {
-    void ctx;
-    void fr;
-    void view;
-    void box;
+    if (decided(fr, view)) return;
+    let at = -1;
+    for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
+      const e = view.events[s % FL_EVENT_CAP];
+      const age = fr.now - e.t;
+      if (e.kind === EV_CAST && view.fighters[e.slot] && age >= 0 && age < HOUSE_WORD_MS && (at < 0 || e.t >= view.events[at % FL_EVENT_CAP].t)) at = s;
+    }
+    if (at < 0) return;
+    const e = view.events[at % FL_EVENT_CAP];
+    const name = view.fighters[e.slot].row.ability.name;
+    const w = this.word;
+    ctx.save();
+    if (w.serial !== at || w.room !== box.w || w.max !== box.px) {
+      w.serial = at;
+      w.room = box.w;
+      w.max = box.px;
+      w.font = clipFont(box.px, 600);
+      ctx.font = w.font;
+      const width = ctx.measureText(name).width + WORD_SQUARE * box.px * WORD_GAP;
+      w.px = box.px * Math.min(1, box.w / Math.max(1e-6, width));
+      w.w = (width * w.px) / box.px;
+      w.font = clipFont(w.px, 600);
+    }
+    const age = fr.now - e.t;
+    const px = w.px;
+    const x = box.cx - w.w / 2;
+    // (it comes up from behind an edge under its line)
+    const y = box.y + (fr.still ? 0 : (1 - ease(age / WORD_IN_MS)) * 1.1 * px);
+    ctx.beginPath();
+    ctx.rect(x - px, box.y - 1.1 * px, w.w + 2 * px, 1.4 * px);
+    ctx.clip();
+    if (!fr.still && age > HOUSE_WORD_MS - WORD_OUT_MS) ctx.globalAlpha = (HOUSE_WORD_MS - age) / WORD_OUT_MS;
+    const q = WORD_SQUARE * px;
+    ctx.fillStyle = fr.inks[e.slot].main;
+    ctx.fillRect(x, y - 0.61 * px, q, q);
+    ctx.translate(x + WORD_GAP * q, y);
+    ctx.fillStyle = CLIP.bone;
+    ctx.font = w.font;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(name, 0, 0);
+    ctx.restore();
   }
 }
