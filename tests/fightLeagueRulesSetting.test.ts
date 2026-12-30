@@ -10,7 +10,10 @@ import { HouseFx } from "@/components/simulator/fightLeague/houseFx";
 import { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
 import { HouseWeapons } from "@/components/simulator/fightLeague/houseWeapons";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
+import { DEFAULT_FL_HOUSE_LABELS } from "@/components/simulator/fightLeague/house";
+import { FL_SOUND_SETS, NO_FL_CLIPS, resolveFlSound, type FlClipLookup } from "@/lib/audio/flSoundResolve";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
+import { clipPacingDefaults, clipStartSettings } from "@/lib/clipPacing";
 import { PROMPT_HIDDEN, assistantSettings, validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
 import {
   DEFAULT_FIGHT_LEAGUE_SETTINGS,
@@ -26,6 +29,7 @@ import {
   FL_BANNER_CAP,
   FL_INTRO_MS,
   FL_RULES,
+  FL_SOUND_OPTIONS,
   FightLeagueMode,
   defaultFightLeagueFields,
   fightLeagueSettingFields,
@@ -57,6 +61,9 @@ import {
 import { MODE_IDS } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
+import en from "../messages/en.json";
+import es from "../messages/es.json";
+import pl from "../messages/pl.json";
 import { fakeCanvas } from "./fakeCanvas";
 
 /*
@@ -423,6 +430,51 @@ describe("the house painters (fightLeague/house*.ts)", () => {
       drawFighterStill(ctx as unknown as CanvasRenderingContext2D, row, 96);
       expect(ctx.calls.some((c) => c.name === "fill"), row.id).toBe(true);
       expect(ctx.calls.filter((c) => c.name === "save").length, row.id).toBe(ctx.calls.filter((c) => c.name === "restore").length);
+    }
+  });
+});
+
+describe("the struck sound set, the start look and the words", () => {
+  it("reads and writes flSnd=struck, and every cue of a fight plays as in the signature set for now", () => {
+    expect(FL_SOUND_OPTIONS).toEqual(["signature", "kinds", "legacy", "struck"]);
+    expect(FL_SOUND_SETS).toEqual(FL_SOUND_OPTIONS);
+    const s = read("mode=fightLeague&flSnd=struck");
+    expect([s.flSound, settingsToSearchParams(s).get("flSnd")]).toEqual(["struck", "struck"]);
+    expect(defaultSettings("fightLeague").flSound).toBe("signature");
+    const clips: FlClipLookup = { clip: (id, slot) => (slot === "hit" ? { key: `${id}/${slot}`, durationSec: 1 } : null) } as FlClipLookup;
+    const { engine, view } = play("flRu=heavy", 3);
+    let cues = 0;
+    while (view.timeMs < 30_000) {
+      engine.update(1000 / 60, 0);
+      for (const ev of engine.consumeSoundEvents()) {
+        for (const bank of [NO_FL_CLIPS, clips]) for (const announcer of [true, false]) {
+          expect(resolveFlSound(ev, bank, { set: "struck", announcer, custom: true })).toEqual(resolveFlSound(ev, bank, { set: "signature", announcer, custom: true }));
+        }
+        cues++;
+      }
+    }
+    expect(cues).toBeGreaterThan(50);
+  });
+
+  it("starts a new visitor's fight as before: the mode has a start look of its own, still empty", () => {
+    expect(clipStartSettings("fightLeague")).toEqual({});
+    expect(clipPacingDefaults("fightLeague")).toEqual({});
+  });
+
+  it("hands the head its words with the names' places still in, in every language", () => {
+    const places: Record<string, string[]> = { hook2: ["a", "b"], hook3: ["a", "b", "c"], hook4: ["a", "b", "c", "d"], hookBracket: [], hookBoss: ["a"], bossWins: ["a", "n"], healthLeft: [], won: [] };
+    const page = fs.readFileSync(path.resolve(__dirname, "../src/components/simulator/Simulator.tsx"), "utf8");
+    for (const [word, names] of Object.entries(places)) {
+      const key = `canvasFl${word[0].toUpperCase()}${word.slice(1)}`;
+      expect(page).toContain(`${word}: t("FightLeague.${key}"),`);
+      for (const [locale, messages] of [["en", en], ["pl", pl], ["es", es]] as const) {
+        const text = (messages.FightLeague as Record<string, string>)[key];
+        // (Polish counts the beaten without their victor's name, which it would have to decline)
+        const want = locale === "pl" && word === "bossWins" ? ["n"] : names;
+        expect([...text.matchAll(/\[(\w+)\]/g)].map((m) => m[1]), `${locale} ${key}`).toEqual(want);
+        expect(text, `${locale} ${key}`).not.toMatch(/[!¡{}]/);
+      }
+      expect((en.FightLeague as Record<string, string>)[key]).toBe(DEFAULT_FL_HOUSE_LABELS[word as keyof typeof DEFAULT_FL_HOUSE_LABELS]);
     }
   });
 });

@@ -5110,7 +5110,20 @@ export default function Simulator() {
         fanMade: t("FightLeague.canvasFanMade"), // --- legal-audit --- the permanent badge
         // --- end fl-overhaul ---
         // --- fl-noir --- the noir stats block's state tags
-        house: { health: t("FightLeague.canvasHouseHealth"), standing: t("FightLeague.canvasHouseStanding"), damage: t("FightLeague.canvasHouseDamage") }, // --- plate-redesign --- (Fight League's chrome in the house look: the counter's labels and the block's row)
+        house: {
+          health: t("FightLeague.canvasHouseHealth"),
+          standing: t("FightLeague.canvasHouseStanding"),
+          damage: t("FightLeague.canvasHouseDamage"),
+          // --- heavy-rules --- (the head's words, their [a] and [n] still in: the painter sets the names)
+          hook2: t("FightLeague.canvasFlHook2"),
+          hook3: t("FightLeague.canvasFlHook3"),
+          hook4: t("FightLeague.canvasFlHook4"),
+          hookBracket: t("FightLeague.canvasFlHookBracket"),
+          hookBoss: t("FightLeague.canvasFlHookBoss"),
+          bossWins: t("FightLeague.canvasFlBossWins"),
+          healthLeft: t("FightLeague.canvasFlHealthLeft"),
+          won: t("FightLeague.canvasFlWon"),
+        }, // --- plate-redesign --- (Fight League's chrome in the house look: the counter's labels and the block's row)
         states: {
           normal: t("FightLeague.canvasStateNormal"),
           knockback: t("FightLeague.canvasStateKnockback"),

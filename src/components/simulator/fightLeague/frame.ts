@@ -78,6 +78,20 @@ export interface FlHouseLabels {
   standing: string;
   /** The block's row of damage dealt. */
   damage: string;
+  // --- heavy-rules --- the head of the overhauled look. These are templates as the message has them, the names' places still in
+  // brackets ("[a] or [b]?"): the head sets a colour square before each name, so the painter splits them.
+  /** The question of two, three and four sides: [a], [b], [c], [d]. */
+  hook2: string;
+  hook3: string;
+  hook4: string;
+  /** The question of a bracket (no name) and of a boss run ([a] the boss). */
+  hookBracket: string;
+  hookBoss: string;
+  /** A boss run's verdict: [a] the boss, [n] how many it beat (a language may leave [a] out). */
+  bossWins: string;
+  /** The labels over the number at the right: the winner's health at the end, a series' games won. */
+  healthLeft: string;
+  won: string;
 }
 
 /** --- fl-noir --- The state tags of the noir stage's stats block ("[NORMAL] | [KNOCKBACK]"). */

@@ -58,7 +58,9 @@ const ARENA_STYLE_LABELS: Record<FlArenaStyle, string> = { clean: "flArenaStyleC
 const TAG_LABELS: Record<FlTags, string> = { auto: "flTagsAuto", on: "flTagsOn", off: "flTagsOff" };
 // --- fl-overhaul --- (Stage 4) the Sound group's labels and the clip panel (the search finds them too)
 FIGHT_LEAGUE_KEYS.push("flSoundGroup", "flSound", "flAnnouncer", "flCustomSounds", "flClipPanel");
-const SOUND_LABELS: Record<FlSoundOption, string> = { signature: "flSoundSignature", kinds: "flSoundKinds", legacy: "flSoundLegacy" };
+const SOUND_LABELS: Record<FlSoundOption, string> = { signature: "flSoundSignature", kinds: "flSoundKinds", legacy: "flSoundLegacy", struck: "flSoundStruck" /* --- heavy-rules --- */ };
+/** --- heavy-rules --- The sets the panel offers: "struck" (a link's `flSnd=struck`) joins them once it has sounds of its own. */
+const SOUND_CHOICES = FL_SOUND_OPTIONS.filter((o) => o !== "struck");
 // (Stage 5) the shows' controls and the gallery (the search finds them too)
 FIGHT_LEAGUE_KEYS.push(...FIGHT_LEAGUE_SHOW_KEYS);
 // (Stage 6) the creator tools (Make a clip, the tier list)
@@ -379,7 +381,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
             <Tooltip text={t("flSoundTip")} />
           </label>
           <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("flSound")}>
-            {FL_SOUND_OPTIONS.map((o) => (
+            {SOUND_CHOICES.map((o) => (
               <button type="button" key={o} onClick={() => update({ flSound: o })} aria-pressed={s.flSound === o} className={segCell(s.flSound === o)} data-testid={`fl-sound-${o}`}>
                 {t(SOUND_LABELS[o])}
               </button>

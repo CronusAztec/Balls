@@ -69,7 +69,20 @@ export const FL_HOUSE_METER = 0.008;
 export const FL_HOUSE_NAME_MIN = 0.75;
 
 /** The house look's own words in English (the page hands in its translations: `FightLeagueLabels.house`). */
-export const DEFAULT_FL_HOUSE_LABELS: FlHouseLabels = { health: "health", standing: "standing", damage: "damage" };
+export const DEFAULT_FL_HOUSE_LABELS: FlHouseLabels = {
+  health: "health",
+  standing: "standing",
+  damage: "damage",
+  // --- heavy-rules ---
+  hook2: "[a] or [b]?",
+  hook3: "[a], [b] or [c]?",
+  hook4: "[a], [b], [c] or [d]?",
+  hookBracket: "Who takes it?",
+  hookBoss: "How many can [a] beat?",
+  bossWins: "[a] beats [n].",
+  healthLeft: "health left",
+  won: "won",
+};
 
 /** A fighter's health as the block and the counter write it: whole, never under 0. */
 export function flHouseHp(f: Pick<FlFighter, "hp" | "alive">): number {
@@ -82,7 +95,7 @@ export function flHouseColor(f: Pick<FlFighter, "row">): string {
 }
 
 /** The head block's counter: a duel's two healths ("87 : 86"), else the fighters still standing of all. */
-export function flHouseCounter(view: Pick<FightLeagueView, "fighters" | "match">, words: FlHouseLabels): HeadCounter | null {
+export function flHouseCounter(view: Pick<FightLeagueView, "fighters" | "match">, words: Pick<FlHouseLabels, "health" | "standing">): HeadCounter | null {
   const fighters = view.fighters;
   if (fighters.length === 0) return null;
   if (fighters.length === 2 && view.match !== "2v2" && view.match !== "3v3") {

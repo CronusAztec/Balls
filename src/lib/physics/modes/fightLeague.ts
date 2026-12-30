@@ -215,7 +215,7 @@ export function isFlTags(value: unknown): value is FlTags {
   return typeof value === "string" && (FL_TAG_MODES as readonly string[]).includes(value);
 }
 /** --- fl-overhaul --- (Stage 4) The sound set (URL `flSnd`): the fighters' synthesized signatures, the weapon kinds' and abilities' rows, or the first release's sounds. */
-export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy"] as const;
+export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy", "struck" /* --- heavy-rules --- blows of real materials; it plays as signature until its set is in (flSoundResolve.ts) */] as const;
 export type FlSoundOption = (typeof FL_SOUND_OPTIONS)[number];
 export function isFlSoundOption(value: unknown): value is FlSoundOption {
   return typeof value === "string" && (FL_SOUND_OPTIONS as readonly string[]).includes(value);

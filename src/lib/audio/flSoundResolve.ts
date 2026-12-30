@@ -14,8 +14,8 @@ import { FL_ANNOUNCER, FL_DIVISION_TINTS, FL_FAMILY_DEFAULT_H, FL_FAMILY_SETS, F
  * off, a new cue under the legacy set) is a resolution with source "silent" and no voice.
  */
 
-export type FlSoundSet = "signature" | "kinds" | "legacy";
-export const FL_SOUND_SETS: readonly FlSoundSet[] = ["signature", "kinds", "legacy"];
+export type FlSoundSet = "signature" | "kinds" | "legacy" | "struck"; // --- heavy-rules --- (struck: `flSnd=struck`)
+export const FL_SOUND_SETS: readonly FlSoundSet[] = ["signature", "kinds", "legacy", "struck"];
 
 export interface FlSoundSettings {
   set: FlSoundSet;
@@ -315,6 +315,8 @@ function resolveLoop(ev: SoundEvent, s: FlSoundSettings): FlResolution | null {
  * settings. Null: nothing resolves the cue.
  */
 export function resolveFlSound(ev: SoundEvent, bank: FlClipLookup = NO_FL_CLIPS, s: FlSoundSettings = DEFAULT_FL_SOUND_SETTINGS): FlResolution | null {
+  // --- heavy-rules --- "struck" has no sounds of its own yet: it plays the signature set (lane `rules` puts its materials here)
+  if (s.set === "struck") return resolveFlSound(ev, bank, { ...s, set: "signature" });
   const cue = ev.flCue;
   if (!cue) return legacyOf(ev);
   if (cue === "match") return resolveMatch(ev, bank, s);

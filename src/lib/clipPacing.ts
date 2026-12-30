@@ -899,10 +899,14 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return DOUBLE_PENDULUM_START; // --- dp-three-start --- (round four M1.3, D5)
     case "starChords":
       return STAR_CHORDS_START; // --- loop-whole-cycles --- (round four M1.4)
+    case "fightLeague":
+      return FIGHT_LEAGUE_START; // --- heavy-rules ---
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
 }
+/** --- heavy-rules --- Fight League's start look: still the mode's own values. The heavy rules are switched on for a visitor's own fight here, and nowhere else. */
+const FIGHT_LEAGUE_START: Partial<SimulatorSettings> = Object.freeze({});
 /** --- conveyor-count --- (Lane E, E6) Conveyor Belt's start look: a ball every 2 s, so ALL OUT! lands inside the 30 s clip. */
 const CONVEYOR_START: Partial<SimulatorSettings> = Object.freeze({ cvInterval: 2 } as const);
 /** --- ctf-flag-run --- (Lane E, E6) Capture the Flag's start look: three squares a side at ball speed 600. */
