@@ -199,7 +199,8 @@ describe("the stage's own picture in a square or wide frame", () => {
     };
     expect(lineOf(true)).toBeCloseTo(flHouseLayout(false).fan.x, 6);
     expect(lineOf(false)).toBeCloseTo(0.5, 6);
-    for (const side of [320, 343, 518, 900]) {
+    // (292: the 16:9 stage of a desktop page)
+    for (const side of [292, 320, 343, 518, 900]) {
       const box = liveBadgeBox({ area: { x: 0, y: 0, width: side, height: side } });
       const width = Math.ceil(4.6 * box.height);
       const half = (FL_HOUSE_STAGE_FAN / 2) * headStage(side, side, side, side / 2)!.shrink * side;

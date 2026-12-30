@@ -84,7 +84,7 @@ export const FL_HOUSE_TALL: FlHouseLayout = layoutOf(1080, [72, 40, 936], [4, 28
 export const FL_HOUSE_STRIP: FlHouseLayout = layoutOf(780, [72, 29, 636], [1, 20], [390, 722, 42, 300], [72, 774, 24]);
 
 /** How wide the fan-made line may run (of the square) on the stage's own strip, whose badge keeps the picture's bottom corners at 18 px or more: it stands in the middle there. */
-export const FL_HOUSE_STAGE_FAN = 0.48;
+export const FL_HOUSE_STAGE_FAN = 0.4;
 
 /** The places of a frame: `tall` where the head block has a bar of its own above the square (`headPlace().strip` false). */
 export function flHouseLayout(tall: boolean): FlHouseLayout {
