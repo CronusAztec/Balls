@@ -1071,6 +1071,17 @@ dialog.ui-dialog[open] {
     font-size: var(--text-xs);
     line-height: 16px;
   }
+  /* --- check-on-result --- the one line of a clip that stops before its run's end, with its link to Clip check: a row under the
+     done line on the card and in the notes column. On a phone's one row (below) it stands in the file name's place, on two
+     lines at most, and the tap that shows the done line whole shows the name and the link */
+  .export-result-note {
+    order: 2;
+    flex-basis: 100%;
+    padding-inline-start: 24px;
+    color: var(--color-ink);
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
   @container export-result (width < 34rem) {
     .export-result [data-result-word] {
       display: none;
@@ -1101,8 +1112,25 @@ dialog.ui-dialog[open] {
     .export-result-meta {
       vertical-align: top;
     }
-    .export-result-line {
+    .export-result-line,
+    .export-result-note {
       padding: 0;
+    }
+    .export-result:not([data-whole]) .export-result-name:has(+ .export-result-note) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .export-result:not([data-whole]) .export-result-note {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    .export-result:not([data-whole]) .export-result-note > button {
+      display: none;
     }
     .export-result-line::before {
       content: " · ";
@@ -1439,6 +1467,12 @@ dialog.ui-dialog[open] {
     line-height: 20px;
   }
   .export-result-notes .export-result-line {
+    border-bottom: 1px solid var(--color-line);
+    padding: 7px 0 8px;
+    font-size: var(--text-sm);
+    line-height: 18px;
+  }
+  .export-result-notes .export-result-note {
     border-bottom: 1px solid var(--color-line);
     padding: 7px 0 8px;
     font-size: var(--text-sm);
@@ -2309,6 +2343,26 @@ dialog.ui-dialog[open] {
     .studio .export-result-line::before {
       content: " · ";
       color: var(--color-ink-3);
+    }
+    /* --- check-on-result --- the line of a cut clip in the file name's place (the name stays for a screen reader) */
+    .studio .export-result-note {
+      padding: 0;
+    }
+    .studio .export-result:not([data-whole]) .export-result-name:has(+ .export-result-note) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .studio .export-result:not([data-whole]) .export-result-note {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    .studio .export-result:not([data-whole]) .export-result-note > button {
+      display: none;
     }
     .studio:not(.studio-sheet-open) .export-result {
       position: fixed;

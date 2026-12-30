@@ -37,6 +37,10 @@ import { StageModeContext, stepToMode } from "./StageStrip";
  * nothing lies over the picture. The file's name, two ruled rows (its length and size, how it was made), Download again
  * (solid once the run is over, when no other button in view is: `lead`) and the other ways on as text links. It takes the run
  * end's place there, as it takes the dock's on a phone, and gives it back once closed. Below 1024 px it is the one row it was.
+ * --- check-on-result --- A fast export that stopped before its run's end says so in one line, with a link to Clip check
+ * (lib/insights/clipCheck.ts clipCutsRun: a fact about the file, never a fault, and nothing is held back for it). Any other clip
+ * has no such line. On a phone's row the line stands in the file name's place, and the tap that shows the done line whole shows
+ * the name and the link too.
  */
 
 type FastDone = Extract<FastExportState, { status: "done" }>;
@@ -62,11 +66,13 @@ export interface ExportResultState {
   speeds?: readonly number[];
   /** (1.21.1) The run-end card's Export this run made it: a press from the keyboard goes on to the result (below). */
   runEnd?: boolean;
+  /** --- check-on-result --- The clip stopped before its run ended (absent: it did not, or it is not known, a recording). */
+  cut?: boolean;
   blob: Blob;
 }
 
 export type ExportResultAction =
-  | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean; runEnd?: boolean }
+  | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean; runEnd?: boolean; cut?: boolean }
   | { type: "recording"; blob: Blob; seed: number | null; linkKey: string; speeds?: readonly number[] }
   /** A new clip is being made (a fast export, a recording, a batch's job): the last one's result goes. */
   | { type: "start" }
@@ -84,7 +90,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
   switch (action.type) {
     case "fast":
       if (action.batch) return state;
-      return { source: "fast", name: `${EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, ...(action.runEnd ? { runEnd: true } : {}), blob: action.blob };
+      return { source: "fast", name: `${EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, ...(action.runEnd ? { runEnd: true } : {}), ...(action.cut ? { cut: true } : {}) /* --- check-on-result --- */, blob: action.blob };
     case "recording": {
       const extension = recordingExtension(action.blob.type); // (the recorder's own download name: never .mp4 for VP9 in MP4)
       return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, ...(action.speeds?.some((speed) => speed !== 1) ? { speeds: action.speeds } : {}), blob: action.blob };
@@ -156,6 +162,27 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
   const mode = useContext(StageModeContext);
   const after = next && mode ? (modeNeighbours(mode)?.next ?? null) : null;
   const publish = () => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }));
+  // --- check-on-result ---
+  const check = useTranslations("ClipCheck");
+  const note = result.cut ? (
+    <p className="export-result-note" data-testid="export-result-note">
+      <span className="export-result-note-words">{check("cut")}</span>{" "}
+      {onCopyLink && ( // (the check plays the run on the stage: offered while the page's settings are still the clip's)
+        <button
+          type="button"
+          className="text-link cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation(); // (a tap on the row's words opens and folds it)
+            window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "clipCheck" }));
+          }}
+          data-testid="export-result-check"
+        >
+          {check("checkEnding")}
+        </button>
+      )}
+    </p>
+  ) : null;
+  // --- end check-on-result ---
   // --- plate-redesign --- (the notes column: the same words, buttons and order, ruled rows and text links)
   if (column) {
     const link = "text-link cursor-pointer text-left text-sm";
@@ -175,6 +202,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
             </span>
           </p>
           {line && <p className="export-result-line">{line}</p>}
+          {note}
         </div>
         <Button block size="md" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension)} icon={<IconDownload size={16} />} data-testid="export-result-save">
           {t("resultSave")}
@@ -209,12 +237,13 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
   return (
     <div ref={root} tabIndex={-1} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-whole={whole || undefined}>
       <IconCheck size={16} className="export-result-tick text-ok" />
-      <div className="export-result-text" onClick={line ? () => setWhole((w) => !w) : undefined}>
+      <div className="export-result-text" onClick={line || note ? () => setWhole((w) => !w) : undefined}>
         <p className="export-result-name" data-testid="fast-export-file" title={result.name}>
           {/* a short row cuts the name, never its extension: "jumpingballslive-ex….webm" */}
           <span className="export-result-base">{result.name.slice(0, dot)}</span>
           <span className="shrink-0">{result.name.slice(dot)}</span>
         </p>
+        {note}
         <p className="export-result-sub" title={line ?? undefined}>
           <span className="export-result-meta num">
             {length && `${length} · `}

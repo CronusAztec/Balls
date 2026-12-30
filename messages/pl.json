@@ -7869,7 +7869,9 @@
     },
     "pinned": "Ten przebieg jest teraz przypięty.",
     "lists": "Pokaże pierwszy dźwięk, zakończenie i słowa na klipie.",
-    "footer": "To własne zasady tej strony. Nie przewidują wyświetleń."
+    "footer": "To własne zasady tej strony. Nie przewidują wyświetleń.",
+    "cut": "Klip urywa się przed końcem przebiegu.",
+    "checkEnding": "Sprawdź zakończenie"
   },
   "ClipHooks": {
     "classic": "Czy się wydostanie?",

@@ -7869,7 +7869,9 @@
     },
     "pinned": "Esta partida queda fijada.",
     "lists": "Muestra el primer sonido, el final y las palabras del clip.",
-    "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
+    "footer": "Son reglas propias de este sitio. No predicen visualizaciones.",
+    "cut": "El clip se corta antes de que termine la partida.",
+    "checkEnding": "Revisar el final"
   },
   "ClipHooks": {
     "classic": "¿Conseguirá salir?",

@@ -26908,7 +26908,9 @@ await smokeBlock("export-result", async () => {
           const m = meta?.getBoundingClientRect();
           return words && m && words.width > 0 ? Math.max(0, Math.round(m.right - words.right)) : 0;
         })(),
-        buttons: [...result.querySelectorAll("button")].map((b) => {
+        // (--- check-on-result --- a clip that stops before its run's end: its one line, and its link apart from the four ways on)
+        note: result.querySelector(".export-result-note-words")?.textContent ?? null,
+        buttons: [...result.querySelectorAll('button:not([data-testid="export-result-check"])')].map((b) => {
           const r = b.getBoundingClientRect();
           return { name: (b.getAttribute("aria-label") || b.textContent || "").trim(), w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
         }),
@@ -27162,6 +27164,45 @@ await smokeBlock("export-result", async () => {
     "export-result: on a phone held sideways beside the desk (780 × 360, 844 × 390) the result shows the clip's length, its size and the Free clip's watermark tag whole, inside the stage's column",
     small.every((r) => fastShown(r) && r.after.result.tag && r.after.result.metaOver === 0 && r.after.result.left >= 0 && r.after.result.right <= r.after.transport.right && r.after.result.bottom <= r.after.frame.bottom && r.after.result.buttons.every((b) => b.w >= 44 && b.h >= 44)),
     `(${JSON.stringify(small.map((r) => ({ error: r.error, y: [r.before?.y, r.after?.y], frame: r.after?.frame, transport: r.after?.transport, result: r.after?.result })))})`,
+  );
+  // --- check-on-result --- a clip of 1 s stops long before its run's end (three rings): the result says so in one line, and its
+  // link opens Clip check on that run; a whole run's clip and a recording have no such line
+  const cutShort = async (width, height, touch) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=300&dur=1&seed=21&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await press(p.locator(".studio-transport [data-fast-export] button").first());
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+      await p.waitForTimeout(600);
+      seen.after = await p.evaluate(geometry);
+      if (touch) {
+        await press(p.locator(".export-result-text"));
+        await p.waitForTimeout(300);
+        seen.whole = await p.evaluate(geometry);
+      }
+      await press(p.getByTestId("export-result-check"));
+      await p.waitForTimeout(900);
+      seen.check = await p.evaluate(() => {
+        const r = document.querySelector('[data-testid="clip-check"] [data-clip-check-run]')?.getBoundingClientRect();
+        return !!r && r.top >= 0 && r.bottom <= innerHeight && r.width > 0;
+      });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const short1 = [await cutShort(1280, 720, false), await cutShort(390, 844, true)];
+  check(
+    "export-result: a clip that stops before its run's end says so in one line whose link opens Clip check (1280 × 720 and 390 × 844, in the phone's row and whole on a tap), and a whole run's clip and a recording have no such line",
+    short1.every((r) => !r.error && r.after?.result?.note === "This clip stops before the run ends." && inView(r.after) && r.check) && docked(short1[1]) && inView(short1[1].whole) && ended.after?.result?.note === null && recorded.every((r) => r.after?.result?.note === null),
+    `(${JSON.stringify({ short1: short1.map((r) => ({ error: r.error, result: r.after?.result, whole: r.whole?.result, check: r.check })), ended: ended.after?.result?.note, recorded: recorded.map((r) => r.after?.result?.note) })})`,
   );
   // (1.21.1) Export this run from the keyboard: the focus goes on to the result as it arrives, Publish three Tabs on (it stayed on
   // the bar's Fast export, 107 Tabs before it), and Close hands it back to the bar. A focus moved elsewhere during the export stays,

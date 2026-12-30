@@ -8,6 +8,8 @@ import { ctfSettingsOf } from "@/lib/physics/modes/arenaGames";
 import { orbGridSettingsOf } from "@/lib/physics/modes/orbGrid";
 import { MODE_IDS } from "@/lib/physics/types";
 import { SCORE_SLICE_MS } from "./score";
+import { drawsClipQuestion } from "@/lib/clipQuestion"; // --- clip-question ---
+import { outcomeContextOfSettings } from "@/lib/simulation/outcomeContext"; // --- check-on-result ---
 
 /*
  * --- clip-check --- (round five S4.1) Clip check: three facts about the run on the stage, before it is exported. The page plays
@@ -20,8 +22,8 @@ import { SCORE_SLICE_MS } from "./score";
  * - Ending: where the run ends against the Clip Length. A run that ends after the clip carries one fix, the Clip Length that
  *   holds the end with a second to spare, unless the clip's length is part of the run itself (a Capture the Flag game's time
  *   limit), where a longer clip would play another run. A look that loops says so, and a run with no end says so.
- * - Words: whether words are on the clip from its first frame (Top Text, Bottom Text, a caption that enters at 0 s, a mode's own
- *   display). A note, never a fault: many creators add text in the app they post from.
+ * - Words: whether words are on the clip from its first frame (Top Text, Bottom Text, the house look's question, a caption that
+ *   enters at 0 s, a mode's own display). A note, never a fault: many creators add text in the app they post from.
  *
  * These are this site's own rules (the planner's), with no score and no grade, and they never predict views. Nothing here runs
  * until the visitor asks: the run is played in slices (SCORE_SLICE_MS of whole steps, then a pause) and stops on its signal.
@@ -75,9 +77,10 @@ export function clipCheckFixSec(endSec: number): number {
   return Math.ceil(clipCheckSec(endSec) + 1 - 1e-9);
 }
 
-/** Whether words are on the clip from its first frame: Top or Bottom Text, a caption that enters at 0 s, a mode's own display. */
+/** Whether words are on the clip from its first frame: Top or Bottom Text, the house look's question, a caption that enters at 0 s, a mode's own display. */
 export function wordsOnClip(s: SimulatorSettings): boolean {
   if (s.topText.trim() !== "" || s.bottomText.trim() !== "") return true;
+  if (drawsClipQuestion(s)) return true; // --- clip-question --- (the line said "no words" with "Will it get out?" on the picture)
   // (a counter caption draws its numbers with or without a label; a text or a question needs its words)
   if (s.captions.some((c) => c.start <= 0 && (c.text.trim() !== "" || (c.type !== "text" && c.type !== "question")))) return true;
   return hudsOn(s).length > 0;
@@ -136,6 +139,25 @@ export function clipCheckLook(request: FinderRequest, seed: number): { loop: boo
   const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
   return { loop: engine.getLoopSeams() !== null, endless: runNeverFinishes(request.mode, request.modeSettings) };
 }
+
+// --- check-on-result ---
+/** What the engine of a finished export says of its run: whether it had ended in the last frame, and its seams if it loops. */
+export interface ExportedRun {
+  isSimulationFinished(): boolean;
+  getLoopSeams(): unknown;
+}
+
+/**
+ * Whether a fast export stopped before its run's end, as its result says it (studio/ExportResult.tsx). Read off the export's own
+ * engine, so nothing is played a second time. False for a run whose end is in the file, for a loop, for a run that can never
+ * end, and for one that ends with its clip whatever the length (Bouncing Orbs, a Capture the Flag game's time limit).
+ */
+export function clipCutsRun(settings: SimulatorSettings, page: ClipCheckPage, run: ExportedRun): boolean {
+  if (run.isSimulationFinished() || run.getLoopSeams() !== null) return false;
+  if (outcomeContextOfSettings(settings, { paintPicture: page.paintPicture }).endless) return false;
+  return !clipLengthMovesRun(settings, page, clipCheckFixSec(settings.recordingDuration));
+}
+// --- end check-on-result ---
 
 export interface ClipCheckRunOptions {
   /** Stops the run when it reads true (Stop). */

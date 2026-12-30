@@ -7869,7 +7869,9 @@
     },
     "pinned": "This run is now pinned.",
     "lists": "Lists the first sound, the ending and the words on the clip.",
-    "footer": "These are this site's own rules. They do not predict views."
+    "footer": "These are this site's own rules. They do not predict views.",
+    "cut": "This clip stops before the run ends.",
+    "checkEnding": "Check the ending"
   },
   "ClipHooks": {
     "classic": "Will it get out?",

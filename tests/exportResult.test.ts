@@ -56,6 +56,18 @@ describe("the export result", () => {
     expect(bar && "runEnd" in bar).toBe(false);
   });
 
+  // --- check-on-result --- one line on a clip that stops before its run's end, and none on any other
+  it("marks a fast export that stopped before its run's end, and no other clip", () => {
+    expect(exportResultReducer(null, { ...fastClip(), cut: true })?.cut).toBe(true);
+    for (const other of [exportResultReducer(null, { ...fastClip(), cut: false }), exportResultReducer(null, fastClip()), exportResultReducer(null, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: 3, linkKey: "k" })]) expect(other && "cut" in other).toBe(false);
+    expect(exportResultReducer(null, { ...fastClip(), cut: true, batch: true })).toBeNull();
+    const result = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/studio/ExportResult.tsx"), "utf8");
+    expect(result).toContain('new CustomEvent(OPEN_SETTING_EVENT, { detail: "clipCheck" })');
+    expect(result.match(/\{note\}/g)?.length).toBe(2); // (the notes column and the row)
+    const page = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
+    expect(page).toContain("cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine)");
+  });
+
   it("replaces the last result with the next clip's", () => {
     const fast = exportResultReducer(null, fastClip());
     const recording = exportResultReducer(fast, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: 3, linkKey: "k" });

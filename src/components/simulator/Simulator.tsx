@@ -72,7 +72,7 @@ import { effectiveBallCount, teamCarryOver, teamRenderOptions } from "@/lib/team
 import { uncapConfigOf } from "@/lib/physics/limits"; // --- unlimited --- (--- uncap-all --- engaged by the values, not a switch)
 import { findSimulationBudgeted } from "@/lib/simulation/unlimitedFinder"; // --- unlimited ---
 import { pageFinderRequest, pageFinderSearch } from "@/lib/simulation/pageFinderRequest"; // --- page-finder-request --- (--- page-finder-search --- round two Z1a)
-import { clipCheckFixSec, clipCheckLook, clipCheckOf, clipCheckRequest, clipCheckRun, clipLengthMovesRun, wordsOnClip, type ClipCheckPage } from "@/lib/insights/clipCheck"; // --- clip-check ---
+import { clipCheckFixSec, clipCheckLook, clipCheckOf, clipCheckRequest, clipCheckRun, clipCutsRun /* --- check-on-result --- */, clipLengthMovesRun, wordsOnClip, type ClipCheckPage } from "@/lib/insights/clipCheck"; // --- clip-check ---
 import type { ClipCheckPanelProps, ClipCheckResult } from "./studio/ClipCheck"; // --- clip-check ---
 import { modeSettingsOfSettings } from "@/lib/bot/finderRequest"; // --- page-finder-request --- (A-g1 review: whether Find shows)
 import { forSettledWorld, liveWorldOf } from "@/lib/simulation/world"; // --- world --- --- settled-world ---
@@ -3317,6 +3317,11 @@ export default function Simulator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isStarted, finished]);
   const exportResultLinked = useMemo(() => exportResult !== null && settingsToSearchParams(settings).toString() === exportResult.linkKey, [exportResult, settings]);
+  // --- clip-check --- what this page plays a run with beside its settings: its world, song, melody, On beat and Picture Paint's picture
+  const clipCheckPageOf = useCallback(
+    (engine: PhysicsEngine): ClipCheckPage => ({ physicsConfig: { ...engine.config }, rhythmBeat: rhythmBeatRef.current, melody: audioRef.current?.getCustomNotes() ?? [], onBeat: videoBeatsRef.current.onBeatConfig, paintPicture: !!paintPicture }),
+    [paintPicture],
+  );
   // --- whole-run-export --- (round four S2.3) `untilSec`: the length of the finished run the run-end card's Export this run
   // renders (only that caller passes it): the file lasts the whole run (lib/runLink.ts exportSecondsOf), never less than the
   // Clip Length. The bar's button hands its click event here and the batch nothing: both keep the Clip Length.
@@ -3378,12 +3383,14 @@ export default function Simulator() {
     let lastProgress = 0;
     // --- video-beats --- the video background seeks to every exported frame (left out, with a note, when seeking is too slow)
     const videoLayerOn = await videoBeatsRef.current.prepareExport().catch(() => false);
+    const exported: { engine: PhysicsEngine | null } = { engine: null }; // --- check-on-result --- (the export's own engine: in the last frame it knows whether its run had ended)
     try {
       const result = await renderFast({
         host: fastRenderHost,
         seed,
         createEngine: () => {
           const engine = new PhysicsEngine({ ...page.config });
+          exported.engine = engine;
           engine.setSeed(seed);
           engine.setParticleStyle(s.particleStyle, particlePalette(s));
           engine.setPaintOptions(paintOptions);
@@ -3422,7 +3429,7 @@ export default function Simulator() {
         if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
-        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number" })); // --- export-result --- (a batch's clip sets none)
+        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number", cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */ })); // --- export-result --- (a batch's clip sets none)
       }
     } catch (err) {
       batchJob?.settle({ error: err instanceof Error ? err.message : String(err) }); // --- batch-render ---
@@ -3436,7 +3443,7 @@ export default function Simulator() {
       videoBeatsRef.current.finishExport(); // --- video-beats ---
       if (resume) setIsPaused(false);
     }
-  }, [settings, isRecording, isSearching, isStarted, isPaused, activeBeats, fastRenderHost, initEngineForMode, toggleRecording, t, loopHudFrameOf /* --- loop-foundation --- */]); // --- split-screen --- (t: a race refuses the export with the panel's note)
+  }, [settings, isRecording, isSearching, isStarted, isPaused, activeBeats, fastRenderHost, initEngineForMode, toggleRecording, t, loopHudFrameOf /* --- loop-foundation --- */, clipCheckPageOf /* --- check-on-result --- */]); // --- split-screen --- (t: a race refuses the export with the panel's note)
   const cancelFastExport = useCallback(() => fastAbortRef.current?.abort(), []);
   // --- end fast-render ---
   // --- mode-thumbnails --- the still camera of the mode cards' pictures and the viral bot's covers (useHeroStill.ts): the page's
@@ -4406,7 +4413,7 @@ export default function Simulator() {
       const engine = engineRef.current;
       if (!engine) return null;
       const own = settings;
-      const page: ClipCheckPage = { physicsConfig: { ...engine.config }, rhythmBeat: rhythmBeatRef.current, melody: audioRef.current?.getCustomNotes() ?? [], onBeat: videoBeatsRef.current.onBeatConfig, paintPicture: !!paintPicture };
+      const page = clipCheckPageOf(engine);
       const pinnedBefore = engine.getPinnedSeed();
       const seed = pinnedBefore ?? engine.getSeed();
       const pinned = pinnedBefore === null && themeLookRef.current === own;
@@ -4425,7 +4432,7 @@ export default function Simulator() {
       const lines = clipCheckOf({ facts, clipSec: own.recordingDuration, ...look, wordsOn: wordsOnClip(own), lengthMovesRun });
       return { lines, stamp: `${JSON.stringify(own)}|${seed}`, pinned };
     },
-    [settings, paintPicture, pinBotSeed],
+    [settings, clipCheckPageOf, pinBotSeed],
   );
   // --- end clip-check ---
 
