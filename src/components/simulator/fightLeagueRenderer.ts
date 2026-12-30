@@ -450,7 +450,7 @@ export class FightLeagueLayer {
     }
     // --- fl-heavy --- the noir opener's clock: ms since the match's intro started, on noir and while the intro runs
     const introAge = now - (view.introMs - FL_INTRO_MS);
-    fr.openerAge = view.rules !== "heavy" /* --- heavy-rules --- (no opener: the fight starts at once) */ && fr.pal.noir && introAge >= 0 && introAge < FL_INTRO_MS + 100 ? introAge : Infinity;
+    fr.openerAge = view.rules !== "heavy" /* --- heavy-rules --- (no opener: the fight starts at once) */ && !house /* (its first frame is a finished picture: houseFinish.ts) */ && fr.pal.noir && introAge >= 0 && introAge < FL_INTRO_MS + 100 ? introAge : Infinity;
     const slideIn = field && fr.openerAge < FL_OPENER_MS ? (1 - easeInOutCubic(fr.openerAge / FL_OPENER_MS)) * 1.3 * field.half : 0;
     for (const f of view.fighters) {
       if (f.slot >= FL_MAX_SLOTS) continue;
@@ -482,7 +482,7 @@ export class FightLeagueLayer {
     }
     // --- fl-heavy --- the newest heavy hit: the zoom punch about its impact point (beside the finale's push-in, never past
     // 1.2 together) and the newest lethal blow, whose noir ink flip lasts FL_KO_FLIP_MS real ms (realNow())
-    let punch = 1;
+    let punch = 1; // (--- heavy-rules --- none in the house look: its view moves at the start and at the end alone)
     let px = view.finale.x;
     let py = view.finale.y;
     this.lethalT = NaN;
@@ -501,7 +501,7 @@ export class FightLeagueLayer {
         // the newest heavy hit (the camera's latest cue) and each victim's newest (its white flash is capped)
         if (e.t <= now && !(e.t < fr.heavyT)) fr.heavyT = e.t;
         if (e.slot >= 0 && e.slot < FL_MAX_SLOTS && e.t <= now && e.t > fr.heavyHitT[e.slot]) fr.heavyHitT[e.slot] = e.t;
-        if (e.t < newest || !impactOn) continue; // (no zoom punch with Impact Frames off or under reduced motion, like the dip and the flip)
+        if (e.t < newest || !impactOn || house) continue; // (no zoom punch with Impact Frames off or under reduced motion, like the dip and the flip)
         const fxAge = fr.fxNow - flEffectNow(view, e.t);
         if (fxAge >= 0 && fxAge < FL_HEAVY_ZOOM_MS) {
           newest = e.t;

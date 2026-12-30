@@ -8,6 +8,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FightLeagueLayer, DEFAULT_FIGHT_LEAGUE_LABELS, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_LOST_MS, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide } from "@/components/simulator/fightLeague/house";
+import { FL_HOUSE_OPENING, flHouseOpeningAngle, flHouseOpeningZoom } from "@/components/simulator/fightLeague/houseFinish";
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -303,6 +304,76 @@ describe("the question", () => {
           expect(lay.lines.join(" "), `${locale} ${shape} ${r.name}`).toContain(r.name);
         }
       }
+    }
+  });
+});
+
+describe("the first frame", () => {
+  it("settles the view from 1.2 to 1 in half a second, about the arena's middle; with reduced motion it stands still", () => {
+    expect([-1, 0, 500, 5000].map(flHouseOpeningZoom)).toEqual([1, 1.2, 1, 1]);
+    for (let t = 10; t < 500; t += 10) expect(flHouseOpeningZoom(t)).toBeLessThan(flHouseOpeningZoom(t - 10));
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(HEAVY);
+    const scales = (over: Partial<FightLeagueRenderOptions> = {}) => {
+      const { world, view } = frameOf(engine, new FightLeagueLayer(), over);
+      const at = world.ctx.calls.findIndex((c) => c.name === "scale" && Math.abs((c.args[0] as number) - flHouseOpeningZoom(view.timeMs)) < 1e-9);
+      return at < 0 ? null : world.ctx.calls[at - 1].args.map((v) => Math.round(v as number));
+    };
+    const field = engine.getFightLeagueView().field!;
+    expect(scales()).toEqual([Math.round(field.cx), Math.round(field.cy)]);
+    expect(scales({ reducedMotion: true })).toBeNull();
+    run(engine, 0.6);
+    expect(flHouseOpeningZoom(engine.getFightLeagueView().timeMs)).toBe(1);
+  });
+
+  it("raises every weapon, pulls it back, and lets it down to the angle of the rules, without a jump", () => {
+    const { left, right, back, backMs, downMs } = FL_HOUSE_OPENING;
+    for (const [isLeft, up, away] of [[true, left, -back], [false, right, back]] as const) {
+      for (const angle of [0, 2.5, -3, 9]) {
+        const near = (a: number, b: number) => expect(Math.cos(a - b)).toBeCloseTo(1, 6);
+        near(flHouseOpeningAngle(0, angle, isLeft), up);
+        near(flHouseOpeningAngle(backMs, angle, isLeft), up + away);
+        near(flHouseOpeningAngle(backMs - 1, angle, isLeft, true), up); // (reduced motion: no pull back)
+        near(flHouseOpeningAngle(backMs + downMs - 0.01, angle, isLeft), angle);
+        expect(flHouseOpeningAngle(backMs + downMs, angle, isLeft)).toBeNaN();
+        let last = flHouseOpeningAngle(0, angle, isLeft);
+        for (let t = 5; t < backMs + downMs; t += 5) {
+          const now = flHouseOpeningAngle(t, angle, isLeft);
+          expect(Math.abs(now - last)).toBeLessThan(0.15);
+          last = now;
+        }
+      }
+    }
+  });
+
+  it("is a finished picture: the question, full bars, every fighter in its place, no card, no count and no word", () => {
+    vi.stubGlobal("document", fakeDocument());
+    for (const query of [START, HEAVY, `${HEAVY}&flM=ffa4`]) {
+      const engine = engineOf(query);
+      const { view, layer, head, chrome } = frameOf(engine);
+      expect(view.timeMs).toBe(0);
+      expect(head.hookParts!.filter((p) => p.swatch)).toHaveLength(view.fighters.length);
+      expect(head.counter ?? head.verdict).toBeNull();
+      expect(layer.fightersDrawn).toBe(view.fighters.length);
+      expect(chrome.shapes.filter((s) => s.name === "fillText")).toEqual([]);
+      const track = chrome.shapes.filter((s) => s.name === "fillRect" && s.fill === CLIP.hatch).reduce((sum, s) => sum + s.args[2], 0);
+      const full = chrome.shapes.filter((s) => s.name === "fillRect" && ![CLIP.hatch, CLIP.ground].includes(s.fill as never)).reduce((sum, s) => sum + s.args[2], 0);
+      expect(full).toBeCloseTo(track, 6);
+    }
+  });
+
+  it("has no versus card, no count and no Fight under the heavy rules in the other looks either", () => {
+    vi.stubGlobal("document", fakeDocument());
+    for (const stage of ["noir", "lilac", "night", "theme"]) {
+      const engine = engineOf(`${HEAVY}&flSt=${stage}`);
+      const layer = new FightLeagueLayer();
+      const g = fakeCanvas(SIDE, SIDE).ctx as unknown as CanvasRenderingContext2D;
+      for (let i = 0; i < 30; i++) {
+        layer.drawOverlay(g, engine.getFightLeagueView(), options(), { width: SIDE, height: SIDE, inset: 0 });
+        expect(layer.vsShown, stage).toBe(false);
+        run(engine, 0.1);
+      }
+      for (const word of ["vs", "count", "fight"]) expect([...layer.bannersShown], stage).not.toContain(word);
     }
   });
 });
