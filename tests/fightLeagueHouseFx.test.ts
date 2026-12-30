@@ -454,6 +454,8 @@ describe("the shots in the house look", () => {
     const s = stage(HEAVY, still);
     for (const p of s.view.projectiles) p.active = false;
     const [f] = s.view.fighters;
+    // (both stand in a corner: a shot that meets a body is drawn in another pass, and has a test of its own)
+    s.view.fighters.forEach((o, i) => Object.assign(o, { x: s.view.field!.cx + s.view.field!.half - (1 + 2.2 * i) * o.r, y: s.view.field!.cy + s.view.field!.half - o.r }));
     const fly = (p: Partial<FlProjectile>): FlProjectile => {
       const q = s.view.projectiles[0];
       Object.assign(q, { active: true, kind: PK_ABILITY, owner: 0, shape: "orb", x: 200, y: 210, vx: 200, vy: 0, r: 6, weapon: -1, spin: 0, ret: 0, giant: 0, born: s.view.timeMs - 500 }, p);
@@ -515,11 +517,108 @@ describe("the shots in the house look", () => {
       const held = t.shape(name, r, 1, angle, 200, 210);
       expect(outline(drawn).slice(-outline(held).length), name).toEqual(outline(held));
     }
-    // the weapon itself, turning, whatever the shot's own shape says; and 1.6 times its size when it carries a giant hit
+    // the weapon itself, turning, whatever the shot's own shape says; as large as it hits with a giant hit in it too, which a bone line tells
     t.fly({ kind: PK_HAMMER, shape: "hammer", weapon: 0, r: 12, spin: 1.1 });
     expect(outline(t.drawn().drawn)).toEqual(expect.arrayContaining(outline(t.shape("hammer", 12, 1, 1.1, 200, 210))));
     t.fly({ kind: PK_HAMMER, shape: "hammer", weapon: 0, r: 12, spin: 1.1, giant: 2 });
-    expect(outline(t.drawn().drawn)).toEqual(expect.arrayContaining(outline(t.shape("hammer", 19.2, 1, 1.1, 200, 210))));
+    const giant = t.drawn().drawn;
+    expect(outline(giant)).toEqual(expect.arrayContaining(outline(t.shape("hammer", 12, 1, 1.1, 200, 210))));
+    expect(giant.filter((d) => d.kind === "stroke").map((d) => d.colour)).toEqual([CLIP.ground, CLIP.bone]);
+    const [edge, line] = giant.filter((d) => d.kind === "stroke");
+    expect(line.width).toBeLessThan(edge.width);
+  });
+
+  it("keeps a round shot in its hit radius at every form, carrying a giant hit too: a miss looks like a miss", () => {
+    const t = range();
+    // (ahead and to the sides; fire is drawn out behind)
+    const past = (d: Drawn[]) => Math.max(...d.flatMap((q) => q.points.flatMap(([x, y]) => [x - 200 + q.width * Number(q.kind === "stroke" && q.colour !== CLIP.ground) / 2, Math.abs(y - 210) + q.width * Number(q.kind === "stroke" && q.colour !== CLIP.ground) / 2])));
+    for (const shape of ["repulsor", "plasma", "charge", "ki", "hadouken", "orb", "megaorb", "aura", "fireball", "flamewave", "flames", "portal", "bubble", "lasso", "jaws", "balloon"] as const)
+      for (const form of [1, 2, 3] as const)
+        for (const giant of [0, 3]) {
+          t.f.form = form;
+          t.fly({ shape, r: 20, giant, vx: 200, born: t.view.timeMs });
+          const { drawn, n } = t.drawn();
+          expect(n).toBe(1);
+          const reach = past(drawn) / 20;
+          expect(reach, `${shape} form ${form} giant ${giant}`).toBeLessThanOrEqual(1.15);
+          expect(reach, `${shape} form ${form} giant ${giant}`).toBeGreaterThan(0.95);
+        }
+  });
+
+  it("puts another line than bone round a thing of bone with a giant hit in it, so that a web stays a web", () => {
+    const t = range();
+    for (const [shape, bone] of [["web", true], ["bubble", true], ["orb", false]] as const) {
+      t.fly({ shape, r: 20, giant: 3 });
+      const lines = t.drawn().drawn.filter((d) => d.kind === "stroke").map((d) => d.colour);
+      expect(lines[0], shape).toBe(CLIP.ground);
+      expect(lines[1] === CLIP.bone, shape).toBe(!bone);
+    }
+  });
+
+  it("goes under the bodies while it meets one, its tail too, and is counted once", () => {
+    const t = range();
+    const [a, b] = t.view.fighters;
+    const passes = (p: Partial<FlProjectile>) => {
+      t.fly(p);
+      const under = t.drawn("drawUnder").drawn.length;
+      const over = t.drawn();
+      return [under > 0, over.drawn.length > 0, over.n];
+    };
+    for (const o of [a, b]) Object.assign(o, { x: 200, y: 210 });
+    Object.assign(b, { x: 340, y: 340 });
+    // over its owner's middle, over the foe's, a bomb in the air over it; clear of both; its tail alone over its owner
+    expect(passes({ x: 200, y: 210 })).toEqual([true, false, 1]);
+    expect(passes({ x: 330, y: 335, vx: 0 })).toEqual([true, false, 1]);
+    expect(passes({ x: 260, y: 100, vx: 0 })).toEqual([false, true, 1]);
+    expect(passes({ x: 200 + 1.3 * a.r + 14, y: 210, r: 12, vx: 0 })).toEqual([false, true, 1]);
+    expect(passes({ x: 200 + 1.3 * a.r + 14, y: 210, r: 12, vx: 900 })).toEqual([true, false, 1]);
+    const now = t.view.timeMs;
+    t.fly({ kind: PK_BOMB, shape: "grenade", x: 200, y: 240, x1: 260, y1: 250, splash: 40, lift: 30, flyFrom: now - 200, flyUntil: now + 200, fuseMs: 500, fuseUntil: -1 });
+    t.drawn("drawUnder");
+    expect(t.drawn().drawn).toEqual([]);
+    // (nobody stands there any more)
+    a.alive = false;
+    expect(passes({ kind: PK_ABILITY, shape: "orb", x: 200, y: 210, lift: 0 })).toEqual([false, true, 1]);
+  });
+
+  it("never lies over a health number, in real fights", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    let shots = 0;
+    let met = 0;
+    for (const [pair, seed] of [["fl1=thor&fl2=loki", 2], ["fl1=robocop&fl2=bugsbunny", 19], ["fl1=ryu&fl2=ken", 1], ["fl1=legolas&fl2=jinx&fl3=joker&fl4=peely&flM=ffa4", 3]] as const) {
+      const engine = engineOf(`${HEAVY}&${pair}`, seed);
+      const view = engine.getFightLeagueView();
+      const layer = new FightLeagueLayer();
+      const inner = layer as unknown as Inner;
+      while (!view.finished && view.timeMs < 40_000) {
+        step(engine);
+        // (the largest a shot gets: this is about its drawing, not about the rules)
+        for (const f of view.fighters) f.form = 3;
+        beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
+        inner.begin(view, options());
+        const under = recorder();
+        inner.houseShots.drawUnder(under.g, inner.fr, view);
+        const rec = recorder();
+        const n = inner.houseShots.drawShots(rec.g, inner.fr, view);
+        endHouse();
+        expect(n).toBe(view.projectiles.filter((p) => p.active && view.timeMs >= p.born).length);
+        shots += n;
+        for (const f of view.fighters) {
+          if (!f.alive) continue;
+          const [x, y] = [inner.fr.x(f), inner.fr.y(f)];
+          met += Number(view.projectiles.some((p) => p.active && view.timeMs >= p.born && Math.hypot(p.x - x, p.y - y) < p.r + 0.5 * f.r));
+          for (const d of rec.drawn) {
+            const xs = d.points.map((p) => p[0]);
+            const ys = d.points.map((p) => p[1]);
+            // (each part's box against the digits' own)
+            const clear = Math.min(...xs) > x + 0.55 * f.r || Math.max(...xs) < x - 0.55 * f.r || Math.min(...ys) > y + 0.45 * f.r || Math.max(...ys) < y - 0.45 * f.r;
+            if (!clear) expect(d.points.every(([px, py]) => Math.hypot(px - x, py - y) > f.r), `${pair} at ${Math.round(view.timeMs)}`).toBe(true);
+          }
+        }
+      }
+    }
+    console.log(`${shots} shots drawn, ${met} times one at a health number`);
+    expect(met).toBeGreaterThan(50);
   });
 
   it("keeps the light above: the halves of a thing swap when it turns over, and a car stays on its wheels", () => {
@@ -705,7 +804,7 @@ describe("an ability", () => {
       return (
         floor.filter((d) => d.points.length === 11 && span(d).top < s.field.cy - s.field.half).length +
         strokes(floor).filter((d) => d.width > 5 * s.px).length +
-        fills(s.at(ms, "drawUnder")).filter((d) => d.colour === s.inner.fr.inks[0].main).length
+        fills(s.at(ms, "drawUnder")).filter((d) => d.colour === s.inner.fr.inks[0].main && d.points.length > 2 /* (the square of a charge is told by two) */).length
       );
     };
     // (two victims of one cast, a shockwave and a beam in the same moment)
@@ -714,6 +813,14 @@ describe("an ability", () => {
     s.event(EV_SHOCK, { slot: 1, x: s.b.x, y: s.b.y, value: 200 });
     beam(s);
     expect([0, 100, 290, 310, 500].map(big)).toEqual([1, 1, 1, 1, 1]);
+    // (a charge from each side burns meanwhile, and alone: neither is a shape across the arena, whatever else is)
+    const wide = (ms: number) => [...strokes(s.at(ms, "drawFloor")), ...strokes(s.at(ms, "drawUnder")).filter((d) => d.points.length < 20)].filter((d) => span(d).r > 2.5 * s.a.r).length;
+    const alone = [0, 100, 290, 310, 500].map(wide);
+    s.view.tasks.filter((t) => !t.active).slice(0, 2).forEach((t, i) => Object.assign(t, { active: true, kind: "shock", owner: i, born: s.now, at: s.now + 1000 + 300 * i, x: 180 + 60 * i, y: 200, radius: 5 * s.a.r }));
+    expect([0, 100, 290, 310, 500].map(big)).toEqual([1, 1, 1, 1, 1]);
+    expect([0, 100, 290, 310, 500].map(wide)).toEqual(alone);
+    expect(Math.max(...alone)).toBeLessThanOrEqual(1);
+    for (const t of s.view.tasks) t.active = false;
     // (nothing is left out: both strikes, the ring and the beam's core)
     expect(fills(s.at(50, "drawFloor")).filter((d) => d.points.length === 11)).toHaveLength(2);
     expect(strokes(s.at(50, "drawFloor"))).toHaveLength(1);
@@ -908,14 +1015,20 @@ describe("an ability", () => {
     expect(rope[0].points).toEqual([[s.a.x, s.a.y], [s.b.x, s.b.y]]);
   });
 
-  it("marks a fused charge with its reach and a ring that closes on it as the fuse burns", () => {
+  it("marks a fused charge with a small ring that closes on it as the fuse burns, and four short marks where it will hurt to", () => {
     const s = quiet();
     Object.assign(s.view.tasks.find((t) => !t.active)!, { active: true, kind: "shock", owner: 0, born: s.now, at: s.now + 1000, x: 200, y: 200, radius: 90 });
-    const sizes = [0, 500, 990].map((ms) => strokes(s.at(ms, "drawUnder")).map((d) => span(d).r));
-    expect(sizes.map((v) => v[0])).toEqual([90, 90, 90]);
-    expect(sizes[0][1]).toBeCloseTo(90, 6);
-    expect(sizes[1][1]).toBeLessThan(sizes[0][1]);
-    expect(sizes[2][1]).toBeLessThan(0.4 * s.a.r);
+    const seen = [0, 500, 990].map((ms) => strokes(s.at(ms, "drawUnder")));
+    for (const d of seen) {
+      expect(d).toHaveLength(2);
+      // (an arc's start is a point of its own: the marks are four arcs of one path, on the reach)
+      expect(d[0].points).toHaveLength(20);
+      for (const i of [0, 5, 10, 15]) expect(Math.hypot(d[0].points[i][0] - 200, d[0].points[i][1] - 200)).toBeCloseTo(90, 6);
+    }
+    const sizes = seen.map((d) => span(d[1]).r);
+    expect(sizes[0]).toBeCloseTo(1.8 * s.a.r, 6);
+    expect(sizes[1]).toBeLessThan(sizes[0]);
+    expect(sizes[2]).toBeLessThan(0.4 * s.a.r);
     expect(s.at(1000, "drawUnder")).toEqual([]);
   });
 

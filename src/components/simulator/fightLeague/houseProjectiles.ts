@@ -16,10 +16,12 @@
  * - time: `fr.now` (simulation ms) against the thing's own `born` and `until`. No clock, no random number, nothing allocated a frame;
  * - `fr.still` (reduced motion): a shape may turn with its flight, nothing pulses for show.
  *
- * Order in a frame: `drawUnder()` on the floor's marks and under the weapons, `drawShots()` over all bodies.
+ * Order in a frame: `drawUnder()` on the floor's marks and under the weapons, `drawShots()` over all bodies. A shot that meets a body is
+ * drawn in the first, under it, so that no health number is ever crossed; every other one in the second.
  *
  * The objects are the lists of flat parts below (`DRAWN`), one per shape and form, in the shot's own size: `fr.shot()` draws a card
- * in orbit, `drawShots()` the same card in the air. Size comes from the radius alone, a form only adds to the outline.
+ * in orbit, `drawShots()` the same card in the air. Size comes from the radius alone, a form only adds to the outline; a round thing (a
+ * shot of energy, fire, a hoop) stays in its hit radius at every form, so a miss looks like a miss.
  */
 import { CLIP, clipMix } from "@/lib/clipLook";
 import { FL_MAX_SLOTS, PK_BOMB, PK_HAMMER, PK_SHIELD, flBombHeight, type FightLeagueView, type FlFighter, type FlMinion, type FlProjectile, type FlWall } from "@/lib/physics/modes/fightLeague";
@@ -67,6 +69,8 @@ interface Thing {
   tail: readonly [number, number];
   /** It has an upper side, which stays up when it flies to the left. */
   upright: boolean;
+  /** How far its drawing goes from its middle, in hit radii. */
+  reach: number;
 }
 
 type Form = 1 | 2 | 3;
@@ -79,7 +83,8 @@ const ring = (tone: number, outer: number, inner: number): Part => ({ tone, kind
 const mirror = (at: readonly number[]): number[] => at.map((v, i) => (i % 2 ? -v : v));
 /** An object of two halves: the upper outline from tip to tail and its mirror image. */
 const halves = (...at: number[]): Part[] => [poly(LIT, ...at), poly(FAR, ...mirror(at))];
-const thing = (k: number, parts: readonly Part[], tail: readonly [number, number] = [0.92, 4.4], upright = false): Thing => ({ k, parts, tail, upright });
+const reachOf = (p: Part): number => (p.kind === "poly" ? Math.max(...p.at.map((v, i) => (i % 2 ? 0 : Math.hypot(v, p.at[i + 1])))) : Math.hypot(p.at[0], p.at[1]) + p.at[2]);
+const thing = (k: number, parts: readonly Part[], tail: readonly [number, number] = [0.92, 4.4], upright = false): Thing => ({ k, parts, tail, upright, reach: k * Math.max(...parts.map(reachOf)) });
 
 /** A haft in two tones with three wraps, from `x0` to `x1`. */
 function haft(x0: number, x1: number, w: number): Part[] {
@@ -130,10 +135,10 @@ function shield(f: Form): Part[] {
   const out: Part[] = [];
   for (let i = 0; f > 1 && i < 4; i++) {
     const a = (i * TWO_PI) / 4;
-    const tip = f > 2 ? 1.72 : 1.42;
+    const tip = f > 2 ? 1.4 : 1.24;
     out.push(poly(BONE, Math.cos(a - 0.24), Math.sin(a - 0.24), Math.cos(a) * tip, Math.sin(a) * tip, Math.cos(a + 0.24), Math.sin(a + 0.24)));
   }
-  out.push(disc(BONE, 0, 0, 1.1), disc(SECOND, 0, 0, 0.75), disc(BONE, 0, 0, 0.35));
+  out.push(disc(BONE, 0, 0, 1.06), disc(SECOND, 0, 0, 0.75), disc(BONE, 0, 0, 0.35));
   return out;
 }
 
@@ -228,33 +233,36 @@ function rocket(f: Form): Part[] {
   return [poly(SECOND, -0.6, -0.6, -1.7, -fin, -2.1, -fin, -1.8, 0, -2.1, fin, -1.7, fin, -0.6, 0.6), ...halves(1, 0, 1, -0.75, -1.8, -0.75, -1.8, 0), poly(MAIN, tip, 0, 1.55, -0.6, 1, -0.75, 1, 0.75, 1.55, 0.6)];
 }
 
-/** A shot of energy: a disc in the owner's colour with a bone core towards the front; a ring round it at form 2, two at form 3. */
+/** A shot of energy: a disc in the owner's colour with a bone core towards the front; a ring cut into it at form 2, two at form 3. */
 function energy(f: Form): Part[] {
-  const out: Part[] = [];
-  if (f > 2) out.push(ring(MAIN, 1.82, 1.68));
-  if (f > 1) out.push(ring(MAIN, 1.5, 1.32));
-  out.push(disc(MAIN, 0, 0, 1.12), disc(BONE, 0.15, 0, 0.55));
+  const out = [disc(MAIN, 0, 0, 1.05)];
+  if (f > 1) out.push(ring(GROUND, 0.9, 0.78));
+  if (f > 2) out.push(ring(GROUND, 0.68, 0.56));
+  out.push(disc(BONE, 0.21 - 0.07 * f, 0, 0.6 - 0.07 * f));
   return out;
 }
 
-/** Fire: the disc drawn out behind into three tongues. */
+/** Fire: the disc drawn out behind into three tongues, longer at form 2, five at form 3. */
 function flame(f: Form): Part[] {
-  const back = f > 1 ? -2.5 : -2;
-  const out = [poly(MAIN, 0.4, -1.05, -0.7, -1.15, -1.7, -1.25 - 0.2 * (f - 1), -1.15, -0.55, back, 0, -1.15, 0.55, -1.7, 1.25 + 0.2 * (f - 1), -0.7, 1.15, 0.4, 1.05), disc(MAIN, 0.1, 0, 1.08)];
+  const back = f > 1 ? -2.3 : -1.9;
+  const side = f > 1 ? -1.8 : -1.5;
+  const at = f > 2 ? [0.3, -1, -0.7, -1.05, -1.35, -1.05, -1.05, -0.75, side - 0.2, -0.6, -1.2, -0.3, back, 0] : [0.3, -1, -0.7, -1.05, side, -1.05, -1.1, -0.5, back, 0];
+  const out = [poly(MAIN, ...at), poly(MAIN, ...mirror(at)), disc(MAIN, 0, 0, 1.05)];
   if (f > 2) out.push(poly(AMBER, 0.2, -0.75, -1.35, 0, 0.2, 0.75));
   out.push(disc(AMBER, 0.2, 0, 0.72), disc(BONE, 0.38, 0, 0.36));
   return out;
 }
 
-/** A hoop: a portal, a bubble, a loop of rope. A second ring at form 2, studs at form 3. */
+/** A hoop: a portal, a bubble, a loop of rope. A second ring at form 2, teeth inwards at form 3. */
 function hoop(f: Form, tone: number, inside: number): Part[] {
   const out: Part[] = [];
+  const studs: Part[] = [];
   for (let i = 0; f > 2 && i < 4; i++) {
     const a = ((i + 0.5) * TWO_PI) / 4;
-    out.push(poly(tone, Math.cos(a - 0.25), Math.sin(a - 0.25), Math.cos(a) * 1.5, Math.sin(a) * 1.5, Math.cos(a + 0.25), Math.sin(a + 0.25)));
+    studs.push(poly(tone, 0.9 * Math.cos(a - 0.3), 0.9 * Math.sin(a - 0.3), 0.4 * Math.cos(a), 0.4 * Math.sin(a), 0.9 * Math.cos(a + 0.3), 0.9 * Math.sin(a + 0.3)));
   }
   if (inside >= 0) out.push(disc(inside, 0, 0, 0.95));
-  out.push(ring(tone, 1.1, 0.84));
+  out.push(ring(tone, 1.05, 0.8), ...studs);
   if (f > 1) out.push(ring(BONE, 0.62, 0.5));
   else out.push(poly(BONE, 0.2, -0.64, 0.5, -0.46, 0.62, -0.2, 0.42, -0.32));
   return out;
@@ -267,7 +275,7 @@ function web(f: Form): Part[] {
   const s = (i: number, r: number) => r * Math.sin((i * TWO_PI) / 6);
   for (let i = 0; i < 3; i++) out.push(poly(BONE, c(i, 1.3) - s(i, 0.08), s(i, 1.3) + c(i, 0.08), -c(i, 1.3) - s(i, 0.08), -s(i, 1.3) + c(i, 0.08), -c(i, 1.3) + s(i, 0.08), -s(i, 1.3) - c(i, 0.08), c(i, 1.3) + s(i, 0.08), s(i, 1.3) - c(i, 0.08)));
   for (let k = 0; k < f; k++) {
-    const r = [1.02, 0.62, 1.4][k];
+    const r = [1.06, 0.72, 0.42][k];
     for (let i = 0; i < 6; i++) out.push(poly(BONE, c(i, r), s(i, r), c(i + 0.5, 0.78 * r), s(i + 0.5, 0.78 * r), c(i + 1, r), s(i + 1, r), c(i + 1, r - 0.17), s(i + 1, r - 0.17), c(i + 0.5, 0.78 * r - 0.14), s(i + 0.5, 0.78 * r - 0.14), c(i, r - 0.17), s(i, r - 0.17)));
   }
   return out;
@@ -288,7 +296,7 @@ const flask = (f: Form): Part[] => [
   poly(BONE, -0.12, -0.2, 0.12, -0.2, 0.48, 0.38, 0.4, 0.5, -0.4, 0.5, -0.48, 0.38),
   poly(MAIN, -0.24, 0.08, 0.24, 0.08, 0.39, 0.34, 0.33, 0.42, -0.33, 0.42, -0.39, 0.34),
 ];
-const balloon = (f: Form): Part[] => [poly(DARK, -1.05, 0, -1.5, -0.32, -1.5, 0.32), ...(f > 2 ? [ring(SECOND, 1.45, 1.3)] : []), disc(MAIN, 0, 0, 1.12), disc(BONE, 0.35, -0.42, 0.2), ...(f > 1 ? [ring(SECOND, 0.8, 0.66)] : [])];
+const balloon = (f: Form): Part[] => [poly(DARK, -1.05, 0, -1.5, -0.32, -1.5, 0.32), ...(f > 2 ? [ring(SECOND, 0.98, 0.88)] : []), disc(MAIN, 0, 0, 1.05), disc(BONE, 0.35, -0.42, 0.2), ...(f > 1 ? [ring(SECOND, 0.8, 0.66)] : [])];
 const page = (f: Form): Part[] => [
   ...(f > 2 ? [poly(MAIN, -0.95, -1.1, 0.5, -1.35, 0.95, 1, -0.5, 1.3)] : []),
   poly(BONE, -0.8, -1.05, 0.8, -0.85, 0.8, 1.05, -0.8, 0.85),
@@ -435,16 +443,107 @@ function trace(ctx: CanvasRenderingContext2D, p: Part, s: number, up: number): v
 /** The edge in the ground's colour that cuts an object out of what is behind it: radii of the ball, and at most of the shot. */
 const EDGE = 0.1;
 const EDGE_SHOT = 0.35;
-/** A shot that carries a giant hit is drawn this much larger, as the weapon is (houseWeapons.ts); the hit test keeps its own size. */
-const GIANT_K = 1.6;
+/** A shot that carries a giant hit has a line round it, bone or its second colour, this share of the edge outwards and at most so many of its radii: it is as large as it hits, not 1.6 times as the swung weapon (houseWeapons.ts). */
+const GIANT_RIM = 0.62;
+const GIANT_RIM_SHOT = 0.1;
 /** A tail is no longer than the way flown in this time (ms): a shot that hangs in the air has none. */
 const TAIL_MS = 220;
+
+/** One object at (`x`, `y`) along `angle`, `pr` its hit radius, `ball` its owner's radius; `giant`: it carries a giant hit. */
+function paintThing(ctx: CanvasRenderingContext2D, t: Thing, tones: readonly string[], pr: number, ball: number, x: number, y: number, angle: number, alpha: number, giant: boolean): void {
+  if (!(pr > 0) || !(alpha > 0)) return;
+  const s = pr * t.k;
+  const over = Math.cos(angle) < 0;
+  const up = over && t.upright ? -1 : 1;
+  const turned = over && !t.upright;
+  const edge = 2 * Math.min(EDGE * ball, EDGE_SHOT * pr);
+  ctx.save();
+  ctx.translate(x, y);
+  if (angle !== 0) ctx.rotate(angle);
+  if (alpha < 1) ctx.globalAlpha *= alpha;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = edge;
+  ctx.strokeStyle = CLIP.ground;
+  ctx.beginPath();
+  for (const p of t.parts) trace(ctx, p, s, up);
+  ctx.stroke();
+  if (giant) {
+    ctx.lineWidth = Math.min(GIANT_RIM * edge, 2 * GIANT_RIM_SHOT * pr);
+    // (a thing of bone, such as a web or a bubble's skin, has its second colour round it: bone on bone would close its gaps to one blot)
+    ctx.strokeStyle = t.parts[0].tone === BONE ? tones[SECOND] : CLIP.bone;
+    ctx.stroke();
+  }
+  for (const p of t.parts) {
+    ctx.fillStyle = tones[turned && p.tone <= FAR ? FAR - p.tone : p.tone];
+    ctx.beginPath();
+    trace(ctx, p, s, up);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** How far a shot keeps off a body (radii: its disc, pressed wide by a blow, and the ring of ground round it) to be drawn over the bodies. */
+const BODY_ROOM = 1.24;
+
+/** The way from (`x`, `y`) to the line from (`x0`, `y0`) to (`x1`, `y1`). */
+function lineTo(x: number, y: number, x0: number, y0: number, x1: number, y1: number): number {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const l2 = dx * dx + dy * dy;
+  const k = l2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)) : 0;
+  return Math.hypot(x - x0 - k * dx, y - y0 - k * dy);
+}
+
+/** Whether a shot's drawing, its tail with it, meets a standing body: it goes under them all then, and no health number is crossed. */
+function meetsBody(fr: FlFrame, view: FightLeagueView, p: FlProjectile, t: Thing): boolean {
+  const y = p.kind === PK_BOMB ? p.y - flBombHeight(p, fr.now) : p.y;
+  const reach = t.reach * p.r;
+  const l = p.kind === PK_BOMB ? 0 : tailOf(p, t.tail, fr.now);
+  const v = Math.hypot(p.vx, p.vy);
+  const x1 = l > 0 ? p.x - (p.vx / v) * l : p.x;
+  const y1 = l > 0 ? y - (p.vy / v) * l : y;
+  for (const f of view.fighters) {
+    if (!f.alive) continue;
+    const room = BODY_ROOM * f.r;
+    if (Math.hypot(fr.x(f) - p.x, fr.y(f) - y) < room + reach) return true;
+    if (l > 0 && lineTo(fr.x(f), fr.y(f), p.x, y, x1, y1) < room + t.tail[0] * p.r) return true;
+  }
+  return false;
+}
+
+/** The shots in the air that meet a body (`under`) or the others, the tails under all of them; how many. */
+function paintShots(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, tones: readonly string[][], under: boolean): number {
+  const now = fr.now;
+  for (const p of view.projectiles) {
+    const owner = view.fighters[p.owner];
+    if (!p.active || p.kind === PK_BOMB || now < p.born || !owner) continue;
+    const t = thingOf(shapeOf(p, view), owner.form);
+    if (meetsBody(fr, view, p, t) === under) tail(ctx, p, t.tail, tones[p.owner][TAIL], now);
+  }
+  let n = 0;
+  for (const p of view.projectiles) {
+    const owner = view.fighters[p.owner];
+    if (!p.active || now < p.born || !owner) continue;
+    const shape = shapeOf(p, view);
+    const t = thingOf(shape, owner.form);
+    if (meetsBody(fr, view, p, t) !== under) continue;
+    const lift = p.kind === PK_BOMB ? flBombHeight(p, now) : 0;
+    const spins = p.kind === PK_BOMB || p.kind === PK_HAMMER || p.kind === PK_SHIELD || spinsShape(shape);
+    // (a point thrown on a chain comes home the way it went, tip outwards)
+    const back = p.ret === 2 && shape === "spear" ? Math.PI : 0;
+    paintThing(ctx, t, tones[p.owner], p.r, owner.r, p.x, p.y - lift, spins ? p.spin : Math.atan2(p.vy, p.vx) + back, 1, p.giant > 0);
+    n++;
+  }
+  return n;
+}
 
 export class HouseProjectiles {
   /** The owners' tones, a row a slot, worked out again when its colours change. */
   private readonly tones: string[][] = Array.from({ length: FL_MAX_SLOTS }, () => new Array<string>(TONES).fill(CLIP.bone));
   private readonly of: string[] = new Array<string>(FL_MAX_SLOTS).fill("");
   private readonly second: string[] = new Array<string>(FL_MAX_SLOTS).fill("");
+  /** The shots this frame has drawn under the bodies. */
+  private met = 0;
 
   constructor(
     old: FlProjectilesPainter,
@@ -461,30 +560,7 @@ export class HouseProjectiles {
    */
   readonly drawShape: FlFrame["shot"] = (ctx: CanvasRenderingContext2D, shape: FlShape, pr: number, color: string, owner: FlFighter, x: number, y: number, angle: number, alpha: number) => {
     void color;
-    if (!(pr > 0) || !(alpha > 0)) return;
-    const t = thingOf(shape, owner.form);
-    const tones = this.tones[owner.slot] ?? this.tones[0];
-    const s = pr * t.k;
-    const over = Math.cos(angle) < 0;
-    const up = over && t.upright ? -1 : 1;
-    const turned = over && !t.upright;
-    ctx.save();
-    ctx.translate(x, y);
-    if (angle !== 0) ctx.rotate(angle);
-    if (alpha < 1) ctx.globalAlpha *= alpha;
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 2 * Math.min(EDGE * owner.r, EDGE_SHOT * pr);
-    ctx.strokeStyle = CLIP.ground;
-    ctx.beginPath();
-    for (const p of t.parts) trace(ctx, p, s, up);
-    ctx.stroke();
-    for (const p of t.parts) {
-      ctx.fillStyle = tones[turned && p.tone <= FAR ? FAR - p.tone : p.tone];
-      ctx.beginPath();
-      trace(ctx, p, s, up);
-      ctx.fill();
-    }
-    ctx.restore();
+    paintThing(ctx, thingOf(shape, owner.form), this.tones[owner.slot] ?? this.tones[0], pr, owner.r, x, y, angle, alpha, false);
   };
 
   /** Once a drawn frame, before anything else (the old painter has begun its own). */
@@ -512,7 +588,7 @@ export class HouseProjectiles {
     }
   }
 
-  /** Where the bombs come down, on the floor; then fire rings, strikes, beams, summoned bodies and walls. */
+  /** Where the bombs come down, on the floor; then fire rings, strikes, beams, summoned bodies and walls; and the shots that meet a body. */
   drawUnder(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     const px = view.field ? designPx(view.field) : 1;
     const over = decided(fr, view);
@@ -535,29 +611,12 @@ export class HouseProjectiles {
       if (m.summon) this.bodies.drawBody(ctx, fr, f.row, m.x, m.y, r, fr.inks[f.slot]);
       else drawDecoy(ctx, m.x, m.y, r, fr.inks[f.slot].main);
     }
+    this.met = paintShots(ctx, fr, view, this.tones, true);
   }
 
-  /** Every shot in the air, the tails under all of them; the number drawn (`data-fl-shots`' picture side). */
+  /** The shots in the air that meet no body; the number drawn, with those of `drawUnder()` (`data-fl-shots`' picture side). */
   drawShots(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): number {
-    const now = fr.now;
-    for (const p of view.projectiles) {
-      if (!p.active || p.kind === PK_BOMB || now < p.born || !view.fighters[p.owner]) continue;
-      tail(ctx, p, thingOf(shapeOf(p, view), view.fighters[p.owner].form).tail, this.tones[p.owner][TAIL], now);
-    }
-    let n = 0;
-    for (const p of view.projectiles) {
-      const owner = view.fighters[p.owner];
-      if (!p.active || now < p.born || !owner) continue;
-      const shape = shapeOf(p, view);
-      const r = p.giant > 0 ? GIANT_K * p.r : p.r;
-      const lift = p.kind === PK_BOMB ? flBombHeight(p, now) : 0;
-      const spins = p.kind === PK_BOMB || p.kind === PK_HAMMER || p.kind === PK_SHIELD || spinsShape(shape);
-      // (a point thrown on a chain comes home the way it went, tip outwards)
-      const back = p.ret === 2 && shape === "spear" ? Math.PI : 0;
-      this.drawShape(ctx, shape, r, p.color, owner, p.x, p.y - lift, spins ? p.spin : Math.atan2(p.vy, p.vx) + back, 1);
-      n++;
-    }
-    return n;
+    return this.met + paintShots(ctx, fr, view, this.tones, false);
   }
 }
 
@@ -592,13 +651,18 @@ function barPart(ctx: CanvasRenderingContext2D, x: number, y: number, ux: number
   ctx.fill();
 }
 
+/** How long the wedge behind a shot is: no longer than the way it has flown, and none (0) shorter than it is wide. */
+function tailOf(p: FlProjectile, size: readonly [number, number], now: number): number {
+  const l = Math.min(size[1] * p.r, (Math.hypot(p.vx, p.vy) * Math.min(TAIL_MS, now - p.born)) / 1000);
+  return size[0] > 0 && l > size[0] * p.r ? l : 0;
+}
+
 /** The flat wedge behind a shot, in its owner's colour 45 % to the ground. */
 function tail(ctx: CanvasRenderingContext2D, p: FlProjectile, size: readonly [number, number], colour: string, now: number): void {
+  const l = tailOf(p, size, now);
+  if (!(l > 0)) return;
   const v = Math.hypot(p.vx, p.vy);
-  const r = p.giant > 0 ? GIANT_K * p.r : p.r;
-  const w = size[0] * r;
-  const l = Math.min(size[1] * r, (v * Math.min(TAIL_MS, now - p.born)) / 1000);
-  if (!(w > 0) || !(l > w)) return;
+  const w = size[0] * p.r;
   const ux = p.vx / v;
   const uy = p.vy / v;
   ctx.fillStyle = colour;
@@ -697,15 +761,23 @@ function drawTrap(ctx: CanvasRenderingContext2D, fr: FlFrame, m: FlMinion, tones
 }
 const TEETH = 8;
 
-/** What is still to land: a cut's line over its last 300 ms, a fused charge with the ring it will reach and one that closes on it as the fuse burns. */
+/** A charge's ring as it is lit (radii of its owner), and the four marks where it will hurt to: half their angle. */
+const FUSE_RING = 1.8;
+const REACH_MARK = 0.13;
+
+/**
+ * What is still to land: a cut's line over its last 300 ms; a fused charge as its square with a small ring that closes on it as the
+ * fuse burns, and four short marks where it will hurt to. A charge is no shape across the arena (`fullShape()`): that is the
+ * shockwave it goes off in, and two of them may burn at once.
+ */
 function drawTasks(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, px: number): void {
   for (const t of view.tasks) {
     const f = view.fighters[t.owner];
     if (!t.active || !f || !f.alive || fr.now >= t.at || t.kind === "blink") continue;
     ctx.strokeStyle = ctx.fillStyle = fr.inks[t.owner].main;
-    ctx.lineWidth = THIN_LINE * px;
     if (t.kind === "cut") {
       if (t.at - fr.now > HOUSE_CAST_MS) continue;
+      ctx.lineWidth = THIN_LINE * px;
       ctx.beginPath();
       ctx.moveTo(t.x, t.y);
       ctx.lineTo(t.x2, t.y2);
@@ -714,12 +786,16 @@ function drawTasks(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
     }
     const s = 0.3 * f.r;
     ctx.fillRect(t.x - s, t.y - s, 2 * s, 2 * s);
-    ctx.beginPath();
-    ctx.arc(t.x, t.y, t.radius, 0, TWO_PI);
-    ctx.stroke();
     ctx.lineWidth = 6 * px;
     ctx.beginPath();
-    ctx.arc(t.x, t.y, s + (t.radius - s) * Math.min(1, (t.at - fr.now) / Math.max(1, t.at - t.born)), 0, TWO_PI);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * TWO_PI) / 4 - REACH_MARK;
+      ctx.moveTo(t.x + t.radius * Math.cos(a), t.y + t.radius * Math.sin(a));
+      ctx.arc(t.x, t.y, t.radius, a, a + 2 * REACH_MARK);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, s + (Math.min(t.radius, FUSE_RING * f.r) - s) * Math.min(1, (t.at - fr.now) / Math.max(1, t.at - t.born)), 0, TWO_PI);
     ctx.stroke();
   }
 }
