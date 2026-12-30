@@ -1190,6 +1190,62 @@ async function bundleFlLib(): Promise<string> {
   return result.outputFiles[0].text;
 }
 
+/** --- struck --- (in the rendered check below, with its browser) The set is as loud as its classes say – movement, light, heavy, last, a silence, then the verdict – and clips nothing. */
+async function checkStruckLevels(browser: import("playwright").Browser) {
+  const esbuild = await import("esbuild");
+  const bundle = await esbuild.build({
+    stdin: { contents: 'import { ToneGenerator } from "@/lib/audio/toneGenerator"; import { loudestWindow } from "@/lib/audio/flPhoneLoudness"; window.flTone = { ToneGenerator, loudestWindow };', resolveDir: ROOT, loader: "ts" },
+    bundle: true, write: false, format: "iife", platform: "browser", target: "es2020", logLevel: "error",
+    alias: { "@": path.join(ROOT, "src") },
+    define: { "process.env.NEXT_PUBLIC_BASE_PATH": '""', "process.env.NEXT_PUBLIC_SITE_URL": '""', "process.env.NEXT_PUBLIC_SITE_DOMAIN": '""', "process.env.NODE_ENV": '"production"' },
+  });
+  const page = await browser.newPage();
+  await page.setContent("<!doctype html><html><body></body></html>");
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const rows = await page.evaluate(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lib = (window as any).flTone;
+    const out: { weapon: string; levels: Record<string, number>; peak: number; onsetMs: number }[] = [];
+    for (const [id, flWeapon] of [["cloud", "sword"], ["thor", "hammer"], ["ryu", "fists"], ["wolverine", "claws"], ["jinx", "gun"], ["harrypotter", "wand"], ["walterwhite", "bomb"]]) {
+      const rate = 48000;
+      const off = new OfflineAudioContext(2, 7 * rate, rate);
+      const clock = { t: 0 };
+      const tone = new lib.ToneGenerator();
+      tone.setFightSoundSettings({ set: "struck", announcer: true });
+      const twin = await tone.createOfflineTwin(off, () => clock.t);
+      const base = { type: "hit", wallIndex: 0, melody: false, flFighter: 0, flId: id, flWeapon };
+      const cues: [number, object][] = [[1, { flCue: "swing" }], [2, { flCue: "blow", flShare: 0.06, flVariant: 0 }], [3, { flCue: "blow", flShare: 0.2, flVariant: 1 }], [4, { flCue: "blow", flShare: 0.2, flKo: 2, flVariant: 2 }], [4.02, { flCue: "match", flRow: "win" }]];
+      for (const [t, ev] of cues) {
+        clock.t = t;
+        twin.playFightCue({ ...base, ...ev });
+      }
+      const buf = await off.startRendering();
+      const ch = [buf.getChannelData(0), buf.getChannelData(1)];
+      const at = (from: number, to: number, full = false) => lib.loudestWindow(ch.map((c) => c.slice(Math.round(from * rate), Math.round(to * rate))), rate, full);
+      let peak = 0;
+      for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v));
+      let first = Math.round(2.9 * rate);
+      while (first < 4 * rate && Math.abs(ch[0][first]) < 0.01) first++;
+      out.push({ weapon: flWeapon, levels: { move: at(1, 1.9), light: at(2, 2.9), heavy: at(3, 3.9), last: at(4, 4.7), gap: at(4.55, 4.78), verdict: at(4.79, 6.9), lastFull: at(4, 4.7, true), verdictFull: at(4.79, 6.9, true) }, peak, onsetMs: (1000 * first) / rate - 3000 });
+    }
+    return out;
+  });
+  expect(rows.length).toBe(7);
+  for (const r of rows) {
+    const l = r.levels;
+    const line = `${r.weapon} ${JSON.stringify(l)} peak ${r.peak} onset ${r.onsetMs}`;
+    expect(l.light - l.move, line).toBeGreaterThan(3);
+    expect(l.heavy - l.light, line).toBeGreaterThan(4);
+    expect(l.last - l.heavy, line).toBeGreaterThan(4);
+    expect(l.last - l.verdict, line).toBeGreaterThan(5);
+    expect(l.lastFull - l.verdictFull, line).toBeGreaterThan(4); // (and on headphones)
+    expect(l.gap, line).toBeLessThan(l.verdict - 20);
+    expect(r.peak, line).toBeLessThan(0.98);
+    // (the limiter of the master bus looks ahead 6 ms, on every sound alike)
+    expect(r.onsetMs >= 0 && r.onsetMs < 12, line).toBe(true);
+  }
+}
+
 describe("fight league sound rendered in Chromium", () => {
   it("brings every 12th row to its tier's peak through its trim (one-shot 0.40, charge 0.30, held 0.25)", { timeout: 180_000 }, async (ctx) => {
     let browser: import("playwright").Browser | null = null;
@@ -1228,81 +1284,12 @@ describe("fight league sound rendered in Chromium", () => {
       );
       expect(rows.length).toBeGreaterThan(40);
       expect(rows.filter((r) => !(r.ratio > 0.9 && r.ratio < 1.1)).map((r) => `${r.where}: ${r.ratio.toFixed(3)}`)).toEqual([]);
+      await checkStruckLevels(browser); // --- struck ---
     } catch (err) {
       if (!browser) {
         // --- ai-guard --- JBL_REQUIRE_BROWSER=1 (the core guard sets it) makes a missing Chromium a failure, never a silent skip
         if (process.env.JBL_REQUIRE_BROWSER === "1") throw new Error(`JBL_REQUIRE_BROWSER=1: Chromium did not start for the rendered fight sound checks: ${String(err)}`);
         console.warn("Chromium is not available – the rendered fight sound checks are skipped:", err);
-        return ctx.skip();
-      }
-      throw err;
-    } finally {
-      await browser?.close();
-    }
-  });
-
-  // --- struck ---
-  it("plays the struck set as loud as its classes say: movement, light, heavy, last, a silence, then the verdict – and clips nothing", { timeout: 120_000 }, async (ctx) => {
-    let browser: import("playwright").Browser | null = null;
-    try {
-      const esbuild = await import("esbuild");
-      const bundle = await esbuild.build({
-        stdin: { contents: 'import { ToneGenerator } from "@/lib/audio/toneGenerator"; import { loudestWindow } from "@/lib/audio/flPhoneLoudness"; window.flTone = { ToneGenerator, loudestWindow };', resolveDir: ROOT, loader: "ts" },
-        bundle: true, write: false, format: "iife", platform: "browser", target: "es2020", logLevel: "error",
-        alias: { "@": path.join(ROOT, "src") },
-        define: { "process.env.NEXT_PUBLIC_BASE_PATH": '""', "process.env.NEXT_PUBLIC_SITE_URL": '""', "process.env.NEXT_PUBLIC_SITE_DOMAIN": '""', "process.env.NODE_ENV": '"production"' },
-      });
-      const { chromium } = await import("playwright");
-      browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-      const page = await browser.newPage();
-      await page.setContent("<!doctype html><html><body></body></html>");
-      await page.addScriptTag({ content: bundle.outputFiles[0].text });
-      const rows = await page.evaluate(async () => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const lib = (window as any).flTone;
-        const out: { weapon: string; levels: Record<string, number>; peak: number; onsetMs: number }[] = [];
-        for (const [id, flWeapon] of [["cloud", "sword"], ["thor", "hammer"], ["ryu", "fists"], ["wolverine", "claws"], ["jinx", "gun"], ["harrypotter", "wand"], ["walterwhite", "bomb"]]) {
-          const rate = 48000;
-          const off = new OfflineAudioContext(2, 7 * rate, rate);
-          const clock = { t: 0 };
-          const tone = new lib.ToneGenerator();
-          tone.setFightSoundSettings({ set: "struck", announcer: true });
-          const twin = await tone.createOfflineTwin(off, () => clock.t);
-          const base = { type: "hit", wallIndex: 0, melody: false, flFighter: 0, flId: id, flWeapon };
-          const cues: [number, object][] = [[1, { flCue: "swing" }], [2, { flCue: "blow", flShare: 0.06, flVariant: 0 }], [3, { flCue: "blow", flShare: 0.2, flVariant: 1 }], [4, { flCue: "blow", flShare: 0.2, flKo: 2, flVariant: 2 }], [4.02, { flCue: "match", flRow: "win" }]];
-          for (const [t, ev] of cues) {
-            clock.t = t;
-            twin.playFightCue({ ...base, ...ev });
-          }
-          const buf = await off.startRendering();
-          const ch = [buf.getChannelData(0), buf.getChannelData(1)];
-          const at = (from: number, to: number, full = false) => lib.loudestWindow(ch.map((c) => c.slice(Math.round(from * rate), Math.round(to * rate))), rate, full);
-          let peak = 0;
-          for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v));
-          let first = Math.round(2.9 * rate);
-          while (first < 4 * rate && Math.abs(ch[0][first]) < 0.01) first++;
-          out.push({ weapon: flWeapon, levels: { move: at(1, 1.9), light: at(2, 2.9), heavy: at(3, 3.9), last: at(4, 4.7), gap: at(4.55, 4.78), verdict: at(4.79, 6.9), lastFull: at(4, 4.7, true), verdictFull: at(4.79, 6.9, true) }, peak, onsetMs: (1000 * first) / rate - 3000 });
-        }
-        return out;
-      });
-      expect(rows.length).toBe(7);
-      for (const r of rows) {
-        const l = r.levels;
-        const line = `${r.weapon} ${JSON.stringify(l)} peak ${r.peak} onset ${r.onsetMs}`;
-        expect(l.light - l.move, line).toBeGreaterThan(3);
-        expect(l.heavy - l.light, line).toBeGreaterThan(4);
-        expect(l.last - l.heavy, line).toBeGreaterThan(4);
-        expect(l.last - l.verdict, line).toBeGreaterThan(5);
-        expect(l.lastFull - l.verdictFull, line).toBeGreaterThan(4); // (and on headphones)
-        expect(l.gap, line).toBeLessThan(l.verdict - 20);
-        expect(r.peak, line).toBeLessThan(0.98);
-        // (the limiter of the master bus looks ahead 6 ms, on every sound alike)
-        expect(r.onsetMs >= 0 && r.onsetMs < 12, line).toBe(true);
-      }
-    } catch (err) {
-      if (!browser) {
-        if (process.env.JBL_REQUIRE_BROWSER === "1") throw new Error(`JBL_REQUIRE_BROWSER=1: Chromium did not start for the struck set's rendered check: ${String(err)}`);
-        console.warn("Chromium is not available – the struck set's rendered check is skipped:", err);
         return ctx.skip();
       }
       throw err;
