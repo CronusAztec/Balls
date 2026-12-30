@@ -390,6 +390,39 @@ describe("the first frame", () => {
     expect(flHouseOpeningZoom(engine.getFightLeagueView().timeMs)).toBe(1);
   });
 
+  // --- heavy-rules --- (the merged look's review: six fighters at the walls were cut off in the clip's thumbnail)
+  it("shows every body whole on frame 0, in every format, with small balls and large ones", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const nearest: Record<string, number> = {};
+    for (const format of ["1v1", "2v2", "3v3", "ffa3", "ffa4", "boss"])
+      for (const arena of ["square", "circle"])
+        for (const r of [7, 10, 12, 18])
+          for (const seed of [1, 2]) {
+            const engine = engineOf(`${HEAVY}&flM=${format}&flAr=${arena}&r=${r}&fl1=godzilla&fl2=batman`, seed);
+            const layer = new FightLeagueLayer();
+            const { view } = frameOf(engine, layer);
+            const { zoomK, zoomX, zoomY } = (layer as unknown as { fr: { zoomK: number; zoomX: number; zoomY: number } }).fr;
+            const field = view.field!;
+            const name = `${format} ${arena} ${r} ${seed}`;
+            expect(zoomK, name).toBeLessThanOrEqual(1 + FL_HOUSE_OPENING.zoom);
+            expect(zoomK, name).toBeGreaterThanOrEqual(1);
+            for (const f of view.fighters) {
+              const x = zoomX + (f.x - zoomX) * zoomK - field.cx;
+              const y = zoomY + (f.y - zoomY) * zoomK - field.cy;
+              const out = field.kind === "circle" ? Math.hypot(x, y) : Math.max(Math.abs(x), Math.abs(y));
+              expect((out + f.r * zoomK) / field.half, `${name} ${f.row.id}`).toBeLessThanOrEqual(1);
+            }
+            nearest[format] = Math.max(nearest[format] ?? 0, zoomK);
+            // (told once: a ball that is off does not move the view)
+            const before = zoomK;
+            view.fighters[0].x = field.cx + field.half - view.fighters[0].r;
+            frameOf(engine, layer);
+            expect((layer as unknown as { fr: { zoomK: number } }).fr.zoomK, name).toBe(before);
+          }
+    // (a duel still opens as near as the design has it)
+    expect(nearest["1v1"]).toBeCloseTo(1.2, 9);
+  });
+
   it("raises every weapon, pulls it back, and lets it down to the angle of the rules, without a jump", () => {
     const { left, right, back, backMs, downMs } = FL_HOUSE_OPENING;
     for (const [isLeft, up, away] of [[true, left, -back], [false, right, back]] as const) {

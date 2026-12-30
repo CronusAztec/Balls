@@ -32,7 +32,7 @@ import type { HouseBodies } from "./houseBodies";
 import type { FlHouseInk } from "./houseColour";
 
 /**
- * The first moments of a fight. The view starts `zoom` nearer and settles in `zoomMs`, about the arena's middle. Every weapon is drawn
+ * The first moments of a fight. The view starts `zoom` nearer, less where a body would stand out over the wall (`flHouseOpeningMost()`), and settles in `zoomMs`, about the arena's middle. Every weapon is drawn
  * raised (radians: `left` for the fighters in the left half, `right` for the others), pulls back by `back` over `backMs`, then comes down to the rules' angle
  * in `downMs` more. Paint alone: the balls are launched at FL2_LAUNCH_MS and the hit tests read the weapon's own angle throughout.
  */
@@ -46,6 +46,33 @@ const settle = (t: number) => 1 - (1 - share(t)) ** 3;
 /** How near the view is `openMs` into a match (1: as it stays). */
 export function flHouseOpeningZoom(openMs: number): number {
   return openMs >= 0 ? 1 + FL_HOUSE_OPENING.zoom * (1 - settle(openMs / FL_HOUSE_OPENING.zoomMs)) : 1;
+}
+
+/** What a body takes up from its middle (radii): its disc with the ground's ring, the corners of the crests (to the sides and up; those of the widest and of the tallest). */
+const DISC = 1.07;
+const CREST = [1.31, -1.07, 1.02, -1.72] as const;
+/** The part of the arena's half side a body may reach to in the first frame. */
+const OPEN_ROOM = 0.985;
+
+/** How near the opening's view may be: as near as every standing body with its crest is still whole inside the arena, 1.2 at most and 1 at least. */
+export function flHouseOpeningMost(view: Pick<FightLeagueView, "fighters">, field: Pick<FlField, "kind" | "cx" | "cy" | "half">): number {
+  const room = OPEN_ROOM * field.half;
+  let most = 1 + FL_HOUSE_OPENING.zoom;
+  for (const f of view.fighters) {
+    if (!f.alive) continue;
+    const x = Math.abs(f.x - field.cx);
+    const y = f.y - field.cy;
+    const round = field.kind === "circle";
+    let out = round ? Math.hypot(x, y) + DISC * f.r : Math.max(x, Math.abs(y)) + DISC * f.r;
+    if (f.row.look && f.row.look.crest !== "none")
+      for (let i = 0; i < CREST.length; i += 2) {
+        const cx = x + CREST[i] * f.r;
+        const cy = y + CREST[i + 1] * f.r;
+        out = Math.max(out, round ? Math.hypot(cx, cy) : Math.max(cx, -cy));
+      }
+    most = Math.min(most, room / out);
+  }
+  return Math.max(1, most);
 }
 
 /** The angle a weapon is drawn at `openMs` into a match, whose rules hold it at `angle` (`left`: its fighter stands in the left half; `still`: raised, without the pull back). NaN once it is the rules'. */
@@ -297,6 +324,10 @@ export class HouseFinish {
   /** Ms since the last blow of the match in play, −1 while two sides stand (at the head of the file); at a clock's end since the verdict. The renderer sets it before `pose()`. */
   lastMs = -1;
   private readonly falls = new Falls();
+  /** How near the opening's view of the match in play may be (`flHouseOpeningMost()`), told once, from the places its fighters start at. */
+  private openMost = 1;
+  private openRun = -1;
+  private openMatch = -1;
   private readonly extent: FlHouseExtent = { long: 0, half: 0, round: false };
   /** The survivors of a side from the left, what each takes up to its sides (whole, the body alone) and its place in the row (reused). */
   private readonly row: FlFighter[] = [];
@@ -325,7 +356,12 @@ export class HouseFinish {
       return;
     }
     // the opening
-    const zoom = fr.still ? 1 : flHouseOpeningZoom(fr.openMs);
+    if (view.generation !== this.openRun || view.matchSerial !== this.openMatch) {
+      this.openRun = view.generation;
+      this.openMatch = view.matchSerial;
+      this.openMost = flHouseOpeningMost(view, field);
+    }
+    const zoom = fr.still ? 1 : 1 + ((this.openMost - 1) / FL_HOUSE_OPENING.zoom) * (flHouseOpeningZoom(fr.openMs) - 1);
     if (zoom > 1) {
       fr.zoomK = zoom;
       fr.zoomX = field.cx;
