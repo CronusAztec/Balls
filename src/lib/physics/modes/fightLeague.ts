@@ -3366,7 +3366,7 @@ export class FightLeagueMode implements GameMode {
       if (v.rules === "heavy") f.attack *= FL2_ATTACK_K; // --- heavy-rules --- (half as many swings and shots)
       f.damage = row.stats.damage * f.hcDamage;
       // --- heavy-rules --- its own factor, and in a duel its pair's (a match of one against one, a series of them included)
-      if (v.rules === "heavy") f.damage *= flRules2Damage(row.id) * (v.match === "1v1" ? flRules2PairK(row.id, rows[1 - i].id) : 1);
+      if (v.rules === "heavy") f.damage *= flRules2Damage(row.id) * (v.match === "1v1" ? flRules2PairK(row.id, rows[1 - i].id, s.hp) : 1);
       f.cast = row.stats.castSpeed * f.hcCast;
       if (boss) {
         f.maxHp = sh.bossMaxHp;

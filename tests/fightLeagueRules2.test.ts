@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { FightLeagueMode, type FightLeagueSettings, type FightLeagueView, type FlFighter, fightLeagueSettingsOf, resolveFightLeagueSettings } from "@/lib/physics/modes/fightLeague";
-import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_PAIRS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, flRules2Damage, flRules2PairK } from "@/lib/physics/modes/fightLeagueRules2";
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_PAIRS, FL2_SERIES_HP, FL2_SERIES_PAIRS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, flRules2Damage, flRules2PairK } from "@/lib/physics/modes/fightLeagueRules2";
 import { FL_ROSTER } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL_BOSS } from "@/lib/physics/modes/fightLeagueShow";
 import type { PhysicsConfig } from "@/lib/physics/types";
@@ -379,6 +379,23 @@ describe("heavy rules: the damage factors", () => {
     for (const [a, b] of [["thor", "luke"], ["gerald", "thor"], ["thor", "thor"], ["constructor", ""]]) expect([a, b, flRules2PairK(a, b)]).toEqual([a, b, 1]);
   });
 
+  it("give the same pairs a row of their own at a series' 70 health, and at no other", () => {
+    expect(Object.keys(FL2_SERIES_PAIRS).filter((pair) => pair !== "hulk|ironman")).toEqual(Object.keys(FL2_PAIRS));
+    for (const [pair, [first, second]] of Object.entries(FL2_SERIES_PAIRS)) {
+      const [a, b] = pair.split("|");
+      for (const fighters of [[a, b, "random", "random"], [b, a, "random", "random"]])
+        for (const bestOf of [1, 3]) {
+          const got = damageOf({ fighters, bestOf, hp: FL2_SERIES_HP });
+          expect(got[a] / plain(a), pair).toBeCloseTo(first, 9);
+          expect(got[b] / plain(b), pair).toBeCloseTo(second, 9);
+        }
+      for (const hp of [69, 71, 140]) expect([flRules2PairK(a, b, hp), flRules2PairK(b, a, hp)]).toEqual([flRules2PairK(a, b), flRules2PairK(b, a)]);
+      const long = damageOf({ fighters: [a, b, "random", "random"], bestOf: 3 });
+      expect(long[a] / plain(a), pair).toBeCloseTo(flRules2PairK(a, b), 9);
+    }
+    expect(flRules2PairK("thor", "luke", FL2_SERIES_HP)).toBe(1);
+  });
+
   it("leave the pair's k out of teams, free-for-alls and boss fights, and every factor out of the classic rules", () => {
     for (const match of ["2v2", "ffa4", "boss"] as const) {
       const got = damageOf({ match, fighters: ["cloud", "gerald", "sephiroth", "sephiroth", "random", "random"] });
@@ -396,14 +413,14 @@ describe("heavy rules: the damage factors", () => {
   });
 });
 
-/** The results of six heavy fights, first taken when the factors were tuned: [winner's side, the last blow (ms), hits, each fighter's health left]. */
+/** The results of six heavy fights, taken when the factors were tuned (the last one, a series at 70 health, when its pairs got their own row): [winner's side, the last blow (ms), hits, each fighter's health left]. */
 const RECORD: number[][] = [
   [1, 12417, 17, 0, 8.571345],
   [0, 15150, 16, 20.442983, 0],
   [1, 19617, 19, 0, 0.678684],
   [1, 19650, 31, 0, 7.543802],
   [1, 10850, 38, 0, 0, 40.68779, 12.159926],
-  [0, 28517, 29, 13.491871, 0],
+  [1, 29650, 27, 0, 35.584143],
 ];
 
 describe("heavy rules: a fight replays", () => {

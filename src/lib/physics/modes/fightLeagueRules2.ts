@@ -133,7 +133,7 @@ export function flRules2Damage(id: string): number {
 }
 
 /**
- * The famous rivals' own handicap, by "id|id": in a duel of exactly these two the first one's damage is times k and the second
+ * The famous rivals' own handicap at the duel's 140 health, by "id|id": in a duel of exactly these two the first one's damage is times k and the second
  * one's is divided by it, whichever slot either stands in. Tuned after the table above, both slot orders together. It is steep:
  * 0.03 can move a pair by ten points and more, and a match-up without a row is as even as its two fighters' factors make it.
  */
@@ -161,10 +161,51 @@ export const FL2_PAIRS: Readonly<Record<string, number>> = Object.freeze({
   "johnwick|neo": 0.996,
 });
 
-/** `id`'s damage factor in a duel against `foe`: k of its pair's row, 1 / k for the second one, 1 without a row. */
-export function flRules2PairK(id: string, foe: string): number {
+/**
+ * The health a series is played at ("Best of 3", 70 a game). Fights there are so short that one blow more or less decides them,
+ * so the rows above no longer hold: at 70 Batman won 99 of 100 series against Superman. A duel or a series at exactly this
+ * health reads the table below; at any other health the rows above stand, and they were only measured at 140.
+ */
+export const FL2_SERIES_HP = 70;
+
+/**
+ * The same rivals at FL2_SERIES_HP: "id|id" and the damage factor of each of the two, again whichever slot either stands in. Two
+ * numbers, as one of them alone leaves some pairs no even spot (Superman goes from 5 % to 75 % in one step of k). Fitted on series
+ * of three (ball size 12, the square), both slot orders together, on other seeds than tests/fightLeagueBalanceHeavy.test.ts judges.
+ */
+export const FL2_SERIES_PAIRS: Readonly<Record<string, readonly [number, number]>> = Object.freeze({
+  "thor|loki": [1.025, 0.976],
+  "vader|luke": [1, 1],
+  "batman|joker": [0.918, 1.089],
+  "godzilla|kingkong": [0.7, 1],
+  "naruto|sasuke": [1.075, 0.93],
+  "cloud|sephiroth": [1.122, 0.891],
+  "superman|batman": [0.95, 0.785],
+  "hulk|ironman": [1.28, 0.65],
+  "spiderman|venom": [0.94, 1.064],
+  "goku|frieza": [0.84, 1.19],
+  "goku|vegeta": [1.13, 0.885],
+  "scorpion|subzero": [1.225, 0.816],
+  "zoro|luffy": [0.967, 1.034],
+  "maul|obiwan": [0.975, 1.026],
+  "kratos|zeus": [1.04, 0.671],
+  "mario|sonic": [0.787, 1.271],
+  "hulk|wolverine": [0.951, 1.052],
+  "mario|bowser": [1.3, 0.769],
+  "harrypotter|voldemort": [0.75, 0.785],
+  "alien|predator": [1.235, 0.81],
+  "pikachu|charizard": [0.757, 1.321],
+  "johnwick|neo": [1.18, 0.847],
+});
+
+/** `id`'s damage factor in a duel against `foe` at `hp` health: its pair's row (k for the first one, 1 / k for the second one; at FL2_SERIES_HP its own number), 1 without a row. */
+export function flRules2PairK(id: string, foe: string, hp = 0): number {
   const first = `${id}|${foe}`;
-  if (Object.prototype.hasOwnProperty.call(FL2_PAIRS, first)) return FL2_PAIRS[first];
   const second = `${foe}|${id}`;
+  if (hp === FL2_SERIES_HP) {
+    if (Object.prototype.hasOwnProperty.call(FL2_SERIES_PAIRS, first)) return FL2_SERIES_PAIRS[first][0];
+    if (Object.prototype.hasOwnProperty.call(FL2_SERIES_PAIRS, second)) return FL2_SERIES_PAIRS[second][1];
+  }
+  if (Object.prototype.hasOwnProperty.call(FL2_PAIRS, first)) return FL2_PAIRS[first];
   return Object.prototype.hasOwnProperty.call(FL2_PAIRS, second) ? 1 / FL2_PAIRS[second] : 1;
 }
