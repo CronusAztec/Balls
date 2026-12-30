@@ -1,8 +1,15 @@
 import fs from "fs";
 import path from "path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import type { FlFrame } from "@/components/simulator/fightLeague/frame";
+import { HouseBodies, drawFighterStill } from "@/components/simulator/fightLeague/houseBodies";
+import { fillHouseInks, matchColours, type FlHouseInk } from "@/components/simulator/fightLeague/houseColour";
+import { HouseFinish } from "@/components/simulator/fightLeague/houseFinish";
+import { HouseFx } from "@/components/simulator/fightLeague/houseFx";
+import { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
+import { HouseWeapons } from "@/components/simulator/fightLeague/houseWeapons";
+import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { PROMPT_HIDDEN, assistantSettings, validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
 import {
@@ -32,6 +39,7 @@ import {
   resolveFightLeagueFields,
   resolveFightLeagueSettings,
 } from "@/lib/physics/modes/fightLeague";
+import { FL_ROSTER } from "@/lib/physics/modes/fightLeagueRoster";
 import { flSettingsTableMarkdown, flUrlField } from "@/lib/physics/modes/fightLeagueDocs";
 import {
   FL2_ABILITY_DAMAGE_K,
@@ -49,6 +57,7 @@ import {
 import { MODE_IDS } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
+import { fakeCanvas } from "./fakeCanvas";
 
 /*
  * --- heavy-rules --- The rules a fight plays by as a setting: `flRules` ("classic" | "heavy"), link key `flRu`. Classic is the
@@ -278,9 +287,10 @@ describe("heavy rules: the timing", () => {
   });
 });
 
+type Inner = { begin(view: ReturnType<typeof play>["view"], o: FightLeagueRenderOptions): void; fr: FlFrame };
+const options = (o: Partial<FightLeagueRenderOptions> = {}): FightLeagueRenderOptions => ({ dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS, ...o });
+
 describe("the house painters' clocks (FlFrame)", () => {
-  type Inner = { begin(view: ReturnType<typeof play>["view"], o: FightLeagueRenderOptions): void; fr: FlFrame };
-  const options = (o: Partial<FightLeagueRenderOptions> = {}): FightLeagueRenderOptions => ({ dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS, ...o });
   const finished = (query: string, seed: number) => {
     const game = play(query, seed);
     runUntil(game, () => game.view.finished && game.view.timeMs > game.view.finishMs + 100);
@@ -311,5 +321,108 @@ describe("the house painters' clocks (FlFrame)", () => {
     const plain = new FightLeagueLayer() as unknown as Inner;
     plain.begin(flat, options({ koStopMs: 90_000 }));
     expect(plain.fr.endMs).toBe(flat.timeMs - flat.finishMs);
+  });
+});
+
+describe("the house painters (fightLeague/house*.ts)", () => {
+  afterEach(() => {
+    endHouse();
+    vi.restoreAllMocks();
+  });
+  /** Draws one frame and names every house painter's method it called, in order. */
+  const drawn = (look: boolean, layer = new FightLeagueLayer(), o = options()) => {
+    const calls: string[] = [];
+    for (const [name, painter] of Object.entries({ HouseBodies, HouseFinish, HouseFx, HouseProjectiles, HouseWeapons })) {
+      const proto = painter.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+      for (const key of Object.getOwnPropertyNames(proto)) {
+        if (key === "constructor") continue;
+        const own = proto[key];
+        vi.spyOn(proto, key).mockImplementation(function (this: unknown, ...args: unknown[]) {
+          calls.push(`${name}.${key}`);
+          return own.apply(this, args);
+        });
+      }
+    }
+    const game = play("", 3);
+    runUntil(game, () => game.view.timeMs > 3000);
+    const g = fakeCanvas(450, 450).ctx as unknown as CanvasRenderingContext2D;
+    if (look) beginHouse(450, "#e9e7e0", "#0b0b0d", game.view.timeMs);
+    layer.drawStage(g, game.view, o);
+    layer.drawBodies(g, game.view, o);
+    endHouse();
+    return { calls, view: game.view, layer: layer as unknown as Inner };
+  };
+
+  it("draw the fight in the house look, in the design's order, and nothing in any other look", () => {
+    const { calls, layer, view } = drawn(true);
+    const fighters = (name: string) => view.fighters.map(() => name);
+    expect(calls).toEqual([
+      "HouseBodies.begin",
+      "HouseWeapons.begin",
+      "HouseProjectiles.begin",
+      "HouseFx.begin",
+      "HouseFinish.pose",
+      "HouseFx.wallPath",
+      "HouseFinish.pose", // (each entry of the frame)
+      "HouseFx.drawFloor",
+      "HouseProjectiles.drawUnder",
+      "HouseBodies.drawTrails",
+      "HouseFinish.drawUnder",
+      ...fighters("HouseWeapons.drawWeapons"),
+      ...fighters("HouseBodies.drawFighter"),
+      ...fighters("HouseWeapons.drawShields"),
+      "HouseFx.drawSigns",
+      "HouseProjectiles.drawShots",
+      "HouseFinish.drawOver",
+      "HouseFx.drawChips",
+      ...fighters("HouseBodies.drawHealth"),
+      "HouseFx.drawNumbers",
+    ]);
+    expect(layer.fr.house).toBe(true);
+    vi.restoreAllMocks();
+    const other = drawn(false);
+    expect([other.calls, other.layer.fr.house]).toEqual([[], false]);
+  });
+
+  it("get the fight's own places, zoom and angles before every pose, however often the frame is entered", () => {
+    const seen: number[][] = [];
+    vi.spyOn(HouseFinish.prototype, "pose").mockImplementation((fr: FlFrame) => {
+      seen.push([fr.zoomK, fr.dx[0], fr.dy[0], fr.grey[0], Number.isNaN(fr.pose[0]) ? 1 : 0]);
+      fr.zoomK *= 2;
+      fr.dx[0] += 5;
+      fr.grey[0] = 1;
+      fr.pose[0] = 0.5;
+    });
+    const layer = new FightLeagueLayer();
+    const inner = layer as unknown as Inner;
+    const game = play("", 3);
+    runUntil(game, () => game.view.timeMs > 3000);
+    beginHouse(450, "#e9e7e0", "#0b0b0d", game.view.timeMs);
+    inner.begin(game.view, options());
+    inner.begin(game.view, options({ koStopMs: 100 }));
+    inner.begin(game.view, options({ koStopMs: 200 }));
+    expect(seen).toHaveLength(3);
+    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[2]).toEqual(seen[0]);
+    expect(seen[0].slice(3)).toEqual([0, 1]);
+  });
+
+  it("take their colours from one place, a match at a time", () => {
+    const game = play("", 3);
+    const inks: FlHouseInk[] = Array.from({ length: 8 }, () => ({ main: "", second: "" }));
+    fillHouseInks(game.view, inks);
+    expect(inks.slice(0, 2).map((ink) => ink.main)).toEqual(matchColours(game.view.fighters.map((f) => f.row)));
+    expect(inks.slice(2).every((ink) => ink.main === "")).toBe(true);
+    const { layer } = drawn(true);
+    expect(layer.fr.inks.slice(0, 2)).toEqual(inks.slice(0, 2));
+  });
+
+  it("draw a still of every fighter of the roster for the panel", () => {
+    for (const row of FL_ROSTER) {
+      const ctx = fakeCanvas(96, 96).ctx;
+      drawFighterStill(ctx as unknown as CanvasRenderingContext2D, row, 96);
+      expect(ctx.calls.some((c) => c.name === "fill"), row.id).toBe(true);
+      expect(ctx.calls.filter((c) => c.name === "save").length, row.id).toBe(ctx.calls.filter((c) => c.name === "restore").length);
+    }
   });
 });

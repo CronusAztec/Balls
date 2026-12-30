@@ -1,6 +1,7 @@
 import type { FightLeagueView, FlFighter } from "@/lib/physics/modes/fightLeague";
 import type { FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL_MAX_SLOTS } from "@/lib/physics/modes/fightLeagueFx";
+import type { FlHouseInk } from "./houseColour"; // --- heavy-rules ---
 import { FL_DEFAULT_STAGE, arenaLook, stagePalette, type FlArenaLook, type FlStagePalette } from "./palette";
 import { GlowSprites } from "./sprites";
 import { FlTextCache } from "./text";
@@ -255,6 +256,11 @@ export class FlFrame {
    * classic rules the verdict waits FL_KO_GRACE_MS after the blow, so the first value there may be over 0.
    */
   endMs = -1;
+  /** Each slot's two colours in the house look, filled once a match (houseColour.ts `fillHouseInks()`). */
+  readonly inks: readonly FlHouseInk[] = Array.from({ length: FL_MAX_SLOTS }, () => ({ main: "#ffffff", second: "#ffffff" }));
+  /** What houseFinish.ts `pose()` writes for the other house painters: how far a slot's colours have gone to the look's grey (0–1) and the angle its weapons are drawn at (radians; NaN: the rules' own). */
+  readonly grey = new Float64Array(FL_MAX_SLOTS);
+  readonly pose = new Float64Array(FL_MAX_SLOTS).fill(NaN);
   /**
    * Draws a projectile-shaped sprite (`shape` of radius `pr` in `color`, the owner `f`'s palette) at (x, y) along `angle`
    * – the projectiles' painter, handed to the weapons' (orbiting cards, a bomb in the hand, a portrait's shot).

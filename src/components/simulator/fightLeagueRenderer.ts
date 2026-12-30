@@ -12,6 +12,7 @@ import {
   FL_EVENT_CAP,
   FL_INTRO_MS,
   type FightLeagueView,
+  type FlField, // --- heavy-rules ---
   type FlFighter,
 } from "@/lib/physics/modes/fightLeague";
 import {
@@ -64,6 +65,13 @@ import { houseSeconds } from "./houseEvents";
 import { houseFrame } from "./ringHouseRenderer";
 import { houseWonGround } from "./sideHouse";
 import { clipLine } from "@/lib/clipLook";
+// --- heavy-rules --- the house look's own painters of the fight (each file's head is its contract)
+import { HouseBodies } from "./fightLeague/houseBodies";
+import { fillHouseInks } from "./fightLeague/houseColour";
+import { HouseFinish } from "./fightLeague/houseFinish";
+import { HouseFx } from "./fightLeague/houseFx";
+import { HouseProjectiles } from "./fightLeague/houseProjectiles";
+import { HouseWeapons } from "./fightLeague/houseWeapons";
 import { flRoundShort } from "@/lib/physics/modes/fightLeagueShow";
 
 /**
@@ -183,6 +191,18 @@ export class FightLeagueLayer {
   // --- plate-redesign --- the house look's block and timer, and whether the frame being drawn is in the look
   private readonly houseHud = new FlHouseHudPainter();
   private house = false;
+  // --- heavy-rules --- the look's painters of the fight, the match their colours were chosen for, and the frame's own places and
+  // zoom, which `pose()` starts from every time
+  private readonly houseBodies = new HouseBodies(this.bodies);
+  private readonly houseWeapons = new HouseWeapons(this.weapons);
+  private readonly houseShots = new HouseProjectiles(this.projectiles);
+  private readonly houseFx = new HouseFx(this.fx);
+  private readonly houseFinish = new HouseFinish({ fx: this.fx, bodies: this.bodies }, this.houseBodies);
+  private inkGeneration = -1;
+  private inkSerial = -1;
+  private readonly baseX = new Float64Array(FL_MAX_SLOTS);
+  private readonly baseY = new Float64Array(FL_MAX_SLOTS);
+  private readonly baseZoom = { k: 1, x: 0, y: 0 };
   /** (the frame handed its verdict to the head block: no card rect for the watermark) */
   private houseVerdict = false;
   private readonly cards = new FlCardsPainter();
@@ -354,9 +374,11 @@ export class FightLeagueLayer {
     fr.glow.flat = house;
     fr.house = house; // --- heavy-rules --- (the house painters' switch and their reduced motion)
     fr.still = !!o.reducedMotion;
+    fr.shot = house ? this.houseShots.drawShape : this.projectiles.drawShape;
     const key = `${view.generation}|${view.timeMs}|${dpr}|${dk}|${view.eventSerial}|${view.settings.stage}|${view.settings.arenaStyle}|${house ? 1 : 0}`;
     if (key === this.frameKey) {
       this.realNow(o); // (the page's real clock moves on through a hit stop while the simulation's stands still)
+      if (house) this.housePose(view); // --- heavy-rules ---
       return;
     }
     this.frameKey = key;
@@ -391,6 +413,7 @@ export class FightLeagueLayer {
     this.houseHud.begin(view); // --- plate-redesign ---
     this.cards.begin(view);
     this.shows.begin(view); // --- fl-overhaul --- (Stage 5)
+    if (house) this.beginHouse(view); // --- heavy-rules ---
     // where each fighter is drawn: the finale's drift, held by an impact frame (50 / 80 ms) and catching up (60 ms)
     const now = fr.now;
     const fin = view.finale.from >= 0 && now >= view.finale.from;
@@ -492,6 +515,42 @@ export class FightLeagueLayer {
     }
     fr.koFlipT = this.lethalT;
     this.realNow(o);
+    if (house) {
+      // --- heavy-rules ---
+      this.baseX.set(fr.dx);
+      this.baseY.set(fr.dy);
+      this.baseZoom.k = fr.zoomK;
+      this.baseZoom.x = fr.zoomX;
+      this.baseZoom.y = fr.zoomY;
+      this.housePose(view);
+    }
+  }
+
+  /** --- heavy-rules --- The house painters' own start of a frame: the match's colours when a match began, then each painter's. */
+  private beginHouse(view: FightLeagueView) {
+    const fr = this.fr;
+    if (view.generation !== this.inkGeneration || view.matchSerial !== this.inkSerial) {
+      this.inkGeneration = view.generation;
+      this.inkSerial = view.matchSerial;
+      fillHouseInks(view, fr.inks);
+    }
+    this.houseBodies.begin(fr, view);
+    this.houseWeapons.begin(fr, view);
+    this.houseShots.begin(fr, view);
+    this.houseFx.begin(fr, view);
+  }
+
+  /** --- heavy-rules --- The opening's and the finish's pose, from the fight's own places and zoom (also when only the real clock moved on). */
+  private housePose(view: FightLeagueView) {
+    const fr = this.fr;
+    fr.dx.set(this.baseX);
+    fr.dy.set(this.baseY);
+    fr.zoomK = this.baseZoom.k;
+    fr.zoomX = this.baseZoom.x;
+    fr.zoomY = this.baseZoom.y;
+    fr.pose.fill(NaN);
+    fr.grey.fill(0);
+    this.houseFinish.pose(fr, view);
   }
 
   /**
@@ -599,18 +658,16 @@ export class FightLeagueLayer {
       // (the winner takes the arena, as in the other contests)
       const winner = view.finished && view.winnerTeam >= 0 ? (view.fighters.find((f) => f.team === view.winnerTeam && f.alive) ?? view.fighters.find((f) => f.team === view.winnerTeam)) : undefined;
       if (winner) {
-        ctx.fillStyle = houseWonGround(h, flHouseColor(winner));
+        ctx.fillStyle = houseWonGround(h, this.fr.inks[winner.slot]?.main ?? flHouseColor(winner));
         ctx.beginPath();
-        if (field.kind === "circle") ctx.arc(field.cx, field.cy, half, 0, TWO_PI);
-        else ctx.rect(field.cx - half, field.cy - half, 2 * half, 2 * half);
+        this.houseFx.wallPath(ctx, this.fr, view, field, half); // --- heavy-rules ---
         ctx.fill();
       }
       ctx.strokeStyle = h.color;
       ctx.lineWidth = lw;
       ctx.lineJoin = "miter";
       ctx.beginPath();
-      if (field.kind === "circle") ctx.arc(field.cx, field.cy, half, 0, TWO_PI);
-      else ctx.rect(field.cx - half, field.cy - half, 2 * half, 2 * half);
+      this.houseFx.wallPath(ctx, this.fr, view, field, half); // --- heavy-rules ---
       ctx.stroke();
     }
     ctx.save();
@@ -639,6 +696,10 @@ export class FightLeagueLayer {
     this.begin(view, o);
     const fr = this.fr;
     fr.text.scale = fr.px;
+    if (this.house) {
+      this.drawHouseBodies(ctx, view, o, field); // --- heavy-rules ---
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     // everything in play is clipped to the arena (a weapon past the rim is cut by it); the finale pushes in round the KO
@@ -672,14 +733,7 @@ export class FightLeagueLayer {
     // bars, numbers, tags and effects over the rim
     ctx.save();
     ctx.globalAlpha = 1;
-    if (!this.house /* --- plate-redesign --- (no wash over the arena in the house look) */) this.fx.drawWash(ctx, fr, view); // --- fl-heavy --- the heavy hit's white wash, under the HP numbers (the arena's shape: before the zoom punch, so it never spills past the rim)
-    if (this.house) {
-      // --- plate-redesign --- the house look: nothing flies out over the block, the head block or the margins
-      ctx.beginPath();
-      if (field.kind === "circle") ctx.arc(field.cx, field.cy, field.half, 0, TWO_PI);
-      else ctx.rect(field.cx - field.half, field.cy - field.half, 2 * field.half, 2 * field.half);
-      ctx.clip();
-    }
+    this.fx.drawWash(ctx, fr, view); // --- fl-heavy --- the heavy hit's white wash, under the HP numbers (the arena's shape: before the zoom punch, so it never spills past the rim)
     this.zoom(ctx);
     this.fx.drawParticleLayer(ctx, fr, view); // --- fl-heavy --- the hit particles under the HP numbers (a heavy burst hid the victim's digits on the held frame)
     const tags = view.settings.tags === "on" || (view.settings.tags !== "off" && view.fighters.length >= 3);
@@ -693,6 +747,61 @@ export class FightLeagueLayer {
     if (o.debug) drawDebug(ctx, view, fr.now);
     this.fightersDrawn = drawn;
     this.weaponsDrawn = weapons;
+  }
+
+  /**
+   * --- heavy-rules --- The fight in the house look, by the look's own painters (fightLeague/house*.ts): the floor's marks, what
+   * stands and flies under the bodies, the tails, the finish's cut and halves, all weapons, all bodies, the shields and signs, the
+   * shots; then the chips, the health numbers over them (a body is never covered) and the damage number. Both passes are
+   * clipped to the arena: nothing flies out over the head, the block or the margins. No wash (--- plate-redesign ---).
+   */
+  private drawHouseBodies(ctx: CanvasRenderingContext2D, view: FightLeagueView, o: FightLeagueRenderOptions, field: FlField) {
+    const fr = this.fr;
+    let weapons = 0;
+    let drawn = 0;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    this.clipArena(ctx, field);
+    this.zoom(ctx);
+    this.houseFx.drawFloor(ctx, fr, view);
+    this.houseShots.drawUnder(ctx, fr, view);
+    this.houseBodies.drawTrails(ctx, fr, view);
+    this.houseFinish.drawUnder(ctx, fr, view);
+    for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawWeapons(ctx, fr, view, f, fr.x(f), fr.y(f));
+    for (const f of view.fighters) {
+      if (!f.alive) continue;
+      this.houseBodies.drawFighter(ctx, fr, view, f);
+      drawn++;
+    }
+    for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawShields(ctx, fr, view, f, fr.x(f), fr.y(f));
+    this.houseFx.drawSigns(ctx, fr, view);
+    this.projectilesDrawn = this.houseShots.drawShots(ctx, fr, view);
+    this.houseFinish.drawOver(ctx, fr, view);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 1;
+    this.clipArena(ctx, field);
+    this.zoom(ctx);
+    this.houseFx.drawChips(ctx, fr, view);
+    const tags = view.settings.tags === "on" || (view.settings.tags !== "off" && view.fighters.length >= 3);
+    for (const f of view.fighters) {
+      if (!f.alive) continue;
+      this.houseBodies.drawHealth(ctx, fr, view, f, o.numbers);
+      if (tags) this.houseBodies.drawTag(ctx, fr, view, f);
+    }
+    this.houseFx.drawNumbers(ctx, fr, view, o.labels);
+    ctx.restore();
+    if (o.debug) drawDebug(ctx, view, fr.now);
+    this.fightersDrawn = drawn;
+    this.weaponsDrawn = weapons;
+  }
+
+  /** Clips to the arena's inside. */
+  private clipArena(ctx: CanvasRenderingContext2D, field: FlField) {
+    ctx.beginPath();
+    if (field.kind === "circle") ctx.arc(field.cx, field.cy, field.half, 0, TWO_PI);
+    else ctx.rect(field.cx - field.half, field.cy - field.half, 2 * field.half, 2 * field.half);
+    ctx.clip();
   }
 
   /* ------------------------------------------------------------------ screen space */
@@ -867,7 +976,7 @@ export class FightLeagueLayer {
     if (kind !== FB_WIN || !lead) title = kind === FB_DOUBLE_KO ? L.doubleKo : L.draw;
     else if (view.match === "2v2" || view.match === "3v3") title = L.winTeam(winners.map((f) => f.row.name).join(" + "));
     else title = L.wins(lead.row.name);
-    handVerdict(title, houseSeconds(secs), kind === FB_WIN && lead ? flHouseColor(lead) : undefined);
+    handVerdict(title, houseSeconds(secs), kind === FB_WIN && lead ? (this.fr.inks[lead.slot]?.main ?? flHouseColor(lead)) : undefined);
     this.cards.verdictTitle = title; // --- run-verdict ---
     this.cards.bannerShown = true;
     if (kind === FB_WIN && lead) this.cards.shown.add("win");
