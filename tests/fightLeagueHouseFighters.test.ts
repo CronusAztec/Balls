@@ -708,6 +708,35 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
     expect([1, 2, 3].map((f) => form(f).some((p) => p.tone === 10))).toEqual([false, false, true]);
   });
 
+  // --- heavy-rules --- (the merged look's review: full grown it read as a fish beside its ball)
+  it("has a lash that grows out of its ball and runs out to a point, no thorn, two and four along its one side", () => {
+    const ends = 3.4;
+    for (const f of [1, 2, 3]) {
+      const parts = houseSwung("whip", f, ends, 0.5);
+      const lash = points(parts.find((p) => p.tone === 10)!);
+      expect(Math.min(...lash.map((p) => p[0])), `${f}`).toBeLessThan(0.9); // (inside the ball, which is drawn over it)
+      expect(Math.max(...lash.map((p) => p[0]))).toBeCloseTo(ends, 6);
+      // thinner and thinner, from under half a ball's radius to nothing
+      const breadth = [0.05, 0.35, 0.65, 0.95].map((q) => {
+        const x = 0.8 + q * (ends - 0.8);
+        const ys = lash.flatMap((p, i) => {
+          const o = lash[(i + 1) % lash.length];
+          return (p[0] - x) * (o[0] - x) < 0 ? [p[1] + ((o[1] - p[1]) * (x - p[0])) / (o[0] - p[0])] : [];
+        });
+        return Math.max(...ys) - Math.min(...ys);
+      });
+      expect(breadth).toEqual([...breadth].sort((a, b) => b - a));
+      expect(breadth[0]).toBeLessThan(0.5);
+      // the thorns: all on the same side of the lash, none at its end
+      const thorns = parts.filter((p) => p.tone === 3).map((p) => points(p)).filter((p) => Math.min(...p.map((q) => q[0])) > 1.24);
+      expect(thorns).toHaveLength([0, 2, 4][f - 1]);
+      for (const [foot, top, other] of thorns) {
+        expect((other[0] - foot[0]) * (top[1] - foot[1]) - (other[1] - foot[1]) * (top[0] - foot[0])).toBeLessThan(0);
+        expect(Math.max(foot[0], top[0], other[0])).toBeLessThan(ends - 0.2);
+      }
+    }
+  });
+
   it("is two flat tones and the grips' colour, its sides changed as it turns away from the light", () => {
     const ink = { main: "#5e82d9", second: "#f2c50e" };
     const tones = houseTones(ink);

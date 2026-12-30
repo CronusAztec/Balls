@@ -493,23 +493,28 @@ const SHAPES: Readonly<Record<HouseSwung, (e: number, k: number, f: number, s: n
     o.push([disc(c - 0.2 * k, 0, 0.14 * k), T_SECOND]);
     return o;
   },
+  // (a lash grows out of the ball itself, bends twice and runs out to a point; the thorns of the later forms stand along its one side)
   whip(e, k, f) {
-    const w = 0.17 * k;
-    const u = (e - 1.3) / 1.9;
-    const x = [1.3, 1.3 + 0.6 * u, 1.3 + u, e - 0.1];
-    const up = [-w, -0.9, 0.64, -0.1];
-    const low = [w, -0.5, 1, -0.1];
+    const L = e - ROOT;
+    const w = 0.17 + 0.03 * k; // (it grows longer, not stouter)
+    const x = [ROOT, ROOT + 0.36 * L, ROOT + 0.66 * L, e];
+    const mid = [0, 0.36 * L, -0.44 * L, 0]; // (down first: raised, it leaves the ball beside the crest)
+    const wide = [w, 0.8 * w, 0.62 * w, 0];
     const o: Shape[] = [];
-    const thorns = f >= 3 ? [0.22, 0.42, 0.6, 0.76] : f === 2 ? [0.36, 0.62] : [];
-    thorns.forEach((t, i) => {
+    const n = f >= 3 ? 4 : f === 2 ? 2 : 0;
+    for (let i = 0; i < n; i++) {
+      const t = f >= 3 ? 0.24 + 0.17 * i : 0.36 + 0.26 * i;
       const px = cubicAt(x[0], x[1], x[2], x[3], t);
-      const py = cubicAt((up[0] + low[0]) / 2, (up[1] + low[1]) / 2, (up[2] + low[2]) / 2, (up[3] + low[3]) / 2, t);
-      const s = i % 2 ? 1 : -1;
-      o.push([P(px - 0.24, py, Math.min(e, px + 0.3), py + s * 0.36 * k, px + 0.2, py), T_SECOND]);
-    });
-    o.push([`M${x[0]},${up[0]}C${x[1]},${up[1]} ${x[2]},${up[2]} ${x[3]},${up[3]}C${x[2] + 0.05},${low[2]} ${x[1] + 0.05},${low[1]} ${x[0]},${low[0]}Z`, T_BONE]);
-    const l = f >= 3 ? 0.62 : 0.36;
-    o.push([P(e - l, -0.2 * k, e, -0.14, e - 0.8 * l, 0.06 * k), T_SECOND], ...grip(0.82, 1.35, 0.21));
+      const py = cubicAt(mid[0], mid[1], mid[2], mid[3], t);
+      const [ax, ay] = [cubicAt(x[0], x[1], x[2], x[3], t + 0.02) - px, cubicAt(mid[0], mid[1], mid[2], mid[3], t + 0.02) - py];
+      const [ux, uy] = [ax / Math.hypot(ax, ay), ay / Math.hypot(ax, ay)];
+      const h = 0.44 + 0.08 * k - 0.05 * i;
+      // (its foot under the lash, its point off the lash's upper side and toward the tip)
+      const at = (along: number, off: number) => [px + ux * along + uy * off, py + uy * along - ux * off];
+      o.push([P(...at(-0.13, 0), ...at(0.12, h), ...at(0.13, 0)), T_SECOND]);
+    }
+    o.push([`M${x[0]},${-w}C${x[1]},${mid[1] - wide[1]} ${x[2]},${mid[2] - wide[2]} ${e},0C${x[2]},${mid[2] + wide[2]} ${x[1]},${mid[1] + wide[1]} ${x[0]},${w}Z`, T_BONE]);
+    o.push([P(1.06, -1.5 * w - 0.05, 1.24, -1.5 * w - 0.12, 1.24, 1.1 * w - 0.12, 1.06, 1.1 * w - 0.02), T_SECOND]);
     return o;
   },
   tail(e, k, f) {
