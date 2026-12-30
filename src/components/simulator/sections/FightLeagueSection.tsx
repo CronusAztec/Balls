@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import NumberField from "../NumberField";
-import { Searchable, Slider, Toggle, selectClass, segBox, segCell, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { FL_ARENAS, FL_MATCHES, FL_RANDOM, flPanelValue, type FlArena, type FlMatch } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, customFightersVersion, fightersOf, subscribeCustomFighters } from "@/lib/physics/modes/fightLeagueRoster";
 // --- fl-overhaul --- (Stage 2) the fighter picker, its random tokens and the list view behind a toggle
 import FighterPicker from "./FighterPicker";
+import { flSides, flSwapPatch } from "./fightLeaguePanel"; // --- fight-panel ---
+import { IconSwap } from "@/components/ui/icons";
 import { flRandomToken, parseFlRandom } from "@/lib/physics/modes/fightLeague";
 import { FL_CONFERENCE_IDS } from "@/lib/physics/modes/fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the spectacle's options
@@ -23,23 +25,6 @@ import { flCurrentPreset, flPanelSlots, flPresetPatch } from "./fightLeaguePrese
 // --- fl-overhaul --- (Stage 6) the creator tools: Make a clip and the tier list card
 import FightLeagueCreatorSection, { FIGHT_LEAGUE_CREATOR_KEYS } from "./FightLeagueCreatorSection";
 import { Overridden, SlowMotionOffNote } from "./UnlimitedSection"; // --- slow-motion ---
-
-/** --- fl-overhaul --- The list view (the native selects) is remembered per viewer; without storage it starts off. */
-const LIST_VIEW_KEY = "fl-picker-list";
-function readListView(): boolean {
-  try {
-    return window.localStorage.getItem(LIST_VIEW_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-function writeListView(on: boolean) {
-  try {
-    window.localStorage.setItem(LIST_VIEW_KEY, on ? "1" : "0");
-  } catch {
-    /* no storage: the choice lasts this visit */
-  }
-}
 
 export interface FightLeagueSectionProps {
   t: Translate;
@@ -61,6 +46,8 @@ FIGHT_LEAGUE_KEYS.push("flSoundGroup", "flSound", "flAnnouncer", "flCustomSounds
 const SOUND_LABELS: Record<FlSoundOption, string> = { signature: "flSoundSignature", kinds: "flSoundKinds", legacy: "flSoundLegacy", struck: "flSoundStruck" /* --- heavy-rules --- */ };
 /** --- heavy-rules --- The sets the panel offers: "struck" (a link's `flSnd=struck`) joins them once it has sounds of its own. */
 const SOUND_CHOICES = FL_SOUND_OPTIONS.filter((o) => o !== "struck");
+// --- fight-panel --- the native lists
+FIGHT_LEAGUE_KEYS.push("flPickerList");
 // (Stage 5) the shows' controls and the gallery (the search finds them too)
 FIGHT_LEAGUE_KEYS.push(...FIGHT_LEAGUE_SHOW_KEYS);
 // (Stage 6) the creator tools (Make a clip, the tier list)
@@ -81,6 +68,43 @@ const MATCH_LABELS: Record<FlMatch, string> = { "1v1": "flMatch1v1", "2v2": "flM
 const ARENA_LABELS: Record<FlArena, string> = { square: "flArenaSquare", circle: "flArenaCircle" };
 
 
+/** --- fight-panel --- The fighters: drawn cells, the two sides beside each other with the swap button between them, or – in a free-for-all, a bracket, a boss rush – two to a row. */
+function FighterCells({ t, settings: s, update }: Pick<FightLeagueSectionProps, "t" | "settings" | "update">) {
+  const slots = flPanelSlots(s.flMatch);
+  const sides = flSides(s.flMatch);
+  const cell = (i: number) => (
+    <FighterPicker
+      key={i}
+      t={t}
+      slot={i}
+      value={s[SLOT_FIELDS[i]]}
+      onChange={(value) => update({ [SLOT_FIELDS[i]]: value } as Partial<SimulatorSettings>)}
+      small={slots > 2}
+      note={s.flMatch === "boss" && i === 0 ? t("flBossSlot") : undefined}
+      className={s.flMatch === "boss" && i === 0 ? "col-span-2" : "h-full"}
+    />
+  );
+  return (
+    <div className="space-y-2" data-testid="fl-fighters">
+      <p className="flex items-center text-base font-semibold text-ink">
+        {t("flFighters")}
+        <Tooltip text={t("flFightersTip")} />
+      </p>
+      {sides ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] items-stretch">
+          <div className="grid gap-2">{sides[0].map(cell)}</div>
+          <button type="button" onClick={() => update(flSwapPatch(s))} aria-label={t("flSwap")} title={t("flSwap")} className="flex size-11 cursor-pointer items-center justify-center self-center rounded-md text-ink-2 hover:text-ink" data-testid="fl-swap">
+            <IconSwap />
+          </button>
+          <div className="grid gap-2">{sides[1].map(cell)}</div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">{Array.from({ length: slots }, (_, i) => cell(i))}</div>
+      )}
+    </div>
+  );
+}
+
 /** The preset whose fighters and match the settings hold (null: a custom matchup) – --- fl-overhaul --- (Stage 5) its series length, entrants and a rework's handicaps too. */
 function currentPreset(s: SimulatorSettings): string | null {
   return flCurrentPreset(s)?.id ?? null;
@@ -99,11 +123,6 @@ function currentPreset(s: SimulatorSettings): string | null {
 export default function FightLeagueSection({ t, search, matches, settings: s, update }: FightLeagueSectionProps) {
   const fl = useTranslations("FightLeague");
   useSyncExternalStore(subscribeCustomFighters, customFightersVersion, () => 0); // --- custom-content --- the player's own fighters join the roster after start
-  // --- fl-overhaul --- (Stage 2)
-  const [listView, setListView] = useState(false);
-  useEffect(() => {
-    if (readListView()) setListView(true);
-  }, []);
   const scopeLabel = (value: string): string | null => {
     const scope = parseFlRandom(value);
     if (!scope || scope.kind === "any") return null;
@@ -127,6 +146,10 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
           <p className="text-xs text-ink-3 leading-relaxed">{t("flDesc")}</p>
         </div>
       )}
+      {/* --- fight-panel --- */}
+      <Searchable search={search} matches={matches} labelKey="flFighters">
+        <FighterCells t={t} settings={s} update={update} />
+      </Searchable>
       <Searchable search={search} matches={matches} labelKey="flPreset">
         <div className="space-y-1.5">
           <label className="flex items-center text-md text-ink-2" htmlFor="fl-preset">
@@ -164,23 +187,10 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       <FightLeagueShowsSection t={t} search={search} matches={matches} settings={s} update={update} />
       {/* --- fl-overhaul --- (Stage 6) the creator tools: Make a clip (the finder with a story and a length), the tier list card */}
       <FightLeagueCreatorSection t={t} search={search} matches={matches} settings={s} />
-      <Searchable search={search} matches={matches} labelKey="flFighters">
+      <Searchable search={search} matches={matches} labelKey="flPickerList">
         <div className="space-y-3">
-          {/* --- fl-overhaul --- (Stage 2) the picker chips, or the native selects behind the List view toggle */}
-          <div className="flex justify-end">
-            <button
-              type="button"
-              aria-pressed={listView}
-              onClick={() => {
-                writeListView(!listView);
-                setListView(!listView);
-              }}
-              className={chipBtn(listView)}
-              data-testid="fl-picker-list-toggle"
-            >
-              {t("flPickerList")}
-            </button>
-          </div>
+          {/* --- fight-panel --- the same fighters as native lists, with what each one is and does: its sentence, ability and role */}
+          <p className="text-md font-medium text-ink">{t("flPickerList")}</p>
           {(s.flMatch === "bracket" || s.flMatch === "boss") && (
             <p className="text-xs text-ink-3 leading-relaxed" data-testid="fl-pinned-hint">
               {t(s.flMatch === "boss" ? "flBossPinnedHint" : "flPinnedHint")}
@@ -195,36 +205,31 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
             const set = (value: string) => update({ [field]: value } as Partial<SimulatorSettings>);
             return (
               <div key={field} className="space-y-1">
-                <label className="flex items-center text-md text-ink-2" htmlFor={`fl-fighter-${i}`}>
+                <label className="flex items-center text-md text-ink-2" htmlFor={`fl-fighter-list-${i}`}>
                   {t("flFighterN", { slot: SLOT_LETTERS[i] })}
                   {team && <span className="ml-1 text-xs text-ink-3">· {t("flTeamOf", { team })}</span>}
                   {s.flMatch === "boss" && i === 0 && <span className="ml-1 text-xs text-ink-3">· {t("flBossSlot")}</span>}
-                  {i === 0 && <Tooltip text={t("flFightersTip")} />}
                 </label>
-                {listView ? (
-                  <select id={`fl-fighter-${i}`} value={id} onChange={(e) => set(e.target.value)} className={`${selectClass} text-sm`} data-testid={`fl-fighter-list-${SLOT_LETTERS[i]}`}>
-                    <option value={FL_RANDOM}>{t("flRandom")}</option>
-                    <optgroup label={t("flPickerGenres")}>
-                      {FL_CONFERENCE_IDS.map((c) => (
-                        <option key={c} value={flRandomToken(c)}>
-                          {t("flPickerRandomConference", { conference: fl(`conference_${c}`) })}
+                <select id={`fl-fighter-list-${i}`} value={id} onChange={(e) => set(e.target.value)} className={`${selectClass} text-sm`} data-testid={`fl-fighter-list-${SLOT_LETTERS[i]}`}>
+                  <option value={FL_RANDOM}>{t("flRandom")}</option>
+                  <optgroup label={t("flPickerGenres")}>
+                    {FL_CONFERENCE_IDS.map((c) => (
+                      <option key={c} value={flRandomToken(c)}>
+                        {t("flPickerRandomConference", { conference: fl(`conference_${c}`) })}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {FL_DIVISIONS.map((division) => (
+                    <optgroup key={division} label={fl(`division_${division}`)}>
+                      {division !== "wildcard" && <option value={flRandomToken(division)}>{t("flPickerRandomDivision", { division: fl(`division_${division}`) })}</option>}
+                      {fightersOf(division).map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
                         </option>
                       ))}
                     </optgroup>
-                    {FL_DIVISIONS.map((division) => (
-                      <optgroup key={division} label={fl(`division_${division}`)}>
-                        {division !== "wildcard" && <option value={flRandomToken(division)}>{t("flPickerRandomDivision", { division: fl(`division_${division}`) })}</option>}
-                        {fightersOf(division).map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                ) : (
-                  <FighterPicker t={t} slot={i} value={id} onChange={set} />
-                )}
+                  ))}
+                </select>
                 <p className="text-xs text-ink-3 leading-relaxed" data-testid={`fl-fighter-desc-${SLOT_LETTERS[i]}`}>
                   {row ? (row.custom ? row.description : fl(`fighter_${row.id}`)) : scope ? t("flRandomHintScope", { group: scope }) : t(s.flSameDivision ? "flRandomHintDivision" : "flRandomHint")}
                   {row && <span className="block text-ink-2">{t("flAbility", { name: row.ability.name })}</span>}

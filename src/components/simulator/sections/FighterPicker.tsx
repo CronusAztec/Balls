@@ -1,30 +1,32 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import Dialog from "@/components/ui/Dialog";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
-import { tabWord, type Translate } from "../ControlPrimitives"; // --- plate-redesign --- (tabWord)
+import { chipBtn, type Translate } from "../ControlPrimitives";
 import { cx } from "@/components/ui/cx";
 import { FL_RANDOM, flRandomToken, isFlSlotValue, parseFlRandom } from "@/lib/physics/modes/fightLeague";
-import { FL_BY_ID, FL_CONFERENCE_IDS, FL_CONFERENCES, FL_ROSTER, conferenceOf, customFightersVersion, fightersOf, subscribeCustomFighters, type FlConference, type FlDivision, type FlFighterRow, type FlRole } from "@/lib/physics/modes/fightLeagueRoster";
+import { FL_BY_ID, FL_CONFERENCE_IDS, FL_ROSTER, customFightersVersion, subscribeCustomFighters, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { flTypeAhead, searchFighters } from "@/lib/physics/modes/fightLeagueSearch";
+import { drawFighterStill } from "../fightLeague/houseBodies";
+import { FL_GROUP_IDS, FL_GROUP_LABELS, flGroupFighters, flGroupOfValue, flGroupRandoms, flWeaponWords, type FlGroup } from "./fightLeaguePanel";
 
 /*
- * --- fl-overhaul --- (Stage 2) The fighter picker of one slot of the Fight League block: a chip (a mini ball in the fighter's
- * colours, its name, its division and a role glyph; data-testid fl-fighter-<slot>) opening a dialog – centred near the top
- * on wide screens, a bottom sheet of at most 70 % of the height on phones; the native <dialog> keeps the focus inside and
- * gives it back to the chip – with
- *   - a search box (fl-picker-search) over names, short names, ids, sources, abilities, weapons and divisions, case- and
- *     diacritic-insensitive, ranked by lib/physics/modes/fightLeagueSearch.ts; it searches the whole roster,
- *   - division tabs grouped by conference with their counts ('All' first; fl-picker-tab-<division>, fl-picker-tab-all),
- *     opening on the slot's division,
- *   - a tile grid (3 columns on phones, 5 wider; fl-picker-tile-<value>): a 28 px ball, the name, the role and a NEW badge –
- *     and the random tiles writing the slot tokens ('Random · any' = random, 'Random · Comics A' = random:marvel, 'Random ·
- *     Anime' = random:anime),
+ * --- fight-panel --- The fighter picker of one slot of the Fight League block: a cell with the fighter drawn as the clip draws it
+ * (its body, mark, crest and weapon: `drawFighterStill()`), its name, its weapon and its ability (data-testid
+ * fl-fighter-<slot>), opening a dialog – near the top on wide screens, a bottom sheet on phones; the native <dialog> keeps the
+ * focus inside, closes with Escape and gives the focus back to the cell – with
+ *   - one search field (fl-picker-search) over names, weapons and abilities (short names, ids, sources, divisions and the
+ *     fighter's sentence too), without regard to case, accents or the Polish ł, ranked by
+ *     lib/physics/modes/fightLeagueSearch.ts; it searches the whole roster,
+ *   - the seven groups of ./fightLeaguePanel.ts and All (fl-picker-tab-<group>, fl-picker-tab-all), opening on the chosen
+ *     fighter's group, at the chosen fighter,
+ *   - three drawn fighters a row (fl-picker-tile-<value>), then the group's random picks, which write the slot tokens
+ *     ('Random · any' = random, 'Random · Comics A' = random:marvel, 'Random · Anime' = random:anime),
  *   - a Recent row: the last 8 picks (localStorage, inside try/catch: without storage the row is simply empty).
- * Keys: the arrows move through the grid (the focus stays in the search box: aria-activedescendant), Enter picks, Esc closes;
- * typing searches; on a tab, typing jumps to the first fighter of the tab whose name starts with the letters (type-ahead).
+ * Keys: the arrows move through the grid (the focus stays in the search field: aria-activedescendant), Enter picks, Escape
+ * closes; typing searches; on a group, typing jumps to its first fighter whose name starts with the letters (type-ahead).
  */
 
 const RECENT_KEY = "fl-picker-recent";
@@ -49,52 +51,13 @@ function pushRecent(value: string) {
   }
 }
 
-type Tab = "all" | FlDivision;
+type Tab = "all" | FlGroup;
 
 /** A tile: a fighter, or a random token (any, a division, a conference). */
 interface Item {
   value: string;
   row: FlFighterRow | null;
   label: string;
-}
-
-/** The division a slot value opens the picker on ('all' for plain random and a conference token). */
-function tabOf(value: string): Tab {
-  const row = FL_BY_ID.get(value);
-  if (row) return row.division;
-  const scope = parseFlRandom(value);
-  return scope?.kind === "division" ? scope.id : "all";
-}
-
-/** A small glyph per role (our own vector shapes), with the role's name as its title. */
-export function RoleGlyph({ role, title, className }: { role: FlRole; title: string; className?: string }) {
-  const path: Record<FlRole, ReactNode> = {
-    tank: <path d="M8 1.5 13.5 3.5V8c0 3.2-2.4 5.6-5.5 6.5C4.9 13.6 2.5 11.2 2.5 8V3.5Z" />,
-    bruiser: <rect x="3" y="3" width="10" height="10" rx="2" />,
-    duelist: <path d="M3 3 13 13M13 3 3 13" strokeWidth="2.2" fill="none" />,
-    glass: <path d="M8 1.5 14 8 8 14.5 2 8Z" fill="none" strokeWidth="1.8" />,
-    ranged: (
-      <>
-        <circle cx="8" cy="8" r="5.5" fill="none" strokeWidth="1.6" />
-        <circle cx="8" cy="8" r="1.8" />
-      </>
-    ),
-    control: <path d="M8 1.8 13.4 4.9V11.1L8 14.2 2.6 11.1V4.9Z" fill="none" strokeWidth="1.8" />,
-    summoner: (
-      <>
-        <circle cx="4" cy="11" r="2" />
-        <circle cx="8" cy="5" r="2" />
-        <circle cx="12" cy="11" r="2" />
-      </>
-    ),
-    support: <path d="M6.5 2.5h3v4h4v3h-4v4h-3v-4h-4v-3h4Z" />,
-  };
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" className={cx("shrink-0", className)} role="img" aria-label={title}>
-      <title>{title}</title>
-      {path[role]}
-    </svg>
-  );
 }
 
 /** A fighter's body as a CSS ball (`size` px): the body colour, the accent as a ring; "?" for random. --- plate-redesign --- Flat, as the clip's house look draws a fighter. */
@@ -120,6 +83,43 @@ export function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: 
   );
 }
 
+/** A fighter drawn as the clip draws it, `size` px square (`flip`: its weapon to the left); a "?" for a random pick. */
+export function FighterStill({ row, size, flip = false }: { row: FlFighterRow | null; size: number; flip?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = row && canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    ctx.setTransform(flip ? -dpr : dpr, 0, 0, dpr, flip ? canvas.width : 0, 0);
+    drawFighterStill(ctx, row, size);
+  }, [row, size, flip]);
+  if (!row) {
+    return (
+      <span aria-hidden="true" className="flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+        <span className="flex items-center justify-center rounded-full border border-dashed border-line-strong font-semibold text-ink-2" style={{ width: Math.round(size * 0.46), height: Math.round(size * 0.46), fontSize: Math.round(size * 0.22) }}>
+          ?
+        </span>
+      </span>
+    );
+  }
+  return <canvas ref={ref} aria-hidden="true" className="block shrink-0" style={{ width: size, height: size }} />;
+}
+
+/** The name of a random pick ("Random · Anime"), and the words for what a fighter carries. */
+export function useFighterWords(t: Translate) {
+  const fl = useTranslations("FightLeague");
+  const token = (value: string): string => {
+    const scope = parseFlRandom(value);
+    if (!scope || scope.kind === "any") return t("flPickerRandomAny");
+    return scope.kind === "division" ? t("flPickerRandomDivision", { division: fl(`division_${scope.id}`) }) : t("flPickerRandomConference", { conference: fl(`conference_${scope.id}`) });
+  };
+  const weapons = (row: FlFighterRow) => flWeaponWords(row).map((id) => fl(`weapon_${id}`));
+  return { token, weapons, name: (value: string) => FL_BY_ID.get(value)?.name ?? token(value) };
+}
+
 export interface FighterPickerProps {
   /** The Controls translator. */
   t: Translate;
@@ -128,23 +128,21 @@ export interface FighterPickerProps {
   /** The slot's value: a fighter id or a random token. */
   value: string;
   onChange: (value: string) => void;
+  /** A cell among more than two: a smaller picture, the weapon alone. */
+  small?: boolean;
+  /** A word under the name (the boss of a boss rush). */
+  note?: string;
+  className?: string;
 }
 
-export default function FighterPicker({ t, slot, value, onChange }: FighterPickerProps) {
-  const fl = useTranslations("FightLeague");
+export default function FighterPicker({ t, slot, value, onChange, small = false, note, className }: FighterPickerProps) {
   useSyncExternalStore(subscribeCustomFighters, customFightersVersion, () => 0); // --- custom-content --- the player's own fighters join the roster after start
   const letter = "ABCDEF"[slot] ?? "A"; // (--- fl-overhaul --- Stage 5: slots E and F)
   const [open, setOpen] = useState(false);
+  const words = useFighterWords(t);
   const row = FL_BY_ID.get(value) ?? null;
-  const divisionLabel = (d: FlDivision) => fl(`division_${d}`);
-  const conferenceLabel = (c: FlConference) => fl(`conference_${c}`);
-  const tokenLabel = (v: string): string => {
-    const scope = parseFlRandom(v);
-    if (!scope || scope.kind === "any") return t("flPickerRandomAny");
-    return scope.kind === "division" ? t("flPickerRandomDivision", { division: divisionLabel(scope.id) }) : t("flPickerRandomConference", { conference: conferenceLabel(scope.id) });
-  };
-  const name = row ? row.name : tokenLabel(value);
-  const scopeChip = row ? divisionLabel(row.division) : null;
+  const name = words.name(value);
+  const line = [note, ...(row ? [words.weapons(row)[0], ...(small ? [] : [row.ability.name])] : [])].filter(Boolean).join(", ");
   return (
     <>
       <button
@@ -153,17 +151,16 @@ export default function FighterPicker({ t, slot, value, onChange }: FighterPicke
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        // --- site-nav --- the name starts with what the button shows (the fighter, its division), then says what it does: a
+        // --- site-nav --- the name starts with what the button shows (the fighter, its weapon), then says what it does: a
         // voice user says what they see
-        aria-label={`${[name, scopeChip].filter(Boolean).join(" ")}. ${t("flPickerOpen", { slot: letter })}`}
+        aria-label={`${[name, line].filter(Boolean).join(" ")}. ${t("flPickerOpen", { slot: letter })}`}
         data-testid={`fl-fighter-${letter}`}
         data-value={value}
-        className="flex w-full min-h-11 items-center gap-2.5 rounded-md border border-line-strong px-2.5 py-1.5 text-left cursor-pointer hover:border-ink"
+        className={cx("flex min-w-0 cursor-pointer flex-col items-center rounded-md border border-line bg-bg px-2 text-center transition-colors duration-150 hover:border-ink", small ? "pt-1 pb-2" : "pt-2 pb-3", className)}
       >
-        <MiniBall row={row} size={24} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{name}</span>
-        {scopeChip && <span className="max-w-[45%] shrink truncate text-xs text-ink-3">{scopeChip}</span>}
-        {row && <RoleGlyph role={row.role} title={fl(`role_${row.role}`)} className="text-ink-3" />}
+        <FighterStill row={row} size={small ? 64 : 96} />
+        <span className={cx("mt-1 max-w-full font-semibold text-ink [overflow-wrap:anywhere]", small ? "text-sm leading-tight" : "text-base leading-tight")}>{name}</span>
+        {line && <span className="mt-0.5 max-w-full text-xs leading-snug text-ink-3">{line}</span>}
       </button>
       {open && (
         <PickerDialog
@@ -176,20 +173,22 @@ export default function FighterPicker({ t, slot, value, onChange }: FighterPicke
             onChange(v);
             setOpen(false);
           }}
-          tokenLabel={tokenLabel}
         />
       )}
     </>
   );
 }
 
-function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Translate; letter: string; value: string; onClose: () => void; onPick: (value: string) => void; tokenLabel: (value: string) => string }) {
+/** Fighters a row, on every screen. */
+const COLS = 3;
+
+function PickerDialog({ t, letter, value, onClose, onPick }: { t: Translate; letter: string; value: string; onClose: () => void; onPick: (value: string) => void }) {
   const fl = useTranslations("FightLeague");
   const customVersion = useSyncExternalStore(subscribeCustomFighters, customFightersVersion, () => 0); // --- custom-content ---
   const wide = useMediaQuery("(min-width: 640px)");
-  const cols = wide ? 5 : 3;
+  const words = useFighterWords(t);
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<Tab>(() => tabOf(value));
+  const [tab, setTab] = useState<Tab>(() => flGroupOfValue(value));
   const [index, setIndex] = useState(0);
   // (the dialog renders only after a click, never in the static HTML: storage is read at once)
   const [recent] = useState<string[]>(readRecent);
@@ -198,17 +197,17 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
   const typed = useRef({ text: "", at: 0 });
   const id = useId();
   const listId = `${id}-list`;
-  const divisionLabel = (d: FlDivision) => fl(`division_${d}`);
 
   const items = useMemo<Item[]>(() => {
     const fighter = (r: FlFighterRow): Item => ({ value: r.id, row: r, label: r.name });
-    const token = (v: string): Item => ({ value: v, row: null, label: tokenLabel(v) });
-    if (query.trim()) return searchFighters(query, FL_ROSTER, (d) => fl(`division_${d}`)).map(fighter);
-    if (tab === "all") return [token(FL_RANDOM), ...FL_CONFERENCE_IDS.map((c) => token(flRandomToken(c))), ...FL_ROSTER.map(fighter)];
-    const conference = conferenceOf(tab);
-    const randoms = tab === "wildcard" ? [token(FL_RANDOM)] : [token(flRandomToken(tab)), ...(conference ? [token(flRandomToken(conference))] : []), token(FL_RANDOM)];
-    return [...randoms, ...fightersOf(tab).map(fighter)];
-    // tokenLabel and fl are stable for a render's locale.
+    const token = (v: string): Item => ({ value: v, row: null, label: words.token(v) });
+    if (query.trim()) {
+      const about = (r: FlFighterRow) => (r.custom ? (r.description ?? "") : fl(`fighter_${r.id}`));
+      return searchFighters(query, FL_ROSTER, { division: (d) => fl(`division_${d}`), weapon: (r) => words.weapons(r).join(" "), about }).map(fighter);
+    }
+    if (tab === "all") return [...flGroupFighters("all").map(fighter), token(FL_RANDOM), ...FL_CONFERENCE_IDS.map((c) => token(flRandomToken(c)))];
+    return [...flGroupFighters(tab).map(fighter), ...flGroupRandoms(tab).map((v) => token(flRandomToken(v))), token(FL_RANDOM)];
+    // words and fl are stable for a render's locale.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, tab, customVersion]);
 
@@ -221,9 +220,15 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
   }
 
   const current = Math.min(index, Math.max(0, items.length - 1));
+  // The dialog opens with the chosen fighter in the middle of the list; the keys then move the list no further than they must.
+  const opened = useRef(false);
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${current}"]`)?.scrollIntoView({ block: opened.current || current < COLS ? "nearest" : "center" });
+    opened.current = true;
   }, [current]);
+  useEffect(() => {
+    document.getElementById(`${id}-tab-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [id, tab]);
 
   const move = (delta: number) => {
     if (!items.length) return;
@@ -233,10 +238,10 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
     const caretFree = !query;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      move(cols);
+      move(COLS);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      move(-cols);
+      move(-COLS);
     } else if (e.key === "ArrowRight" && caretFree) {
       e.preventDefault();
       move(1);
@@ -249,6 +254,10 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
     } else if (e.key === "End" && caretFree) {
       e.preventDefault();
       setIndex(items.length - 1);
+    } else if (e.key === "Escape") {
+      // (a search field would only empty itself first)
+      e.preventDefault();
+      onClose();
     } else if (e.key === "Enter") {
       e.preventDefault();
       const it = items[current];
@@ -256,7 +265,7 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
     }
   };
 
-  const tabs: Tab[] = ["all", ...FL_CONFERENCE_IDS.flatMap((c) => [...FL_CONFERENCES[c]]), "wildcard"];
+  const tabs: Tab[] = [...FL_GROUP_IDS, "all"];
   const selectTab = (next: Tab) => {
     setQuery("");
     setTab(next);
@@ -293,26 +302,23 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
     }
   };
 
-  const count = (d: Tab) => (d === "all" ? FL_ROSTER.length : fightersOf(d).length);
-  const tabButton = (d: Tab) => {
-    const on = !query.trim() && tab === d;
-    const label = d === "all" ? t("flPickerAll") : divisionLabel(d);
+  const tabButton = (g: Tab) => {
+    const on = !query.trim() && tab === g;
     return (
       <button
-        key={d}
-        id={`${id}-tab-${d}`}
+        key={g}
+        id={`${id}-tab-${g}`}
         type="button"
         role="tab"
         aria-selected={on}
         aria-controls={listId}
-        tabIndex={on || (query.trim() && d === "all") ? 0 : -1}
-        onClick={() => selectTab(d)}
-        onKeyDown={(e) => onTabKey(e, d)}
-        data-testid={`fl-picker-tab-${d}`}
-        className={`${tabWord(on)} inline-flex items-center gap-1.5`}
+        tabIndex={on || (query.trim() && g === "all") ? 0 : -1}
+        onClick={() => selectTab(g)}
+        onKeyDown={(e) => onTabKey(e, g)}
+        data-testid={`fl-picker-tab-${g}`}
+        className={cx(chipBtn(on), "min-h-9 shrink-0 whitespace-nowrap [@media(pointer:coarse)]:min-h-11")}
       >
-        {label}
-        <span className={"num text-xs font-normal text-ink-3"}>{count(d)}</span>
+        {t(g === "all" ? "flPickerAll" : FL_GROUP_LABELS[g])}
       </button>
     );
   };
@@ -329,25 +335,22 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
         data-testid={`fl-picker-tile-${it.value}`}
         onMouseMove={() => setIndex(i)}
         onClick={() => onPick(it.value)}
-        // --- plate-redesign --- a cell of the ruled list: the row the keys are on lies on the raised ground, the chosen fighter has the ink's edge
-        className={cx("flex min-h-[84px] cursor-pointer flex-col items-center justify-center gap-1 border p-1.5 text-center", on && "bg-surface-2", it.value === value ? "border-ink" : on ? "border-line-strong" : "border-line hover:border-line-strong")}
+        // --- plate-redesign --- the words of the tile the keys are on lie on the raised ground, the chosen fighter has the ink's edge
+        className={cx("flex min-w-0 cursor-pointer flex-col items-center rounded-md border bg-bg pt-1 text-center", it.value === value ? "border-ink" : on ? "border-line-strong" : "border-line")}
       >
-        <MiniBall row={it.row} />
-        <span className="line-clamp-2 text-xs font-medium leading-tight text-ink">{it.label}</span>
-        {it.row && (
-          <span className="text-xs leading-tight text-ink-3">
-            {fl(`role_${it.row.role}`)}
-            {it.row.isNew && `, ${t("flPickerNew")}`}
-          </span>
-        )}
+        <FighterStill row={it.row} size={80} />
+        <span className={cx("flex w-full flex-1 flex-col items-center rounded-b-[3px] px-1 pt-1.5 pb-2", on && "bg-surface-3")}>
+          <span className="max-w-full text-sm font-medium leading-tight text-ink [overflow-wrap:anywhere]">{it.label}</span>
+          {it.row && <span className="mt-0.5 max-w-full text-xs leading-tight text-ink-3">{words.weapons(it.row)[0]}</span>}
+        </span>
       </div>
     );
   };
 
-  const recentItems = recent.map((v) => ({ value: v, row: FL_BY_ID.get(v) ?? null, label: FL_BY_ID.get(v)?.name ?? tokenLabel(v) }));
+  const recentItems = recent.map((v) => ({ value: v, row: FL_BY_ID.get(v) ?? null, label: words.name(v) }));
   return (
-    <Dialog title={t("flPickerOpen", { slot: letter })} closeLabel={t("flPickerClose")} onClose={onClose} placement={wide ? "top" : "bottom"} aboveKeyboard initialFocus={inputRef} className={wide ? "max-h-[min(640px,calc(100dvh-24vh))]" : "max-h-[min(70dvh,calc(100dvh-32px-var(--dialog-kb,0px)))]!"} bodyClassName="flex flex-col">
-      <div className="shrink-0 space-y-2 border-b border-line p-4">
+    <Dialog title={t("flPickerOpen", { slot: letter })} closeLabel={t("flPickerClose")} onClose={onClose} placement={wide ? "top" : "bottom"} aboveKeyboard initialFocus={inputRef} className={wide ? "h-[min(720px,calc(100dvh-24vh))] w-[min(520px,var(--dialog-room))]! max-h-none!" : "h-[min(88dvh,calc(100dvh-32px-var(--dialog-kb,0px)))] max-h-none!"} bodyClassName="flex flex-col">
+      <div className="shrink-0 space-y-3 border-b border-line p-4">
         <input
           ref={inputRef}
           type="search"
@@ -369,19 +372,8 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
           data-testid="fl-picker-search"
           className="h-11 w-full rounded-md border border-line-strong bg-transparent px-3 text-md text-ink placeholder:text-ink-3 hover:border-ink focus:border-ink"
         />
-        <div role="tablist" aria-label={t("flFighters")} className="flex gap-4 overflow-x-auto border-b border-line [scrollbar-width:none]">
-          {tabButton("all")}
-          {FL_CONFERENCE_IDS.map((c) => (
-            <div key={c} role="presentation" className="flex shrink-0 items-center gap-4">
-              <span aria-hidden="true" className="shrink-0 text-xs text-ink-3">
-                {fl(`conference_${c}`)}
-              </span>
-              {FL_CONFERENCES[c].map((d) => tabButton(d))}
-            </div>
-          ))}
-          <div role="presentation" className="flex shrink-0 items-center">
-            {tabButton("wildcard")}
-          </div>
+        <div role="tablist" aria-label={t("flFighters")} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          {tabs.map(tabButton)}
         </div>
         {!query.trim() && recentItems.length > 0 && (
           <div className="flex items-center gap-4 overflow-x-auto [scrollbar-width:none]" data-testid="fl-picker-recent">
@@ -395,7 +387,7 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
           </div>
         )}
       </div>
-      <div ref={listRef} id={listId} role="listbox" aria-label={t("flPickerOpen", { slot: letter })} className={cx("grid min-h-0 flex-1 content-start gap-2 overflow-y-auto p-4", wide ? "grid-cols-5" : "grid-cols-3")}>
+      <div ref={listRef} id={listId} role="listbox" aria-label={t("flPickerOpen", { slot: letter })} className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 content-start gap-2 overflow-y-auto p-4">
         {items.length === 0 && <p className="col-span-full py-8 text-center text-sm text-ink-3">{t("flPickerEmpty")}</p>}
         {items.map(tile)}
       </div>

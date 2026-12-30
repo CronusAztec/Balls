@@ -18678,8 +18678,6 @@ await smokeBlock("fight-league", async () => {
   const section = page.getByTestId("fight-league-section");
   const flSwitch = (label) => section.getByRole("switch", { name: switchName(label) });
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague&flM=ffa3&fl1=goku&fl2=vegeta&fl3=naruto&flHp=150&flT=60&flA=circle&flH=0&flDiv=0&flS2=1.5`, { waitUntil: "networkidle" });
-  // --- fl-overhaul --- (Stage 2) the slots are picker chips now: the native selects live behind the List view toggle
-  if ((await section.getByTestId("fl-picker-list-toggle").getAttribute("aria-pressed")) !== "true") await section.getByTestId("fl-picker-list-toggle").click();
   {
     const values = {
       ffa3: await section.getByTestId("fl-match-ffa3").getAttribute("aria-pressed"),
@@ -19148,12 +19146,10 @@ await smokeBlock("fight-league", async () => {
   );
 }
 {
-  // --- fl-overhaul --- (Stage 2) the fighter picker: 'pika' ranks Pikachu first and picking it writes fl1; the Pokémon tab
-  // lists its 7 fighters; 'Random · Comics A' (the marvel division's label since 7dd5d1e) on slot B writes the token fl2=random%3Amarvel.
+  // --- fl-overhaul --- (Stage 2) the fighter picker: 'pika' ranks Pikachu first and picking it writes fl1; the Games group
+  // lists its 50 fighters, seven of them Pokémon; 'Random · Comics A' (the marvel division's label since 7dd5d1e) on slot B writes the token fl2=random%3Amarvel.
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
   const section = page.getByTestId("fight-league-section");
-  const toggle = section.getByTestId("fl-picker-list-toggle");
-  if ((await toggle.getAttribute("aria-pressed")) === "true") await toggle.click();
   await section.getByTestId("fl-fighter-A").click();
   let dialog = page.getByRole("dialog");
   await dialog.getByTestId("fl-picker-search").fill("pika");
@@ -19166,22 +19162,22 @@ await smokeBlock("fight-league", async () => {
   const role = await section.getByTestId("fl-fighter-role-A").innerText().catch(() => "");
   await section.getByTestId("fl-fighter-A").click();
   dialog = page.getByRole("dialog");
-  await dialog.getByTestId("fl-picker-tab-pokemon").click();
-  const pokemon = await dialog.locator('[role="option"][data-testid^="fl-picker-tile-"]:not([data-testid^="fl-picker-tile-random"])').count();
+  await dialog.getByTestId("fl-picker-tab-games").click();
+  const games = await dialog.locator('[role="option"][data-testid^="fl-picker-tile-"]:not([data-testid^="fl-picker-tile-random"])').count();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
   const closed = (await page.getByRole("dialog").count()) === 0;
   await section.getByTestId("fl-fighter-B").click();
   dialog = page.getByRole("dialog");
-  await dialog.getByTestId("fl-picker-tab-marvel").click();
+  await dialog.getByTestId("fl-picker-tab-comics").click();
   await dialog.getByRole("option", { name: "Random · Comics A" }).click();
   await page.waitForTimeout(300);
   const query = page.url().split("?")[1] || "";
   const desc = await section.getByTestId("fl-fighter-desc-B").innerText().catch(() => "");
   check(
-    "fight league picker: 'pika' ranks Pikachu first and writes fl1, the Pokémon tab lists 7, Random · Comics A writes fl2=random%3Amarvel",
-    first === "fl-picker-tile-pikachu" && picked.get("fl1") === "pikachu" && chipA === "pikachu" && /Role: /.test(role) && pokemon === 7 && closed && /(^|&)fl2=random%3Amarvel(&|$)/.test(query) && /Comics A/.test(desc),
-    `(first ${first}, fl1=${picked.get("fl1")}, chip ${chipA}, "${role}", Pokémon tiles ${pokemon}, closed by Esc ${closed}, ${query}, "${desc}")`,
+    "fight league picker: 'pika' ranks Pikachu first and writes fl1, the Games group lists 50, Random · Comics A writes fl2=random%3Amarvel",
+    first === "fl-picker-tile-pikachu" && picked.get("fl1") === "pikachu" && chipA === "pikachu" && /Role: /.test(role) && games === 50 && closed && /(^|&)fl2=random%3Amarvel(&|$)/.test(query) && /Comics A/.test(desc),
+    `(first ${first}, fl1=${picked.get("fl1")}, chip ${chipA}, "${role}", games tiles ${games}, closed by Esc ${closed}, ${query}, "${desc}")`,
   );
 }
 // --- fl-overhaul --- (Stage 3) the hit shapes: flDbg=1 (URL only) turns them on (data-fl-debug=1); without it they are off
