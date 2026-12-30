@@ -247,10 +247,11 @@ describe("Fight League", () => {
 
   it("writes a health whole, a team's as its sum, and as the number at the right only a series' games, a boss's wins and the last ten seconds of a clock", () => {
     const words = { won: "won" };
-    const f = (hp: number, team: number, alive = true) => ({ hp, alive, team, slot: team, row: FL_ROSTER[team] });
+    const f = (hp: number, team: number, alive = true, maxHp = 100) => ({ hp, maxHp, alive, team, slot: team, row: FL_ROSTER[team] });
     const view = (match: string, show: object, ...fighters: ReturnType<typeof f>[]) => ({ match, fighters, show: { kind: "single", score: [0, 0], wave: 0, champion: -1, ...show }, winnerTeam: 0 }) as unknown as Parameters<typeof flHouseCounter>[0] & Parameters<typeof flHouseHealthLeft>[0];
     expect([f(100, 0), f(87.2, 1), f(9, 1, false)].map(flHouseHp)).toEqual([100, 88, 0]);
-    expect(flHouseHealthLeft(view("2v2", {}, f(60, 0), f(0, 0, false), f(9.4, 0), f(50, 1)))).toBe(70);
+    expect([f(140, 0, true, 140), f(41.3, 1, true, 140), f(0.2, 1, true, 140)].map(flHouseHp)).toEqual([100, 30, 1]); // (a share of the full health, as the ball writes it)
+    expect(flHouseHealthLeft(view("2v2", {}, f(60, 0), f(0, 0, false), f(9.4, 0), f(50, 1)), 0)).toBe(70);
     expect(flHouseCounter(view("1v1", {}, f(100, 0), f(87.2, 1)), words)).toBeNull();
     expect(flHouseCounter(view("ffa3", {}, f(60, 0), f(0, 1, false), f(9, 2)), words)).toBeNull();
     expect(flHouseCounter(view("1v1", { kind: "series" }, f(60, 0), f(9, 1)), words)).toBeNull();

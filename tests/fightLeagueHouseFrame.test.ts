@@ -8,7 +8,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FightLeagueLayer, DEFAULT_FIGHT_LEAGUE_LABELS, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE_FAN, FL_HOUSE_LOST_MS, flHouseHook, flHouseLayout, flHouseLost, flHouseName, flHouseParts, flHouseShortName, flHouseSide } from "@/components/simulator/fightLeague/house";
-import { FL_HOUSE_OPENING, flHouseOpeningAngle, flHouseOpeningZoom } from "@/components/simulator/fightLeague/houseFinish";
+import { FL_HOUSE_CUT, FL_HOUSE_FINISH, FL_HOUSE_OPENING, FL_HOUSE_STILL, HouseFinish, flHouseCleared, flHouseCutReach, flHouseExtent, flHouseOpeningAngle, flHouseOpeningZoom, flHouseSwing } from "@/components/simulator/fightLeague/houseFinish";
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -16,7 +16,7 @@ import { CinematicCamera } from "@/components/simulator/cameraRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
-import { FL_BLOW_CAP } from "@/lib/physics/modes/fightLeague";
+import { FL_BLOW_CAP, flWinnerShownMs, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_HITSTOP_FACTOR } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { beginHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, headStage, type HeadFrame } from "@/lib/recording/headBlock";
@@ -537,6 +537,261 @@ describe("the stops of the heavy rules", () => {
       expect(finish[finish.length - 1]).toBeGreaterThan(1400);
       expect(finish[finish.length - 1]).toBeLessThan(1550);
     }
+  });
+});
+
+// --- heavy-rules --- the finish (spec section 6)
+describe("the last two seconds", () => {
+  /** The layer's own frame and finish: what the poses are read from. */
+  type Inside = { fr: { endMs: number; zoomK: number; zoomX: number; zoomY: number; dx: Float64Array; dy: Float64Array; pose: Float64Array; grey: Float64Array; now: number }; houseFinish: HouseFinish };
+  const inside = (layer: FightLeagueLayer) => layer as unknown as Inside;
+  const standing = (view: FightLeagueView) => view.fighters.filter((f) => f.alive);
+
+  /** The shapes a finish filled in world px, each with its colour: a canvas that knows its own transform. */
+  function filled(finish: HouseFinish, fr: unknown, view: FightLeagueView) {
+    const out: { fill: string; points: [number, number][] }[] = [];
+    let m = [1, 0, 0, 1, 0, 0];
+    const stack: number[][] = [];
+    let points: [number, number][] = [];
+    const at = (x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    const ctx = {
+      fillStyle: "",
+      globalAlpha: 1,
+      save: () => void stack.push([...m]),
+      restore: () => void (m = stack.pop()!),
+      translate: (x: number, y: number) => void ([m[4], m[5]] = at(x, y)),
+      rotate: (a: number) => {
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        m = [m[0] * c + m[2] * s, m[1] * c + m[3] * s, m[2] * c - m[0] * s, m[3] * c - m[1] * s, m[4], m[5]];
+      },
+      beginPath: () => void (points = []),
+      moveTo: (x: number, y: number) => void points.push(at(x, y)),
+      lineTo: (x: number, y: number) => void points.push(at(x, y)),
+      closePath: () => {},
+      rect: () => {},
+      clip: () => {},
+      fill: () => void out.push({ fill: ctx.fillStyle, points }),
+    };
+    finish.drawUnder(ctx as unknown as CanvasRenderingContext2D, fr as never, view);
+    return out;
+  }
+  /** How near a filled shape's edge comes to a point. */
+  function nearest(points: [number, number][], x: number, y: number): number {
+    let least = Infinity;
+    points.forEach(([ax, ay], i) => {
+      const [bx, by] = points[(i + 1) % points.length];
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / Math.max(1e-9, (bx - ax) ** 2 + (by - ay) ** 2)));
+      least = Math.min(least, Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y));
+    });
+    return least;
+  }
+  /** The finish alone, on bodies that note the balls they are asked for. */
+  function alone() {
+    const bodies: { r: number; main: string }[] = [];
+    const finish = new HouseFinish({ drawBody: (_c: unknown, _f: unknown, _row: unknown, _x: number, _y: number, r: number, ink: { main: string }) => void bodies.push({ r, main: ink.main }) } as never);
+    return { finish, bodies };
+  }
+  const frameFor = (view: FightLeagueView, still = false) => ({ now: view.timeMs, still, inks: view.fighters.map((_, i) => ({ main: `#0000${i}${i}`, second: "#ffffff" })), pal: { floor: CLIP.ground } });
+
+  it("cuts across the last blow and never meets a disc that stands, wherever the two are and however large", () => {
+    const { reach, half, clear, turn } = FL_HOUSE_CUT;
+    expect(turn).toBeCloseTo((75 * Math.PI) / 180, 9);
+    for (let i = 0; i < 400; i++) {
+      const a = i * 2.39996;
+      const big = [10, 20, 34, 70][i % 4];
+      const from = 20 + big + (i % 7) * 9;
+      const winner = { x: Math.cos(a) * from, y: Math.sin(a) * from, r: big, alive: true };
+      const cut = i * 0.7;
+      const long = flHouseCutReach(0, 0, cut, reach * 20, half * 20, clear * 20, { fighters: [winner] } as never);
+      expect(long).toBeLessThanOrEqual(reach * 20);
+      const [c, s] = [Math.cos(cut), Math.sin(cut)];
+      for (let k = 0; k <= 60 && long > 0; k++) {
+        const h = half * 20 * (1 - k / 60);
+        for (const side of [1, -1]) expect(Math.hypot((long * c * k) / 60 - side * h * s - winner.x, (long * s * k) / 60 + side * h * c - winner.y), `${i} ${k}`).toBeGreaterThan(big);
+      }
+    }
+    // (nobody near: its whole length)
+    expect(flHouseCutReach(0, 0, 1, 100, 10, 2, { fighters: [{ x: 0, y: 900, r: 20, alive: true }] } as never)).toBe(100);
+  });
+
+  it("draws that cut in the winner's colour with a bone core, over the loser, in real fights of every size, and takes it away by 420 ms", { timeout: 60_000 }, () => {
+    let cuts = 0;
+    for (const [query, seeds] of [[HEAVY, 6], [`${HEAVY}&flM=ffa4`, 2], [`${HEAVY}&flM=2v2`, 2]] as const) {
+      for (let seed = 1; seed <= seeds; seed++) {
+        const engine = engineOf(query, seed);
+        run(engine, 120, () => engine.getFightLeagueView().finished);
+        const view = engine.getFightLeagueView();
+        if (view.winnerTeam < 0) continue;
+        const { finish, bodies } = alone();
+        finish.lastMs = 60;
+        const shapes = filled(finish, frameFor(view), view);
+        expect(shapes.map((s) => s.fill)).toContain(CLIP.bone);
+        const last = shapes[shapes.length - 2];
+        const winners = standing(view);
+        expect(winners.map((f) => `#0000${f.slot}${f.slot}`)).toContain(last.fill);
+        for (const shape of shapes) for (const f of winners) expect(nearest(shape.points, f.x, f.y), `${query} ${seed}`).toBeGreaterThan(f.r);
+        expect(bodies.length).toBeGreaterThan(0);
+        finish.lastMs = 420;
+        expect(filled(finish, frameFor(view), view)).toEqual([]);
+        cuts++;
+      }
+    }
+    expect(cuts).toBeGreaterThan(6);
+  });
+
+  it("holds the loser whole for 200 ms, then two halves that turn grey and are gone by 1100", { timeout: 60_000 }, () => {
+    const engine = engineOf(HEAVY);
+    run(engine, 90, () => engine.getFightLeagueView().finished);
+    const view = engine.getFightLeagueView();
+    const { finish, bodies } = alone();
+    const seen = (ms: number, still = false) => {
+      bodies.length = 0;
+      finish.lastMs = ms;
+      filled(finish, frameFor(view, still), view);
+      return bodies.map((b) => b.main);
+    };
+    const own = seen(0);
+    expect(own).toHaveLength(1);
+    expect(seen(199)).toEqual(own);
+    expect(seen(250)).toEqual([own[0], own[0]]);
+    expect(seen(720)).toEqual([CLIP.ghost, CLIP.ghost]);
+    expect(seen(1099)).toHaveLength(2);
+    expect(seen(1100)).toEqual([]);
+    // reduced motion: the cut a still shape for 400 ms, then the halves, grey at once, stand until 1100
+    expect(seen(399, true)).toEqual(own);
+    expect(seen(FL_HOUSE_STILL.cut, true)).toEqual([CLIP.ghost, CLIP.ghost]);
+    expect(seen(1100, true)).toEqual([]);
+    const cut = (ms: number) => ((finish.lastMs = ms), filled(finish, frameFor(view, true), view));
+    expect(cut(0)).toEqual(cut(399));
+    expect(cut(400)).toEqual([]);
+  });
+
+  it("closes on the winner, at most 2.7 times and whole in the arena with its weapon, turns that once more, and says who won: with a stop and without one", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    for (const query of [HEAVY, `${HEAVY}&flA=circle`, `${HEAVY}&flM=2v2`, `${HEAVY}&flM=ffa4`]) {
+      const engine = engineOf(query);
+      run(engine, 120, () => engine.getFightLeagueView().finished);
+      const { finishMs } = engine.getFightLeagueView();
+      const zooms: number[] = [];
+      for (let ms = 0; ms <= 1500; ms += 50) {
+        run(engine, 5, () => engine.getFightLeagueView().timeMs >= finishMs + ms - 1);
+        for (const stop of [{}, { koStopMs: Infinity }]) {
+          const layer = new FightLeagueLayer();
+          const { head, view, layer: l } = frameOf(engine, layer, stop);
+          const { fr } = inside(l);
+          if (ms < FL_HOUSE_FINISH.verdict) expect(head.verdict, `${query} ${ms}`).toBeNull();
+          if (ms >= FL_HOUSE_FINISH.verdict + 200) expect(head.verdict, `${query} ${ms}`).toMatchObject({ alpha: 1, slide: true });
+          expect(fr.zoomK).toBeLessThanOrEqual(FL_HOUSE_FINISH.zoom);
+          if (ms < 400) expect(fr.zoomK).toBe(1);
+          if (Object.keys(stop).length === 0) zooms.push(fr.zoomK);
+          const field = view.field!;
+          if (ms < 1200) continue;
+          for (const f of standing(view)) {
+            const x = fr.zoomX + (fr.dx[f.slot] - fr.zoomX) * fr.zoomK - field.cx;
+            const y = fr.zoomY + (fr.dy[f.slot] - fr.zoomY) * fr.zoomK - field.cy;
+            expect(field.kind === "circle" ? Math.hypot(x, y) : Math.max(Math.abs(x), Math.abs(y)), `${query} ${f.row.name}`).toBeLessThan(field.half - 1.05 * f.r * fr.zoomK);
+          }
+        }
+      }
+      for (let i = 1; i < zooms.length; i++) expect(zooms[i]).toBeGreaterThanOrEqual(zooms[i - 1] - 1e-9);
+      expect(zooms[zooms.length - 1]).toBeGreaterThan(1.05);
+      // the weapon at rest: up, and to the right where one stands alone
+      const layer = new FightLeagueLayer();
+      const { view } = frameOf(engine, layer);
+      const poses = standing(view).filter((f) => f.weapons.length > 0).map((f) => inside(layer).fr.pose[f.slot]);
+      for (const a of poses) expect(Math.sin(a)).toBeLessThan(-0.7);
+      if (poses.length === 1 && !query.includes("2v2")) expect(Math.cos(poses[0])).toBeCloseTo(Math.SQRT1_2, 6);
+    }
+    // (never a twitch: at least 0.6 rad, under a turn and that much, the way it goes)
+    for (const from of [-3, -0.8, -0.7, 0, 2, 40]) for (const dir of [1, -1]) {
+      const way = flHouseSwing(from, -Math.PI / 4, dir) * dir;
+      expect(way).toBeGreaterThanOrEqual(0.6);
+      expect(way).toBeLessThan(2 * Math.PI + 0.6);
+      expect(Math.cos(from + way * dir + Math.PI / 4)).toBeCloseTo(1, 6);
+    }
+    expect(flHouseExtent({ weapons: [], reachK: 1, sizeK: 1, form: 1 }).long).toBeGreaterThan(1);
+  });
+
+  it("runs on the stop's own clock while the simulation all but stands still in it", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(HEAVY);
+    run(engine, 90, () => engine.getFightLeagueView().finished);
+    const layer = new FightLeagueLayer();
+    const last: number[] = [];
+    for (const koStopMs of [0, 100, 300, 700, 1200]) {
+      frameOf(engine, layer, { koStopMs });
+      last.push(inside(layer).houseFinish.lastMs);
+      if (koStopMs === 1200) expect(inside(layer).fr.zoomK).toBeGreaterThan(1.05);
+      if (koStopMs === 0) expect(inside(layer).fr.zoomK).toBe(1); // (set outright, never added to)
+    }
+    expect(last).toEqual([0, 100, 300, 700, 1200]);
+  });
+
+  it("stands still with reduced motion: no close-up, no swing, the verdict at once and whole", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(HEAVY);
+    run(engine, 90, () => engine.getFightLeagueView().finished);
+    for (let i = 0; i < 20; i++) {
+      const layer = new FightLeagueLayer();
+      const { head, view } = frameOf(engine, layer, { reducedMotion: true });
+      const { fr } = inside(layer);
+      expect(head.verdict).toMatchObject({ alpha: 1 });
+      expect(fr.zoomK).toBe(1);
+      for (const f of standing(view)) expect([fr.dx[f.slot], fr.dy[f.slot], fr.pose[f.slot]]).toEqual([f.x, f.y, NaN]);
+      run(engine, 0.08);
+    }
+  });
+
+  it("plays inside the classic finale: the fallen at once, whoever stands in its place, the words when the rules have them", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    const view = engine.getFightLeagueView();
+    run(engine, 120, () => view.finished);
+    const layer = new FightLeagueLayer();
+    const shown = flWinnerShownMs(view);
+    expect(shown - view.finishMs).toBe(900);
+    let slid = 0;
+    for (let i = 0; i < 90; i++) {
+      const { head } = frameOf(engine, layer);
+      const { fr, houseFinish } = inside(layer);
+      expect(houseFinish.lastMs).toBeCloseTo(view.timeMs - view.lastKoMs, 6);
+      expect(!!head.verdict).toBe(view.timeMs >= shown - 1e-6);
+      if (head.verdict && head.verdict.alpha! < 1) slid++;
+      const [f] = standing(view);
+      expect([fr.dx[f.slot], fr.dy[f.slot]]).toEqual([f.x, f.y]);
+      run(engine, 1 / 60);
+    }
+    expect(slid).toBeGreaterThan(4);
+  });
+
+  it("turns the other side grey where the clock ends the fight, with no cut, and moves no view for a draw", () => {
+    const fighter = (slot: number, hp: number) => ({ slot, team: slot, x: 300 + 200 * slot, y: 500, r: 20, hp, maxHp: 100, alive: true, weapons: [], reachK: 1, sizeK: 1, form: 1, koMs: -1, lastHitBy: -1 }) as unknown as FlFighter;
+    const view = (winnerTeam: number) => ({ generation: 1, matchSerial: 1, matchOver: true, finished: true, byTime: true, doubleKo: false, winnerTeam, show: { kind: "single", champion: winnerTeam }, lastKoMs: -1, fighters: [fighter(0, 40), fighter(1, 20)], field: { kind: "square", cx: 400, cy: 400, half: 300, fullHalf: 300 } }) as unknown as FightLeagueView;
+    const posed = (v: FightLeagueView, ms: number, still = false) => {
+      const { finish, bodies } = alone();
+      const fr = { ...frameFor(v, still), zoomK: 1.2, zoomX: 0, zoomY: 0, dx: new Float64Array(6), dy: new Float64Array(6), pose: new Float64Array(6).fill(NaN), grey: new Float64Array(6) };
+      finish.lastMs = ms;
+      finish.pose(fr as never, v);
+      expect(filled(finish, fr, v)).toEqual([]);
+      expect(bodies).toEqual([]);
+      return fr;
+    };
+    expect([...posed(view(0), 0).grey.slice(0, 2)]).toEqual([0, 0]);
+    expect([...posed(view(0), 600).grey.slice(0, 2)]).toEqual([0, 1]);
+    expect([...posed(view(0), 0, true).grey.slice(0, 2)]).toEqual([0, 1]);
+    expect(posed(view(0), 2000).zoomK).toBeGreaterThan(2);
+    const draw = posed(view(-1), 2000);
+    expect([draw.zoomK, ...draw.grey.slice(0, 2), ...draw.dx.slice(0, 2)]).toEqual([1, 0, 0, 300, 500]);
+  });
+
+  it("clears the arena in the last 200 ms before a show's next match", () => {
+    const at = (left: number, over: object = {}) => flHouseCleared({ matchOver: true, finished: false, timeMs: 1000, rules: "heavy", settings: { cardSec: 2.5 }, show: { kind: "series", phase: "finale", phaseUntil: 1000 + left }, ...over } as never);
+    expect([at(700), at(200), at(100), at(0)]).toEqual([0, 0, 0.5, 1]);
+    // (the finale of a show with a card is not its end)
+    expect(at(100, { rules: "classic" })).toBe(0);
+    expect(at(100, { rules: "classic", show: { kind: "series", phase: "card", phaseUntil: 1100 } })).toBe(0.5);
+    expect(at(0, { finished: true })).toBe(0);
+    expect(at(0, { matchOver: false })).toBe(0);
   });
 });
 

@@ -59,13 +59,13 @@ import { DEFAULT_FL_SHOW_LABELS } from "./fightLeague/frame";
 import { FB_DOUBLE_KO, FB_DRAW, FB_WIN, PK_BOMB, flWinnerShownMs } from "@/lib/physics/modes/fightLeague"; // (--- fl-overhaul --- Stage 7: PK_BOMB)
 // --- plate-redesign --- the chrome of the house look (fightLeague/house.ts): the places, the health bars, the head block's words
 import { handCounter, handHook, handHookParts, handVerdict, type HeadHookPart } from "@/lib/recording/headBlock";
-import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE, FL_HOUSE_STAGE_FAN, FL_HOUSE_TALL, FlHouseHudPainter, flHouseBeaten, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseLayout, flHouseMatchup, flHouseName, flHouseSide, type FlHouseLayout } from "./fightLeague/house";
+import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE, FL_HOUSE_STAGE_FAN, FL_HOUSE_TALL, FlHouseHudPainter, flHouseBeaten, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseLayout, flHouseMatchup, flHouseName, flHouseSide, flHouseWinner, type FlHouseLayout } from "./fightLeague/house";
 import { textFont } from "./clipType";
 import { houseFrame } from "./ringHouseRenderer";
 // --- heavy-rules --- the house look's own painters of the fight (each file's head is its contract)
 import { HouseBodies } from "./fightLeague/houseBodies";
 import { fillHouseInks } from "./fightLeague/houseColour";
-import { HouseFinish } from "./fightLeague/houseFinish";
+import { flHouseVerdictIn, HouseFinish } from "./fightLeague/houseFinish";
 import { HouseFx } from "./fightLeague/houseFx";
 import { HouseProjectiles } from "./fightLeague/houseProjectiles";
 import { HouseWeapons } from "./fightLeague/houseWeapons";
@@ -213,7 +213,7 @@ export class FightLeagueLayer {
   private readonly houseWeapons = new HouseWeapons(this.weapons);
   private readonly houseShots = new HouseProjectiles(this.projectiles, this.houseBodies);
   private readonly houseFx = new HouseFx(this.fx, this.houseBodies);
-  private readonly houseFinish = new HouseFinish({ fx: this.fx, bodies: this.bodies }, this.houseBodies);
+  private readonly houseFinish = new HouseFinish(this.houseBodies);
   private inkGeneration = -1;
   private inkSerial = -1;
   private readonly baseX = new Float64Array(FL_MAX_SLOTS);
@@ -621,8 +621,11 @@ export class FightLeagueLayer {
     fr.heavyStopMs = hs !== undefined && hs >= 0 && fr.heavyT <= fr.now && fr.view?.settings.impact !== false && !o.reducedMotion ? hs : NaN;
     // --- heavy-rules --- the finish's clock: real time from the last blow's stop, else the simulation's from the verdict
     const v = fr.view;
+    const stopped = !!v && !v.byTime && Math.abs(v.lastKoMs - this.lastBlowT) <= BLOW_KO_MS && o.koStopMs !== undefined && o.koStopMs >= 0 && o.koStopMs < Infinity ? o.koStopMs : -1;
     if (!v || !v.matchOver) fr.endMs = -1;
-    else fr.endMs = !v.byTime && Math.abs(v.lastKoMs - this.lastBlowT) <= BLOW_KO_MS && o.koStopMs !== undefined && o.koStopMs >= 0 && o.koStopMs < Infinity ? o.koStopMs : Math.max(0, fr.now - v.finishMs);
+    else fr.endMs = stopped >= 0 ? stopped : Math.max(0, fr.now - v.finishMs);
+    // (and the fallen's own, from the blow itself: the classic verdict may come FL_KO_GRACE_MS after it)
+    this.houseFinish.lastMs = !v || (!v.matchOver && !decided(v)) ? -1 : v.byTime ? fr.endMs : stopped >= 0 ? stopped : Math.max(0, fr.now - v.lastKoMs);
     const t = this.lethalT;
     if (!(t <= fr.now)) {
       fr.flip = false;
@@ -796,8 +799,9 @@ export class FightLeagueLayer {
   /**
    * --- heavy-rules --- The fight in the house look, by the look's own painters (fightLeague/house*.ts): the floor's marks, what
    * stands and flies under the bodies, the tails, the finish's cut and halves, all weapons, all bodies, the shields and signs, the
-   * shots; then the chips, the health numbers over them (a body is never covered) and the damage number. Both passes are
-   * clipped to the arena: nothing flies out over the head, the block or the margins. No wash (--- plate-redesign ---).
+   * shots; then the chips, the health numbers over them (a body is never covered) and the damage number, and between two matches
+   * of a show the arena's clearing. Both passes are clipped to the arena: nothing flies out over the head, the block or the
+   * margins. No wash (--- plate-redesign ---).
    */
   private drawHouseBodies(ctx: CanvasRenderingContext2D, view: FightLeagueView, o: FightLeagueRenderOptions, field: FlField) {
     const fr = this.fr;
@@ -820,7 +824,6 @@ export class FightLeagueLayer {
     for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawShields(ctx, fr, view, f, fr.x(f), fr.y(f));
     this.houseFx.drawSigns(ctx, fr, view);
     this.projectilesDrawn = this.houseShots.drawShots(ctx, fr, view);
-    this.houseFinish.drawOver(ctx, fr, view);
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = 1;
@@ -834,6 +837,7 @@ export class FightLeagueLayer {
       if (tags) this.houseBodies.drawTag(ctx, fr, view, f);
     }
     this.houseFx.drawNumbers(ctx, fr, view, o.labels);
+    this.houseFinish.drawClear(ctx, fr, view);
     ctx.restore();
     if (o.debug) drawDebug(ctx, view, fr.now);
     this.fightersDrawn = drawn;
@@ -1009,9 +1013,9 @@ export class FightLeagueLayer {
     }
     // (on the stage the line stands in the middle, between the badge's two corners)
     if (!this.tall) this.drawFanLine(ctx, L.fanMade, ox + (this.clip ? fan.x : 0.5) * S, oy + fan.y * S, fan.px * S, (this.clip ? fan.w : FL_HOUSE_STAGE_FAN) * S, this.clip ? "left" : "center");
-    // (the schedule of the moments is still read, for the page's data and the verdict's time; `quiet`: nothing of it is drawn)
-    const kind = this.cards.drawCentre(ctx, fr, view, L, this.hudLayout(view, S, this.tall), ox, oy);
-    this.handHouse(view, L, kind, teamBanner);
+    // (the schedule of the moments is still read, for the page's data; `quiet`: nothing of it is drawn)
+    this.cards.drawCentre(ctx, fr, view, L, this.hudLayout(view, S, this.tall), ox, oy);
+    this.handHouse(view, L, teamBanner);
     this.bannerShown = this.cards.bannerShown;
     this.verdictTitle = this.cards.bannerShown ? this.cards.verdictTitle : ""; // --- run-verdict ---
     return box.y;
@@ -1041,7 +1045,7 @@ export class FightLeagueLayer {
    * score of a series or a boss run and the last seconds of a clock as the number at the right, and at the end the verdict with
    * the winner's square and its health. A frame hands them every time; the question's parts are built once a match.
    */
-  private handHouse(view: FightLeagueView, L: FightLeagueLabels, kind: number, teamBanner: boolean) {
+  private handHouse(view: FightLeagueView, L: FightLeagueLabels, teamBanner: boolean) {
     const words = L.house ?? DEFAULT_FL_HOUSE_LABELS;
     if (this.question) {
       const key = `${view.generation}|${view.matchSerial}`;
@@ -1053,21 +1057,23 @@ export class FightLeagueLayer {
       handHookParts(this.hookParts);
     } else handHook("", 1, flHouseMatchup(view, L.vs));
     this.namesDrawn = view.fighters.length;
-    if (!(view.finished && !teamBanner && (kind === FB_WIN || kind === FB_DRAW || kind === FB_DOUBLE_KO))) {
+    const due = teamBanner ? -1 : flHouseVerdictIn(this.fr, view, this.houseFinish.lastMs);
+    if (due < 0) {
       const left = flHouseClock(view);
       const counter = left >= 0 ? { value: String(left), unit: "s" } : flHouseCounter(view, words);
       if (counter) handCounter(counter);
       return;
     }
-    const winners = view.fighters.filter((f) => view.winnerTeam >= 0 && f.team === view.winnerTeam);
+    const side = flHouseWinner(view);
+    const winners = view.fighters.filter((f) => side >= 0 && f.team === side);
     const lead = winners.find((f) => f.alive) ?? winners[0] ?? null;
-    const won = kind === FB_WIN && !!lead;
+    const won = !!lead;
     let title: string;
-    if (!won) title = kind === FB_DOUBLE_KO ? L.doubleKo : L.draw;
+    if (!won) title = view.doubleKo ? L.doubleKo : L.draw;
     else if (view.show.kind === "boss" && view.show.champion === 0) title = words.bossWins.replace("[a]", flHouseName(view, lead)).replace("[n]", String(flHouseBeaten(view.show)));
-    else if (winners.length > 1) title = L.winTeam(flHouseSide(view, view.winnerTeam));
+    else if (winners.length > 1) title = L.winTeam(flHouseSide(view, side));
     else title = L.wins(flHouseName(view, lead));
-    handVerdict(title, won ? { value: String(flHouseHealthLeft(view)), label: words.healthLeft } : "", won ? this.fr.inks[lead.slot]?.main : undefined);
+    handVerdict(title, won ? { value: String(flHouseHealthLeft(view, side)), label: words.healthLeft } : "", won ? this.fr.inks[lead.slot]?.main : undefined, due, true);
     this.cards.verdictTitle = title; // --- run-verdict ---
     this.cards.bannerShown = true;
     if (won) this.cards.shown.add("win");
@@ -1126,6 +1132,17 @@ export class FightLeagueLayer {
     }
     return this.faceList;
   }
+}
+
+/** --- heavy-rules --- Whether at most one side is left standing. */
+function decided(view: FightLeagueView): boolean {
+  let team = -1;
+  for (const f of view.fighters) {
+    if (!f.alive || f.team === team) continue;
+    if (team >= 0) return false;
+    team = f.team;
+  }
+  return true;
 }
 
 /** The data attributes of a Fight League run (data-fl-*), for tools and the smoke test. */

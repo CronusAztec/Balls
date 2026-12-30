@@ -1,29 +1,35 @@
 /*
  * --- heavy-rules --- The first and the last two seconds of a fight in the house look (the theme "plate"): the view that settles and
  * the raised weapons of the opening; the cut across the last blow, the loser's halves, the close-up on the winner and its last
- * swing. While `fr.house` is on, under either rules.
+ * swing; between two fights of a show the arena that clears. While `fr.house` is on, under either rules.
  *
- * Owner: lane `frame` (the head's words and the verdict are its too, in the renderer, not here). The opening is done; the finish is
- * still today's drawing (`old`: the knocked-out fighter's ghosts).
+ * Owner: lane `frame` (the head's words are its too, in the renderer, not here; when the verdict comes is `flHouseVerdictIn()`).
  *
  * What it gets:
  * - `ctx` in world px under the view's zoom, clipped to the arena (as houseBodies.ts). A method leaves the context as it found it;
- * - the opening's clock `fr.openMs` (0 at the first frame of a match) and the finish's `fr.endMs` (−1 before the verdict, then ms
- *   since the last blow: real time through the stop where the camera ran one, else the simulation's; frame.ts says when). No other
- *   clock and no random number: one view and one `fr.endMs` give one picture, also when the simulation stands still;
+ * - the opening's clock `fr.openMs` (0 at the first frame of a match) and the finish's: `fr.endMs` (−1 before the verdict; frame.ts)
+ *   for everybody, and here `lastMs`, which the renderer sets before `pose()`: ms since the last blow, real time through its stop
+ *   where the camera ran one, else the simulation's. The two are one under the heavy rules; the classic verdict may wait
+ *   FL_KO_GRACE_MS for a shot in the air, and the loser does not stand whole that long. No other clock and no random number, so the
+ *   finish plays when no stop runs, and when the simulation stands still in one;
  * - `fr.still` (reduced motion): no opening zoom, no close-up, no swing; the cut a still shape, then the halves apart;
- * - the end: `view.matchOver`, `view.finished` (false between two matches of a show), `view.winnerTeam` (−1 a draw), `view.byTime`,
- *   and EV_KO of the event ring for a fighter that fell earlier in a fight of more than two (its own time, on `fr.now`).
+ * - the end: `view.matchOver`, `view.finished` (false between two matches of a show), `view.winnerTeam` (−1 a draw), `view.byTime`;
+ *   a fighter that fell earlier in a fight of more than two goes the same way on the simulation's time since `f.koMs`.
  *
  * What it writes, in `pose()` alone, for the other painters: the view's zoom `fr.zoomK`, `fr.zoomX`, `fr.zoomY` (the frame and the
  * bars do not follow it), the weapons' angles `fr.pose[slot]` (NaN: the rules'), a fighter's way to grey `fr.grey[slot]` (0–1) and,
- * for the winners at the end, where they are drawn (`fr.dx[slot]`, `fr.dy[slot]`).
+ * once a match is decided, where the standing are drawn (`fr.dx[slot]`, `fr.dy[slot]`).
+ *
+ * What it keeps: the line every fallen fighter was cut along, from the first frame that showed it down (its foe flies on).
  */
-import type { FightLeagueView } from "@/lib/physics/modes/fightLeague";
-import type { FlBodiesPainter } from "./bodies";
+import { FL_MAX_SLOTS } from "@/lib/physics/modes/fightLeagueFx";
+import { FL2_STEPS } from "@/lib/physics/modes/fightLeagueRules2";
+import { flWinnerShownMs, type FightLeagueView, type FlField, type FlFighter } from "@/lib/physics/modes/fightLeague";
+import { CLIP, clipMix } from "@/lib/clipLook";
 import type { FlFrame } from "./frame";
-import type { FlFxPainter } from "./fx";
+import { flHouseWinner } from "./house";
 import type { HouseBodies } from "./houseBodies";
+import type { FlHouseInk } from "./houseColour";
 
 /**
  * The first moments of a fight. The view starts `zoom` nearer and settles in `zoomMs`, about the arena's middle. Every weapon is drawn
@@ -54,9 +60,153 @@ export function flHouseOpeningAngle(openMs: number, angle: number, left: boolean
   return angle + turn * (1 - down * down * (3 - 2 * down));
 }
 
+/* ------------------------------------------------------------------ the finish: its times and its places */
+
+/**
+ * The finish, in ms from the last blow. The cut runs out in `cut[0]`, everything holds until `hold`, the cut is gone at `cut[1]`; the
+ * halves slide apart until `apart`, turn grey (`grey`) and go into the ground (`gone`); the winner's weapon swings through and comes
+ * to rest (`swing`) while the view closes on it (`close`, at most `zoom`); the verdict slides up from `verdict` on. `clear`: how long
+ * an arena takes to empty before the next match of a show.
+ */
+export const FL_HOUSE_FINISH = { hold: 200, cut: [60, 420], apart: 820, grey: [300, 720], gone: [720, 1100], swing: [260, 1310], close: [420, 1140], zoom: 2.7, verdict: 450, slide: 180, clear: 200 } as const;
+/** With reduced motion the cut is one still shape this long; then the halves stand this far apart (of the radius) until they are gone. */
+export const FL_HOUSE_STILL = { cut: 400, gap: 0.5 } as const;
+/** The cut, in radii of the loser: how far it reaches each way, half its thickness at the middle; its angle to the line between the two; how near it may come to a disc that stands; how far it reaches for a fighter that falls while the fight goes on. */
+export const FL_HOUSE_CUT = { reach: 5.6, half: 0.5, turn: (75 * Math.PI) / 180, clear: 0.12, early: 2.4 } as const;
+
+/** Half the cut's thickness (of `half`) at `at` of its reach. */
+const taper = (at: number) => 1 - share(at);
+
+/** How far a cut from (`x`, `y`) along `angle` may reach, `reach` at most, before it comes within `clear` of a standing disc (all world px; `half`: half its thickness). */
+export function flHouseCutReach(x: number, y: number, angle: number, reach: number, half: number, clear: number, view: Pick<FightLeagueView, "fighters">): number {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  let free = reach;
+  for (const f of view.fighters) {
+    if (!f.alive) continue;
+    const along = (f.x - x) * c + (f.y - y) * s;
+    const aside = Math.abs((f.y - y) * c - (f.x - x) * s);
+    const R = f.r + clear;
+    if (along + R <= 0 || along - R >= free || aside - R >= half) continue;
+    // (shorter by steps until its whole edge passes the disc)
+    for (; free > 0; free -= reach / 28) {
+      let meets = false;
+      for (let k = 0; k <= 12 && !meets; k++) {
+        const a = (k / 12) * free;
+        const d = a - along;
+        meets = Math.abs(d) < R && aside - Math.sqrt(R * R - d * d) < half * taper(a / free);
+      }
+      if (!meets) break;
+    }
+  }
+  return Math.max(0, free);
+}
+
+/** How far the verdict is in, 0–1, or −1 while it is not due: from FL_HOUSE_FINISH.verdict after a last blow, at once at the clock's end; never before the rules say it (the classic finale). `ms`: since the last blow. */
+export function flHouseVerdictIn(fr: Pick<FlFrame, "now" | "still">, view: Pick<FightLeagueView, "finished" | "byTime" | "finishMs" | "finale" | "rules">, ms: number): number {
+  const said = fr.now - flWinnerShownMs(view);
+  const from = view.byTime || fr.still ? 0 : FL_HOUSE_FINISH.verdict;
+  if (!view.finished || !(said >= -1e-6) || !(ms >= from)) return -1;
+  return fr.still ? 1 : settle(Math.min(ms - from, said) / FL_HOUSE_FINISH.slide); // (from the later of the two on)
+}
+
+/** How far the arena has cleared for the next match of a show, 0–1: its last FL_HOUSE_FINISH.clear ms before that match begins. */
+export function flHouseCleared(view: Pick<FightLeagueView, "matchOver" | "finished" | "timeMs" | "show" | "settings" | "rules">): number {
+  const { show } = view;
+  if (!view.matchOver || view.finished) return 0;
+  const card = view.rules === "heavy" && show.kind === "series" ? 0 : view.settings.cardSec; // (fightLeague.ts `shortInterlude()`: no card)
+  if (show.phase !== "card" && !(show.phase === "finale" && !(card > 0))) return 0;
+  return share(1 - (show.phaseUntil - view.timeMs) / FL_HOUSE_FINISH.clear);
+}
+
+/** What a standing fighter with its weapon raised takes up, in its radii: along the weapon from its middle, half its breadth there, and whether it goes all round. */
+export interface FlHouseExtent {
+  long: number;
+  half: number;
+  round: boolean;
+}
+
+/** Writes `f`'s extent into `out` (the painter's own object, so that a frame makes none). */
+export function flHouseExtent(f: Pick<FlFighter, "weapons" | "reachK" | "sizeK" | "form">, out: FlHouseExtent = { long: 0, half: 0, round: false }): FlHouseExtent {
+  let long = 1.35;
+  let half = 0.4;
+  let round = false;
+  const grown = FL2_STEPS[Math.max(1, Math.min(3, f.form)) - 1].size;
+  for (const w of f.weapons) {
+    const s = w.spec;
+    const reach = s.reach * f.reachK;
+    const size = s.size * f.sizeK;
+    let l = 1 + 1.35 * grown;
+    switch (s.kind) {
+      case "sword":
+      case "tail":
+        l = 1 + reach;
+        break;
+      case "hammer":
+      case "chain":
+        l = 1 + reach + 1.1 * size;
+        half = Math.max(half, 1.1 * size);
+        break;
+      case "whip":
+        l = Math.max(l, 1 + 0.6 * reach);
+        break;
+      case "gun":
+      case "shotgun":
+        l = 1 + 1.7 * grown;
+        break;
+      case "fists":
+      case "claws":
+        l = 1.2 + 1.8 * Math.max(size, 0.4);
+        half = Math.max(half, 0.9);
+        break;
+      case "cards":
+        l = reach + 1.2 * size + 0.4;
+        break;
+      case "shield":
+        l = 1.7;
+        break;
+    }
+    if (s.kind === "cards" || s.kind === "shield" || s.style === "double") round = true;
+    long = Math.max(long, l);
+  }
+  out.long = long;
+  out.half = half;
+  out.round = round;
+  return out;
+}
+
+/** Where the winner's weapon comes to rest: up to the right; of two or more that stand side by side the left ones' leans left. */
+const REST = -Math.PI / 4;
+const REST_LEFT = -1.85;
+const REST_RIGHT = -1.2;
+
+/** The way a weapon turns from `from` to rest at `to`: on in the direction it goes (`dir`), at least 0.6 rad, so it is a swing and no twitch. */
+export function flHouseSwing(from: number, to: number, dir: number): number {
+  const way = dir < 0 ? -1 : 1;
+  let turn = (((to - from) * way) % TWO_PI + TWO_PI) % TWO_PI;
+  if (turn < 0.6) turn += TWO_PI;
+  return way * turn;
+}
+
+const GREYS = 12;
+
 export class HouseFinish {
+  /** Ms since the last blow of the match in play, −1 while two sides stand (at the head of the file); at a clock's end since the verdict. The renderer sets it before `pose()`. */
+  lastMs = -1;
+  /** Every slot's fall as this painter saw it first: the KO's time (NaN: standing), the cut's angle and its two reaches (world px), the striker's slot (−1 none). */
+  private readonly fellT = new Float64Array(FL_MAX_SLOTS).fill(NaN);
+  private readonly angle = new Float64Array(FL_MAX_SLOTS);
+  private readonly ahead = new Float64Array(FL_MAX_SLOTS);
+  private readonly behind = new Float64Array(FL_MAX_SLOTS);
+  private readonly by = new Int8Array(FL_MAX_SLOTS).fill(-1);
+  private generation = -1;
+  private serial = -1;
+  private readonly extent: FlHouseExtent = { long: 0, half: 0, round: false };
+  /** A slot's colours on their way to the ground, kept while they do not change. */
+  private readonly inks: readonly FlHouseInk[] = Array.from({ length: FL_MAX_SLOTS }, () => ({ main: "", second: "" }));
+  private readonly inkStep = new Float64Array(FL_MAX_SLOTS).fill(-1);
+
   constructor(
-    private readonly old: { fx: FlFxPainter; bodies: FlBodiesPainter },
     /** The look's bodies: `drawBody()` draws a half. */
     private readonly bodies: HouseBodies,
   ) {}
@@ -68,7 +218,11 @@ export class HouseFinish {
    */
   pose(fr: FlFrame, view: FightLeagueView): void {
     const field = view.field;
-    if (!field || view.matchOver) return;
+    if (!field) return;
+    if (view.matchOver) {
+      this.end(fr, view, field);
+      return;
+    }
     // the opening
     const zoom = fr.still ? 1 : flHouseOpeningZoom(fr.openMs);
     if (zoom > 1) {
@@ -82,17 +236,232 @@ export class HouseFinish {
     }
   }
 
-  /** Over the floor and the tails, under all weapons and bodies: the cut and the halves of the fallen. */
-  drawUnder(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    void ctx;
-    void fr;
-    void view;
-    void this.bodies;
+  /** After the last blow: the standing hold their place, the losers of a clock turn grey, and at a show's end the view closes on whoever has won. */
+  private end(fr: FlFrame, view: FightLeagueView, field: FlField): void {
+    const t = this.lastMs;
+    // (the classic finale's drift and its push-in are the other looks')
+    fr.zoomK = 1;
+    fr.zoomX = field.cx;
+    fr.zoomY = field.cy;
+    let n = 0;
+    let r = 0;
+    let long = 0;
+    let half = 0;
+    let round = false;
+    let lead: FlFighter | null = null;
+    const won = flHouseWinner(view);
+    for (const f of view.fighters) {
+      if (f.slot >= fr.dx.length || !f.alive) continue;
+      fr.dx[f.slot] = f.x;
+      fr.dy[f.slot] = f.y;
+      if (won < 0) continue;
+      if (f.team !== won) {
+        fr.grey[f.slot] = fr.still ? 1 : share(t / FL_HOUSE_FINISH.cut[1]);
+        continue;
+      }
+      n++;
+      lead ??= f;
+      const e = flHouseExtent(f, this.extent);
+      r = Math.max(r, f.r);
+      long = Math.max(long, e.long);
+      half = Math.max(half, e.half);
+      round ||= e.round;
+    }
+    if (!view.finished || !lead || fr.still) return;
+    const { swing, close, zoom } = FL_HOUSE_FINISH;
+    const p = settle((t - close[0]) / (close[1] - close[0]));
+    const q = settle((t - swing[0]) / (swing[1] - swing[0]));
+    // what the picture has to hold, in radii: up and to the right of the ball, and down and to its left (a ball with its crest)
+    const room = 2 * (field.fullHalf > 0 ? field.fullHalf : field.half) * (field.kind === "circle" ? (round && n === 1 ? 0.86 : 0.68) : 0.88);
+    const low = round ? Math.max(1.6, long) : 1.5;
+    if (n === 1) {
+      const high = round ? low : Math.max(1.5, Math.SQRT1_2 * (long + 0.6 * half));
+      const k = Math.max(1.02, Math.min(zoom, room / ((high + low) * r)));
+      const o = ((high - low) / 2) * r;
+      this.closeOn(fr, field, lead.x + o - field.cx, lead.y - o - field.cy, k, p);
+      if (q > 0) fr.pose[lead.slot] = this.swung(lead, REST, q);
+      return;
+    }
+    // side by side, by where they stood: the weapons lean out, the group in the middle
+    const high = round ? low : Math.max(1.5, long);
+    let wide = 0;
+    for (const f of view.fighters) if (f.alive && f.team === won) wide += 2 * this.besides(f);
+    const k = Math.max(1, Math.min(zoom, room / wide, room / ((high + low) * r)));
+    for (const f of view.fighters) {
+      if (!f.alive || f.team !== won || f.slot >= fr.dx.length) continue;
+      let i = 0;
+      let x = field.cx - wide / 2 + this.besides(f);
+      for (const g of view.fighters) {
+        if (!g.alive || g.team !== f.team || !(g.x < f.x || (g.x === f.x && g.slot < f.slot))) continue;
+        i++;
+        x += 2 * this.besides(g);
+      }
+      const at = i - (n - 1) / 2;
+      fr.dx[f.slot] = f.x + (x - f.x) * p;
+      fr.dy[f.slot] = f.y + (field.cy + ((high - low) / 2) * r - f.y) * p;
+      if (q > 0) fr.pose[f.slot] = this.swung(f, at < 0 ? REST_LEFT : at > 0 ? REST_RIGHT : -Math.PI / 2, q);
+    }
+    fr.zoomK = 1 + (k - 1) * p;
   }
 
-  /** Over the bodies and the shots, under the chips and the numbers. */
-  drawOver(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    this.old.fx.drawKoGhosts(ctx, fr, view, this.old.bodies);
-    this.old.fx.drawFinale(ctx, fr, view);
+  /** The view `k` times nearer at `p` = 1, the point (`dx`, `dy`) from the arena's middle on its way to that middle. */
+  private closeOn(fr: FlFrame, field: FlField, dx: number, dy: number, k: number, p: number): void {
+    if (!(p > 0)) return;
+    fr.zoomK = 1 + (k - 1) * p;
+    fr.zoomX = field.cx + (fr.zoomK * dx) / (k - 1);
+    fr.zoomY = field.cy + (fr.zoomK * dy) / (k - 1);
+  }
+
+  /** What a survivor in a row takes up to each side of its middle (world px): its body with the crest and a leaning weapon, or all that goes round it. */
+  private besides(f: FlFighter): number {
+    const e = flHouseExtent(f, this.extent);
+    return (e.round ? Math.max(1.6, e.long) : Math.max(1.55, 0.36 * e.long + 0.95 * e.half)) * f.r;
+  }
+
+  private swung(f: FlFighter, to: number, q: number): number {
+    const w = f.weapons[0];
+    if (!w) return NaN;
+    return w.angle + flHouseSwing(w.angle, to, w.spec.kind === "sword" ? w.sweepDir : 1) * q;
+  }
+
+  /** Over the floor and the tails, under all weapons and bodies: the cut and the halves of the fallen. */
+  drawUnder(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+    this.noteFalls(view);
+    let last = -1;
+    if (this.lastMs >= 0 && !view.byTime) for (const f of view.fighters) if (!f.alive && f.slot < FL_MAX_SLOTS && f.koMs === view.lastKoMs) last = f.slot;
+    for (const f of view.fighters) {
+      if (f.alive || f.slot >= FL_MAX_SLOTS) continue;
+      const final = f.slot === last || (last >= 0 && f.koMs === view.lastKoMs);
+      const t = final ? this.lastMs : fr.now - f.koMs;
+      if (!(t >= 0) || t >= FL_HOUSE_FINISH.gone[1]) continue;
+      this.drawHalves(ctx, fr, f, t);
+      // (one cut at the end, in the winner's colour; none where nobody stands to have made it)
+      if (this.by[f.slot] >= 0 && (!final || (f.slot === last && !view.doubleKo))) this.drawCut(ctx, fr, f, t, final);
+    }
+  }
+
+  /** Between two matches of a show: the ground comes up over the arena (under its frame's line, over everything in it). */
+  drawClear(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+    const field = view.field;
+    const gone = field ? flHouseCleared(view) : 0;
+    if (!field || !(gone > 0)) return;
+    const half = field.fullHalf > 0 ? field.fullHalf : field.half;
+    ctx.save();
+    ctx.globalAlpha = gone;
+    ctx.fillStyle = fr.pal.floor;
+    ctx.fillRect(field.cx - half, field.cy - half, 2 * half, 2 * half);
+    ctx.restore();
+  }
+
+  /** Notes how every fighter that has fallen since the last frame is cut: across the line from its striker, or from the foe nearest to it. */
+  private noteFalls(view: FightLeagueView): void {
+    if (view.generation !== this.generation || view.matchSerial !== this.serial) {
+      this.generation = view.generation;
+      this.serial = view.matchSerial;
+      this.fellT.fill(NaN);
+      this.inkStep.fill(-1);
+    }
+    for (const f of view.fighters) {
+      if (f.slot >= FL_MAX_SLOTS) continue;
+      if (f.alive) {
+        this.fellT[f.slot] = NaN;
+        continue;
+      }
+      if (this.fellT[f.slot] === f.koMs) continue;
+      this.fellT[f.slot] = f.koMs;
+      let by: FlFighter | null = f.lastHitBy >= 0 && f.lastHitBy !== f.slot ? (view.fighters[f.lastHitBy] ?? null) : null;
+      if (!by || !by.alive || by.team === f.team) {
+        by = null;
+        for (const g of view.fighters) if (g.alive && g.team !== f.team && (!by || (g.x - f.x) ** 2 + (g.y - f.y) ** 2 < (by.x - f.x) ** 2 + (by.y - f.y) ** 2)) by = g;
+      }
+      this.by[f.slot] = by ? by.slot : -1;
+      const line = by ? Math.atan2(f.y - by.y, f.x - by.x) : 0;
+      const { reach, half, turn, clear } = FL_HOUSE_CUT;
+      let best = -1;
+      // (75° to that line, the other way where a third fighter stands on it, square to it beside a much larger one)
+      for (const a of [line + turn, line - turn, line + Math.PI / 2]) {
+        const ahead = flHouseCutReach(f.x, f.y, a, reach * f.r, half * f.r, clear * f.r, view);
+        const behind = flHouseCutReach(f.x, f.y, a + Math.PI, reach * f.r, half * f.r, clear * f.r, view);
+        if (!(ahead + behind > best + 1e-6)) continue;
+        best = ahead + behind;
+        this.angle[f.slot] = a;
+        this.ahead[f.slot] = ahead;
+        this.behind[f.slot] = behind;
+      }
+    }
+  }
+
+  /** The cut `t` ms after the blow: flat, pointed at both ends, a bone core along it. */
+  private drawCut(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, t: number, final: boolean): void {
+    const [out, gone] = FL_HOUSE_FINISH.cut;
+    if (t >= (fr.still ? FL_HOUSE_STILL.cut : gone)) return;
+    const run = fr.still ? 1 : settle((t + 1000 / 60) / out); // (it is on its way in the blow's own frame)
+    const thin = fr.still ? 0 : share((t - FL_HOUSE_FINISH.hold) / (gone - FL_HOUSE_FINISH.hold)) ** 2;
+    const most = (final ? FL_HOUSE_CUT.reach : FL_HOUSE_CUT.early) * f.r;
+    const k = run * (1 - 0.25 * thin);
+    const ahead = Math.min(this.ahead[f.slot], most) * k;
+    const behind = Math.min(this.behind[f.slot], most) * k;
+    const h = FL_HOUSE_CUT.half * f.r * (1 - thin) * (final ? 1 : 0.6);
+    const ink = fr.inks[this.by[f.slot]]?.main ?? CLIP.bone;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(this.angle[f.slot]);
+    for (let core = 0; core < 2; core++) {
+      const long = core ? 0.86 : 1;
+      const thick = core ? 0.34 * h : h;
+      ctx.fillStyle = core ? CLIP.bone : ink;
+      ctx.beginPath();
+      ctx.moveTo(ahead * long, 0);
+      ctx.lineTo(0, thick);
+      ctx.lineTo(-behind * long, 0);
+      ctx.lineTo(0, -thick);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** The fallen `t` ms after its blow: whole while everything holds, then two halves that slide apart along the cut, turn grey and go into the ground. */
+  private drawHalves(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, t: number): void {
+    const { hold, apart, grey, gone } = FL_HOUSE_FINISH;
+    const r = f.r;
+    const a = this.angle[f.slot];
+    const p = fr.still ? 0 : settle((t - hold) / (apart - hold));
+    const cut = fr.still ? t >= FL_HOUSE_STILL.cut : t >= hold;
+    const ink = this.inkOf(fr, f.slot, fr.still ? (cut ? 1 : 0) : share((t - grey[0]) / (grey[1] - grey[0])), fr.still ? 0 : share((t - gone[0]) / (gone[1] - gone[0])));
+    if (!cut) {
+      this.bodies.drawBody(ctx, fr, f.row, f.x, f.y, r, ink);
+      return;
+    }
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    for (let side = -1; side <= 1; side += 2) {
+      const off = side * r * (fr.still ? FL_HOUSE_STILL.gap / 2 : 0.08 + 0.72 * p);
+      const slide = 0.7 * r * p * (side > 0 ? 1 : 0.5);
+      ctx.save();
+      ctx.translate(f.x - s * off + c * slide, f.y + c * off + s * slide);
+      ctx.rotate(0.42 * p * side + a);
+      ctx.beginPath();
+      ctx.rect(-3 * r, side > 0 ? 0 : -3 * r, 6 * r, 3 * r);
+      ctx.clip();
+      ctx.rotate(-a);
+      this.bodies.drawBody(ctx, fr, f.row, 0, 0, r, ink);
+      ctx.restore();
+    }
+  }
+
+  /** A fallen fighter's colours: `grey` of the way to the look's ghost grey, then `sunk` of it to the ground. */
+  private inkOf(fr: FlFrame, slot: number, grey: number, sunk: number): FlHouseInk {
+    const ink = this.inks[slot];
+    const step = Math.round(GREYS * grey) + Math.round(GREYS * sunk);
+    if (step === this.inkStep[slot]) return ink;
+    this.inkStep[slot] = step;
+    const own = fr.inks[slot];
+    const g = Math.min(1, step / GREYS);
+    const d = Math.max(0, step / GREYS - 1);
+    const of = (color: string, ghost: string) => clipMix(clipMix(color, ghost, g), fr.pal.floor, d);
+    ink.main = of(own.main, CLIP.ghost);
+    ink.second = of(own.second, CLIP.hatch);
+    return ink;
   }
 }

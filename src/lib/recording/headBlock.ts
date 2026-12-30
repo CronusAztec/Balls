@@ -46,6 +46,8 @@ export interface HeadVerdict {
   swatch?: string;
   /** 0 to 1: the entrance (missing: 1). */
   alpha?: number;
+  /** --- heavy-rules --- The entrance is a slide, not a fade: the words and the result come up whole from under the block's lower edge as `alpha` goes to 1. */
+  slide?: boolean;
 }
 
 /**
@@ -267,12 +269,12 @@ function countTick(frame: HeadFrame, value: string): number {
  * label "After"). The first verdict of a frame stays. False when no head block is being drawn (the caller draws its own
  * banner).
  */
-export function handVerdict(text: string, result: string | HeadCounter = "", swatch?: string, alpha = 1): boolean {
+export function handVerdict(text: string, result: string | HeadCounter = "", swatch?: string, alpha = 1, slide = false): boolean {
   if (!open) return false;
   if (open.verdict) return true;
   const words = verdictWords(text, open.locale);
   if (!words) return true;
-  open.verdict = { text: words, swatch, alpha };
+  open.verdict = slide ? { text: words, swatch, alpha, slide } : { text: words, swatch, alpha };
   if (typeof result !== "string") {
     if (result.value) {
       open.counter = localCounter(result, open.locale);
@@ -416,6 +418,9 @@ export function localDecimals(text: string, locale?: string): string {
 }
 
 /* ------------------------------------------------------------------ where it lies */
+
+/** --- heavy-rules --- A verdict that slides in: how far it rises, and where under the baseline it is cut off (px at 1080; a comma's tail fits). */
+export const HEAD_SLIDE = { rise: 200, edge: 34 } as const;
 
 /** The sizes of the block at 1080 (DESIGN.md §6). */
 export const HEAD = {
@@ -759,6 +764,14 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, frame: 
       ctx.fillText(text, x, y);
     }
   };
+  // --- heavy-rules --- a verdict that slides in: the whole block rises into its place, cut off at its lower edge
+  const slide = head.verdict?.slide ? 1 - Math.max(0, Math.min(1, head.verdict.alpha ?? 1)) : 0;
+  if (slide > 0) {
+    ctx.beginPath();
+    ctx.rect(g.x0 - HEAD.margin * k, g.base - 4 * HEAD_SLIDE.rise * k, g.x1 - g.x0 + 2 * HEAD.margin * k, (4 * HEAD_SLIDE.rise + HEAD_SLIDE.edge) * k);
+    ctx.clip();
+    ctx.translate(0, slide * HEAD_SLIDE.rise * k);
+  }
   // the right side: the numeral on the baseline, its unit after it, its label above
   if (head.counter) {
     const c = head.counter;
@@ -805,7 +818,7 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, frame: 
   }
   // the left side: the verdict, or the hook, its last line on the baseline
   if (lay.lines.length > 0) {
-    ctx.globalAlpha *= Math.max(0, Math.min(1, lay.verdict ? (head.verdict?.alpha ?? 1) : (head.hookAlpha ?? 1)));
+    ctx.globalAlpha *= Math.max(0, Math.min(1, lay.verdict ? (head.verdict?.slide ? 1 : (head.verdict?.alpha ?? 1)) : (head.hookAlpha ?? 1)));
     ctx.font = clipFont(lay.size, 600);
     const step = (lay.parts ? HEAD_PARTS.leading : HEAD.leading) * lay.size;
     const first = g.base - (lay.lines.length - 1) * step;

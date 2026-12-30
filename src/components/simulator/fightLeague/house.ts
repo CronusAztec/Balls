@@ -109,9 +109,9 @@ export const DEFAULT_FL_HOUSE_LABELS: FlHouseLabels = {
 
 /* ------------------------------------------------------------------ the names and the head's words */
 
-/** A fighter's health as every number of the look writes it: whole, never under 0. */
-export function flHouseHp(f: Pick<FlFighter, "hp" | "alive">): number {
-  return f.alive ? Math.max(0, Math.ceil(f.hp - 1e-6)) : 0;
+/** A fighter's health as every number of the look writes it: a share of its full health out of a hundred, rounded up (houseBodies.ts writes it in the ball); 0 only when it has fallen. */
+export function flHouseHp(f: Pick<FlFighter, "hp" | "maxHp" | "alive">): number {
+  return f.alive ? Math.max(1, Math.min(100, Math.ceil((100 * f.hp) / Math.max(1e-9, f.maxHp) - 1e-6))) : 0;
 }
 
 /** Names up to this long are never shortened, and a duel whose two names are longer than this together shortens both. */
@@ -239,10 +239,20 @@ export function flHouseClock(view: Pick<FightLeagueView, "capSec" | "matchOver" 
   return left >= 0 && left <= FL_HOUSE_CLOCK_SEC && left < cap ? left : -1;
 }
 
-/** The winning side's health at the end: one fighter's, or the sum of a team's. */
-export function flHouseHealthLeft(view: Pick<FightLeagueView, "fighters" | "winnerTeam">): number {
+/**
+ * The side (its fighters' `team`) that has won a decided match, −1 for a draw. At a show's end the show's own winner, who may stand
+ * after a level last match: the series by its games, a bracket's champion and a boss run by their tie-break.
+ */
+export function flHouseWinner(view: Pick<FightLeagueView, "winnerTeam" | "finished"> & { show: Pick<FlShow, "kind" | "champion" | "a"> }): number {
+  const { show, winnerTeam } = view;
+  if (!view.finished || show.champion < 0 || show.kind === "single") return winnerTeam;
+  return show.kind === "bracket" ? (show.champion === show.a ? 0 : 1) : show.champion;
+}
+
+/** A side's health at the end: one fighter's, or the sum of a team's. */
+export function flHouseHealthLeft(view: Pick<FightLeagueView, "fighters">, team: number): number {
   let sum = 0;
-  for (const f of view.fighters) if (f.team === view.winnerTeam) sum += flHouseHp(f);
+  for (const f of view.fighters) if (f.team === team) sum += flHouseHp(f);
   return sum;
 }
 

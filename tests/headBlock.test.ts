@@ -639,6 +639,29 @@ describe("the head block drawn", () => {
     expect(headLayout(ctxOf(), frame, g).size).toBeLessThan(150);
   });
 
+  // --- heavy-rules ---
+  it("slides a verdict up whole with its result, cut off under the baseline: out of sight at first, in its place at the end", () => {
+    const canvas = fakeCanvas(1080, 1920);
+    const g = headPlace(1080, 1920).geometry;
+    const drawn = (alpha: number) => {
+      const frame = beginHead(emptyHead());
+      handVerdict("Thor wins.", { value: "8", label: "health left" }, "#b3b7c1", alpha, true);
+      const from = canvas.ctx.calls.length;
+      drawHead(canvas.ctx as unknown as CanvasRenderingContext2D, frame, g);
+      return canvas.ctx.calls.slice(from);
+    };
+    const start = drawn(0);
+    const clip = start.find((c) => c.name === "rect")!.args as number[];
+    const down = start.find((c) => c.name === "translate")!.args as number[];
+    expect(down[0]).toBe(0);
+    // (the highest of its words, the label, starts under the line where the block is cut off)
+    expect(g.base - (HEAD.labelRise + HEAD.label) * g.k + down[1]).toBeGreaterThan(clip[1] + clip[3]);
+    expect(clip[1] + clip[3]).toBeGreaterThan(g.base);
+    expect((drawn(0.5).find((c) => c.name === "translate")!.args as number[])[1]).toBeCloseTo(down[1] / 2, 6);
+    expect(drawn(1).some((c) => c.name === "clip")).toBe(false);
+    endHead();
+  });
+
   it("fades the hook and the verdict in by their alpha, and never the counter", () => {
     const canvas = fakeCanvas(1080, 1920);
     const alphas: Record<string, number> = {};
