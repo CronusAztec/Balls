@@ -291,21 +291,29 @@ describe("the planner is plain about its times and about clips that are alike", 
     expect(oneTemplateRepeated(planDay(DATE, "reels", 3, options).clips)).toBe(false);
   });
 
-  it("says over the posting schedule's table that its times are a starting point, in every locale", () => {
+  it("says in the schedule what a time is once a clip, in the clip's own note, and not again over the table", () => {
     for (const [m, locale] of [[en, "en"], [pl, "pl"], [es, "es"]] as const) {
       const c = m.ViralBot as unknown as BotCopy;
       const clips = planDay(DATE, "reels", 2, { copy: c, locale, family: "all", world, search: false, bucket: "auto", ending: "auto" }).clips;
-      const lines = scheduleMarkdown(clips, c, { date: DATE, platform: "reels" }).split("\n");
-      expect(lines.filter((l) => l === m.ViralBot.timesNote), locale).toHaveLength(1);
-      expect(lines.indexOf(m.ViralBot.timesNote), locale).toBeLessThan(lines.findIndex((l) => l.startsWith("| #")));
+      const md = scheduleMarkdown(clips, c, { date: DATE, platform: "reels" });
+      const own = m.ViralBot.post.noteTime.split(". ")[1]; // "The time is the planner's own slot, not a measured best time."
+      expect(md.split(own).length - 1, locale).toBe(clips.length);
+      expect(md, locale).not.toContain(m.ViralBot.timesNote);
     }
     expect(new Set([en, pl, es].map((m) => m.ViralBot.timesNote)).size).toBe(3);
   });
 
-  it("shows both notes in the panel, the second only over a plan of one template", () => {
+  it("shows both notes in the panel, the second only over a plan of one template, and names YouTube's rule as YouTube's", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "sections", "BotSection.tsx"), "utf8");
     expect(src).toMatch(/data-bot-times-note=""[^>]*>\s*\{b\("timesNote"\)\}/);
-    expect(src).toMatch(/\{oneTemplateRepeated\(plan\.clips\) && \(\s*<p [^>]*data-bot-same-template="">\s*\{b\("sameTemplate"\)\}/);
+    expect(src).toMatch(/\{oneTemplateRepeated\(plan\.clips\) && \(\s*<p [^>]*data-bot-same-template="">\s*\{b\(plan\.platform === "shorts" \? "sameTemplate" : "sameTemplateElsewhere"\)\}/);
+    // the same start and the same advice on every platform; another platform's plan also says when the rule applies
+    for (const m of [en, pl, es]) {
+      const [first, , advice] = m.ViralBot.sameTemplate.split(/(?<=\.) /);
+      expect(m.ViralBot.sameTemplateElsewhere.startsWith(first)).toBe(true);
+      expect(m.ViralBot.sameTemplateElsewhere.endsWith(advice)).toBe(true);
+      expect(m.ViralBot.sameTemplateElsewhere).not.toBe(m.ViralBot.sameTemplate);
+    }
   });
 });
 // --- end honest-notes ---

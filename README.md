@@ -1609,10 +1609,11 @@ one planner. Everything is client-side or runs on your own machine / runner – 
   like a found simulation), **Re-roll** and **Copy caption**; **Render all** hands the plan to the batch renderer
   (`useBatchRender`'s `runJobs()` – a small hook: jobs with their own settings, seed, name and a `prepare()` that loads the
   melody) and downloads `jumpingballslive-bot-<date>.zip` with the videos (`<episode>-<recipe>-<seed>.mp4|webm`), a caption
-  `.txt` each, `manifest.json` and `posting-schedule.md` (`output.ts`). (--- honest-notes ---) A line under the clips and one over the
-  schedule's table say the posting times are a starting point, not measured best times; a plan of several clips of one template
-  (`oneTemplateRepeated`) also says what clips too alike can cost a channel on YouTube, and what to change. The last plan is kept in localStorage
-  (`store.ts`, `jumpingballslive_viral_bot`). Plans are timed for the canvas size they were made in: after a resize the block asks to plan again.
+  `.txt` each, `manifest.json` and `posting-schedule.md` (`output.ts`). (--- honest-notes ---) A line under the clips says the
+  posting times are a starting point nobody measured, as each clip's own note in the files does; a plan of several clips of one
+  template (`oneTemplateRepeated`) also says what clips too alike can cost a channel on YouTube, and to mix in other templates or
+  modes. The last plan is kept in localStorage (`store.ts`, `jumpingballslive_viral_bot`). Plans are timed for the canvas size they
+  were made in: after a resize the block asks to plan again.
   --- bot-templates --- (AI studio step 7) Two more controls. **Template** lists the ready viral templates
   (`src/lib/bot/templates.ts`) of the chosen series as "{Mode name} · {Format name}", grouped by format – the battle family's
   only under All series and Battle, where the bot already offers them, and on a platform only the templates that plan a length

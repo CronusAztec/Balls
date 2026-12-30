@@ -333,13 +333,14 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
             <p className="text-xs text-ink-3 leading-snug" data-bot-notes={endingsAlternate(plan.clips) ? "alternate" : "trial"}>
               {b(endingsAlternate(plan.clips) ? "notes" : "notesTrial")}
             </p>
-            {/* --- honest-notes --- what the times in the rows are, and, over a plan of one template, what its sameness can cost */}
+            {/* --- honest-notes --- what the times in the rows are, and, over a plan of one template, what its sameness can cost: the rule is
+                YouTube's, so a plan for another platform says when it applies */}
             <p className="text-xs text-ink-3 leading-snug" data-bot-times-note="">
               {b("timesNote")}
             </p>
             {oneTemplateRepeated(plan.clips) && (
               <p className="text-xs text-ink-2 leading-snug" data-bot-same-template="">
-                {b("sameTemplate")}
+                {b(plan.platform === "shorts" ? "sameTemplate" : "sameTemplateElsewhere")}
               </p>
             )}
             <button type="button" onClick={bot.onRenderAll} disabled={!canRender} className={buttonClass({ block: true, wrap: true })}>

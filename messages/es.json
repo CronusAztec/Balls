@@ -3871,8 +3871,9 @@
     "worldChanged": "El simulador cambió de tamaño desde que se hizo el plan: las semillas se eligieron para el lienzo anterior – vuelve a planificar para que los tiempos cuadren.",
     "notes": "Los finales se alternan para compararlos en las estadísticas; publica un gancho nuevo primero como reel de prueba.",
     "notesTrial": "Publica un gancho nuevo primero como reel de prueba.",
-    "timesNote": "Las horas de publicación son un punto de partida, no las mejores horas medidas.",
-    "sameTemplate": "Estos clips comparten plantilla. YouTube puede negar la monetización a un canal con vídeos demasiado parecidos. Cambia el modo, el final o la pregunta.",
+    "timesNote": "Las horas de publicación son un punto de partida. No hemos medido cuáles funcionan mejor.",
+    "sameTemplate": "Estos clips comparten plantilla. YouTube puede negar la monetización a un canal con vídeos demasiado parecidos. Añade clips de otras plantillas u otros modos.",
+    "sameTemplateElsewhere": "Estos clips comparten plantilla. Si también los publicas en YouTube, la plataforma puede negar la monetización a un canal con vídeos demasiado parecidos. Añade clips de otras plantillas u otros modos.",
     "countdown": {
       "walls": "[n]/[total]",
       "timer": "[time]",

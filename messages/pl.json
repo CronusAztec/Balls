@@ -3871,8 +3871,9 @@
     "worldChanged": "Od utworzenia planu zmienił się rozmiar symulatora: ziarna dobrano do starego płótna – zaplanuj ponownie, aby czas się zgadzał.",
     "notes": "Zakończenia są naprzemienne, żeby dało się je porównać w statystykach; nowy hook opublikuj najpierw jako próbną rolkę.",
     "notesTrial": "Nowy hook opublikuj najpierw jako próbną rolkę.",
-    "timesNote": "Godziny publikacji to punkt wyjścia, a nie zmierzone najlepsze pory.",
-    "sameTemplate": "Te klipy mają wspólny szablon. YouTube może nie pozwolić zarabiać kanałowi, którego filmy są zbyt podobne do siebie. Zmień tryb, zakończenie albo pytanie.",
+    "timesNote": "Godziny publikacji to punkt wyjścia. Nie mierzyliśmy, które są najlepsze.",
+    "sameTemplate": "Te klipy mają wspólny szablon. YouTube może odmówić monetyzacji kanału, którego filmy są do siebie zbyt podobne. Dodaj klipy z innych szablonów lub trybów.",
+    "sameTemplateElsewhere": "Te klipy mają wspólny szablon. Jeśli trafią też na YouTube, serwis może odmówić monetyzacji kanału, którego filmy są do siebie zbyt podobne. Dodaj klipy z innych szablonów lub trybów.",
     "countdown": {
       "walls": "[n]/[total]",
       "timer": "[time]",
