@@ -17,7 +17,7 @@ import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { CLIP, clipMix } from "@/lib/clipLook";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
-import { EV_BLINK, EV_BLOCK, EV_CAST, EV_CLASH, EV_CUT, EV_HEAL, EV_LIGHTNING, EV_POP, EV_RIM, EV_SHOCK, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, PK_ABILITY, PK_BOMB, PK_CARD, PK_HAMMER, PK_SHOT, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
+import { EV_BLINK, EV_BLOCK, EV_CAST, EV_CLASH, EV_CUT, EV_HEAL, EV_LIGHTNING, EV_POP, EV_RIM, EV_SHOCK, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, FL_VIA_BURN, PK_ABILITY, PK_BOMB, PK_CARD, PK_HAMMER, PK_SHOT, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
 import { FL_ABILITY_PRIMITIVES, FL_SHAPES, FL_SUMMON_SHAPES, type FlPrimitive, type FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
@@ -941,6 +941,103 @@ describe("an ability", () => {
     s.view.matchOver = true;
     expect(strokes(s.at(100, "drawFloor"))).toEqual([]);
     expect(s.at(100, "drawUnder")).toEqual([]);
+  });
+
+  // --- heavy-rules --- (the merged look's review: nobody is cut in half by nothing)
+  it("holds what dealt the last blow with everything else, lets it go with the cut, and draws nothing of anybody else's", () => {
+    const at = [0, 100, 199, 300, 400];
+    const breadth = (d: Drawn) => (d.kind === "stroke" ? d.width : d.points.length === 11 ? Math.hypot(d.points[0][0] - d.points[10][0], d.points[0][1] - d.points[10][1]) : Math.hypot(d.points[1][0] - d.points.at(-2)![0], d.points[1][1] - d.points.at(-2)![1]));
+    const goes = (s: ReturnType<typeof quiet>, part: "drawFloor" | "drawUnder", is: (d: Drawn) => boolean) => {
+      const found = [...at, 420, 900].map((ms) => s.at(ms, part).filter(is));
+      expect(found.map((d) => d.length > 0)).toEqual([true, true, true, true, true, false, false]);
+      const wide = found.slice(0, 5).map((d) => Math.max(...d.map(breadth)));
+      expect(wide[1]).toBeCloseTo(wide[0], 6);
+      expect(wide[2]).toBeCloseTo(wide[0], 6);
+      expect(wide[3]).toBeLessThan(wide[2]);
+      expect(wide[4]).toBeLessThan(0.3 * wide[0]);
+      return found[0];
+    };
+    const over = (src: number, still = false) => {
+      const s = quiet(still);
+      Object.assign(s.view, { matchOver: true, finished: true, finishMs: s.now, lastKoMs: s.now, winnerTeam: s.a.team });
+      Object.assign(s.b, { alive: false, koMs: s.now, lastHitBy: 0 });
+      s.blow(0.1, { ko: 2, src });
+      // (the other side's own, in the same moment)
+      s.event(EV_SHOCK, { slot: 1, x: s.b.x, y: s.b.y, value: 200 });
+      s.event(EV_LIGHTNING, { slot: 1, x: s.a.x, y: s.a.y });
+      return s;
+    };
+    const zigzag = (d: Drawn) => d.points.length === 11;
+    const bolt = over(7);
+    bolt.event(EV_LIGHTNING, { slot: 0, x: bolt.b.x, y: bolt.b.y });
+    const [one, ...more] = goes(bolt, "drawFloor", zigzag);
+    expect(more).toEqual([]);
+    expect(span(one).top).toBeLessThan(bolt.field.cy - bolt.field.half);
+    expect(one.points[5][0]).toBeCloseTo(bolt.b.x, 6);
+    expect(strokes(bolt.at(100, "drawFloor"))).toEqual([]);
+    // (a ring stands where it met the fallen)
+    const ring = over(7);
+    ring.event(EV_SHOCK, { slot: 0, x: ring.a.x, y: ring.a.y, value: 1.1 * (ring.b.x - ring.a.x) });
+    const [circle] = goes(ring, "drawFloor", (d) => d.kind === "stroke");
+    expect(circle.colour).toBe(ring.inner.fr.inks[0].main);
+    expect(span(circle).r).toBeGreaterThanOrEqual(ring.b.x - ring.a.x - 1e-6);
+    // (the rules have put the beam out)
+    const ray = over(7);
+    beam(ray, { active: false, born: ray.now });
+    goes(ray, "drawUnder", (d) => d.colour === ray.inner.fr.inks[0].main);
+    const fire = over(7);
+    Object.assign(fire.b, { lastVia: FL_VIA_BURN });
+    Object.assign(fire.a, { fireRingUntil: fire.now + 3000, fireRingRadius: 60, fireRingShape: "flames" });
+    expect([0, 199, 420].map((ms) => fire.at(ms, "drawUnder").length > 0)).toEqual([true, true, false]);
+    // (a weapon dealt it: what the winner cast meanwhile is out)
+    const blade = over(0);
+    blade.event(EV_LIGHTNING, { slot: 0, x: blade.b.x, y: blade.b.y });
+    beam(blade, { active: false });
+    expect(blade.at(100, "drawFloor").filter((d) => zigzag(d) || d.kind === "stroke")).toEqual([]);
+    expect(blade.at(100, "drawUnder")).toEqual([]);
+    // (reduced motion: it stands as long as the still cut)
+    const still = over(7, true);
+    still.event(EV_LIGHTNING, { slot: 0, x: still.b.x, y: still.b.y });
+    expect([0, 390, 400].map((ms) => still.at(ms, "drawFloor").filter(zigzag).length)).toEqual([1, 1, 0]);
+    same(still.at(0, "drawFloor").filter(zigzag), still.at(390, "drawFloor").filter(zigzag));
+  });
+
+  it("keeps the name of the ability that dealt the last blow until the verdict, and drops every other", () => {
+    const over = (src: number, slot: number) => {
+      const s = quiet();
+      s.event(EV_CAST, { slot });
+      Object.assign(s.view, { matchOver: true, finished: true, finishMs: s.now, lastKoMs: s.now });
+      s.blow(0.1, { ko: 2, src });
+      return [50, 200, 440, 450, 700].map((ms) => texts(s.at(ms, "word")).length);
+    };
+    expect(over(7, 0)).toEqual([1, 1, 1, 0, 0]);
+    expect(over(0, 0)).toEqual([0, 0, 0, 0, 0]);
+    expect(over(7, 1)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it("shows in whole fights what felled the loser: the strike, the ray, the ring", () => {
+    for (const [fl, seed, part] of [["pikachu&fl2=charizard", 6, "drawFloor"], ["thor&fl2=loki", 5, "drawFloor"], ["godzilla&fl2=kingkong", 3, "drawUnder"], ["hulk&fl2=ironman", 1, "drawUnder"], ["vader&fl2=luke", 8, "drawFloor"]] as const) {
+      vi.stubGlobal("document", fakeDocument());
+      const engine = engineOf(`${HEAVY}&fl1=${fl}`, seed);
+      const view = engine.getFightLeagueView();
+      while (!view.matchOver && view.timeMs < 60000) step(engine);
+      const last = view.blows.find((b) => b.ko === 2)!; // (the winner may have been hit in the same step)
+      const f = view.fighters[last.slot];
+      expect([last.ko, last.src & 7, f.alive], fl).toEqual([2, 7, false]);
+      const inner = new FightLeagueLayer() as unknown as Inner;
+      beginHouse(450, "#e9e7e0", "#0b0b0d", view.timeMs);
+      inner.begin(view, options());
+      const rec = recorder();
+      if (part === "drawUnder") inner.houseShots.drawUnder(rec.g, inner.fr, view);
+      else inner.houseFx.drawFloor(rec.g, inner.fr, view);
+      endHouse();
+      const ink = inner.fr.inks[last.by].main;
+      const seen = rec.drawn.filter((d) => (part === "drawUnder" ? d.colour === ink : d.points.length === 11 || (d.kind === "stroke" && d.colour === ink)));
+      expect(seen.length, fl).toBeGreaterThan(0);
+      // (and it comes to the fallen: a point of its outline, the ring's edge)
+      const near = Math.min(...seen.map((d) => (d.kind === "stroke" ? Math.abs(Math.hypot(f.x - span(d).x, f.y - span(d).y) - span(d).r) : Math.min(...d.points.map((p, i) => { const q = d.points[(i + 1) % d.points.length]; const t = Math.max(0, Math.min(1, ((f.x - p[0]) * (q[0] - p[0]) + (f.y - p[1]) * (q[1] - p[1])) / ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 || 1))); return Math.hypot(f.x - p[0] - t * (q[0] - p[0]), f.y - p[1] - t * (q[1] - p[1])); })))));
+      expect(near / f.r, fl).toBeLessThan(1.3);
+    }
   });
 
   it("turns six things about its caster, their edge where the ring hurts, and lets them stand under reduced motion", () => {

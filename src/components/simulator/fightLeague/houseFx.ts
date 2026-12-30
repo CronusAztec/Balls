@@ -47,6 +47,7 @@ import {
   FL_EVENT_CAP,
   FL_MAX_SLOTS,
   FL_TRAIL_LEN,
+  FL_VIA_ABILITY,
   type FightLeagueView,
   type FlBlow,
   type FlEvent,
@@ -59,6 +60,7 @@ import type { FightLeagueLabels, FlFrame } from "./frame";
 import type { FlFxPainter } from "./fx";
 import type { HouseBodies } from "./houseBodies";
 import type { FlHouseInk } from "./houseColour";
+import { FL_HOUSE_FINISH, FL_HOUSE_STILL } from "./houseFinish";
 import { TWO_PI } from "./sprites";
 
 // --- heavy-rules --- the blows: every shape is one flat wedge, open already on a frame that a stop holds
@@ -610,6 +612,8 @@ const CUT_HOLD_MS = 90;
 const HEAL_MS = 300;
 /** A step of the simulation. */
 const STEP_MS = 1000 / 60;
+/** A blow is told by its first hit: what dealt it may have begun up to a step after that (ms). */
+const SAME_BLOW_MS = 1.5 * STEP_MS;
 /** The ring that closes: from this many radii of the caster to that many. */
 const CAST_RING = [2.6, 1.3] as const;
 /** The line of a shape across the arena, and of one that gives way to another (px of the design). */
@@ -626,9 +630,67 @@ function shockAt(open: number): number {
   return Math.max(0, (SHOCK_MS * (1 - Math.cbrt(1 - open) - START)) / (1 - START));
 }
 
-/** Whether the match is decided: the last blow's cut has the arena, and no ability is drawn any more. */
+/** Whether the match is decided: the last blow's cut has the arena, and no ability is drawn any more but the one that struck it (`lastStroke()`). */
 export function decided(fr: FlFrame, view: FightLeagueView): boolean {
   return view.matchOver || fr.endMs >= 0;
+}
+
+/**
+ * How much is left of what dealt the last blow (1 to 0): it holds with everything else and goes with the cut, so nobody falls to
+ * nothing. (Under the classic rules the verdict waits for the shots in the air, and the ability has run its own time by then.)
+ */
+export function lastStroke(fr: FlFrame, view: FightLeagueView): number {
+  const t = fr.endMs;
+  if (!view.matchOver || !(t >= 0) || view.byTime || view.rules !== "heavy") return 0;
+  if (fr.still) return t < FL_HOUSE_STILL.cut ? 1 : 0;
+  const { hold, cut } = FL_HOUSE_FINISH;
+  return t < hold ? 1 : t < cut[1] ? 1 - ((t - hold) / (cut[1] - hold)) ** 2 : 0;
+}
+
+/** The blow that decided the match, or null: none (the clock), or it is no longer in the ring. */
+export function lastBlow(view: FightLeagueView): FlBlow | null {
+  if (!view.matchOver || view.byTime) return null;
+  for (let s = view.blowSerial - 1; s >= 0 && s >= view.blowSerial - FL_BLOW_CAP; s--) {
+    const b = view.blows[s % FL_BLOW_CAP];
+    if (b.t < view.show.matchStartMs) return null;
+    if (b.ko === 2) return b;
+  }
+  return null;
+}
+
+/** The weapon that dealt a blow (its place among the striker's), −1 an ability: `FlBlow.src`. */
+const weaponOf = (b: FlBlow) => (b.src >= 0 && (b.src & 7) < 7 ? b.src & 7 : -1);
+
+/** How far (`x`, `y`) lies from the line between two points. */
+function lineTo(x: number, y: number, x0: number, y0: number, x1: number, y1: number): number {
+  const l2 = (x1 - x0) ** 2 + (y1 - y0) ** 2;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / l2)) : 0;
+  return Math.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0));
+}
+
+/** The shape that dealt the last blow, as `fullShape()` answers it (−1: none did): the strike, the ring or the cut of that step, or the beam that lay on the fallen then. */
+function struckShape(view: FightLeagueView, b: FlBlow): number {
+  const weapon = weaponOf(b);
+  const r = view.fighters[b.slot]?.r ?? 0;
+  if (weapon < 0) {
+    let best = -1;
+    let near = Infinity;
+    for (let s = view.eventSerial - 1; s >= 0 && s >= view.eventSerial - FL_EVENT_CAP; s--) {
+      const e = view.events[s % FL_EVENT_CAP];
+      if (e.slot !== b.by || Math.abs(e.t - b.t) >= SAME_BLOW_MS) continue;
+      const d = e.kind === EV_LIGHTNING ? Math.hypot(e.x - b.x, e.y - b.y) : e.kind === EV_SHOCK && e.aux === 0 ? Math.hypot(e.x - b.x, e.y - b.y) - e.value : e.kind === EV_CUT ? lineTo(b.x, b.y, e.x, e.y, e.x2, e.y2) : Infinity;
+      if (d > 1.5 * r || d >= near) continue;
+      best = s;
+      near = d;
+    }
+    if (best >= 0) return best;
+  }
+  // (the rules have put the beams out with the match: its time tells which was lit)
+  for (let i = 0; i < view.beams.length; i++) {
+    const q = view.beams[i];
+    if (q.owner === b.by && q.ability === weapon < 0 && (weapon < 0 || q.weapon === weapon) && q.born < b.t + SAME_BLOW_MS && q.until > b.t && lineTo(b.x, b.y, q.x0, q.y0, q.x1, q.y1) < q.width / 2 + 1.1 * r) return FULL_BEAM + i;
+  }
+  return -1;
 }
 
 /** What `fullShape()` answers for the beam at `view.beams[i]`: this plus `i` (an event of the ring: its serial). */
@@ -637,10 +699,14 @@ export const FULL_BEAM = 2 ** 40;
 /**
  * The one shape across the arena of this frame (−1: none): a strike, a shockwave, a cut or an ability's beam. The first to begin keeps the
  * arena until it is over – of the cuts of one caster the newest takes over –; what comes meanwhile is drawn small or as a thin line, so
- * nothing that hurts is ever left out. (A fused charge is never one: `drawTasks()` keeps it small until it goes off.)
+ * nothing that hurts is ever left out. (A fused charge is never one: `drawTasks()` keeps it small until it goes off.) Once the match
+ * is decided it is the one that dealt the last blow, until the cut goes, and no other.
  */
 export function fullShape(fr: FlFrame, view: FightLeagueView): number {
-  if (decided(fr, view)) return -1;
+  if (decided(fr, view)) {
+    const last = lastStroke(fr, view) > 0 ? lastBlow(view) : null;
+    return last ? struckShape(view, last) : -1;
+  }
   let best = -1;
   let from = Infinity;
   let low = 0;
@@ -690,14 +756,14 @@ function boltAt(field: FlField, e: FlEvent, r: number, full: boolean): typeof BO
   return BOLT_AT;
 }
 
-/** A strike on (`x`, `y`): one bone zigzag. */
-function drawBolt(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField, e: FlEvent, r: number, age: number, full: boolean): void {
+/** A strike on (`x`, `y`): one bone zigzag, `left` of its width. */
+function drawBolt(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField, e: FlEvent, r: number, age: number, full: boolean, left = 1): void {
   const { x0, y0: top, y1, w: wide } = boltAt(field, e, r, full);
   const L = y1 - top;
   if (!(L > 0)) return;
   // (whole to a third of its time, then it narrows to nothing)
   const u = fr.still ? 0 : Math.max(0, (age / BOLT_MS - 0.3) / 0.7);
-  const w = wide * (1 - u * u);
+  const w = wide * (1 - u * u) * left;
   const side = x0 < e.x ? -1 : 1;
   ctx.fillStyle = CLIP.bone;
   ctx.beginPath();
@@ -887,11 +953,33 @@ function drawCasts(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
   }
 }
 
+/** The shape that dealt the last blow, as it was in that moment, under the finish's cut and going with it: `left` of its breadth. */
+function drawStruck(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField, full: number, left: number): void {
+  if (full < 0 || full >= FULL_BEAM) return; // (a beam: houseProjectiles.ts)
+  const px = designPx(field);
+  const e = view.events[full % FL_EVENT_CAP];
+  const main = fr.inks[e.slot]?.main ?? CLIP.bone;
+  const r = view.fighters[e.slot]?.r ?? fr.unit;
+  if (e.kind === EV_LIGHTNING) drawBolt(ctx, fr, field, e, r, 0, true, left);
+  else if (e.kind === EV_CUT) drawCut(ctx, fr, e, 0.35 * r * left, px, 0, true, main);
+  else {
+    // (the ring stands where it met the fallen, if it has come as far)
+    const b = lastBlow(view);
+    const open = Math.max(shockOpen(fr, 0), b ? Math.min(1, Math.hypot(b.x - e.x, b.y - e.y) / Math.max(1e-6, e.value)) : 0);
+    ctx.strokeStyle = main;
+    ctx.lineWidth = FULL_LINE * px * left;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.value * open, 0, TWO_PI);
+    ctx.stroke();
+  }
+}
+
 /** The strikes, the shockwaves' rings, the cuts and the bursts of what explodes. */
 function drawShapes(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField): void {
   const full = fullShape(fr, view);
   const over = decided(fr, view);
   const px = designPx(field);
+  if (over) drawStruck(ctx, fr, view, field, full, lastStroke(fr, view));
   for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
     const e = view.events[s % FL_EVENT_CAP];
     const age = fr.now - e.t;
@@ -936,9 +1024,14 @@ class Copies {
 
   /** Three flat copies of a body along the way of a burst of speed and of a blink. */
   draw(ctx: CanvasRenderingContext2D, bodies: HouseBodies, fr: FlFrame, view: FightLeagueView): void {
-    if (decided(fr, view)) return;
+    // (once the match is decided the blink that dealt the last blow alone: whole while everything holds, then one by one)
+    const over = decided(fr, view);
+    const last = over && lastStroke(fr, view) > 0 ? lastBlow(view) : null;
+    if (over && !last) return;
+    const { hold, cut } = FL_HOUSE_FINISH;
+    const since = (BLINK_MS * Math.max(0, fr.endMs - hold)) / (cut[1] - hold);
     for (const f of view.fighters) {
-      if (!f.alive || !bursts(f, fr.now, f.speedMulUntil, f.speedMul)) continue;
+      if (over || !f.alive || !bursts(f, fr.now, f.speedMulUntil, f.speedMul)) continue;
       let nx = fr.x(f);
       let ny = fr.y(f);
       let from = COPIES;
@@ -960,8 +1053,9 @@ class Copies {
     }
     for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
       const e = view.events[s % FL_EVENT_CAP];
-      const age = fr.now - e.t;
       const f = view.fighters[e.slot];
+      if (last && (e.slot !== last.by || weaponOf(last) >= 0 || Math.abs(e.t - last.t) >= SAME_BLOW_MS)) continue;
+      const age = last ? since : fr.now - e.t;
       if (e.kind !== EV_BLINK || !f || !(age >= 0 && age < BLINK_MS)) continue;
       // (a short way holds one copy, where it left, not three in a heap)
       const way = Math.hypot(e.x2 - e.x, e.y2 - e.y) / f.r;
@@ -1109,7 +1203,8 @@ export class HouseFx {
    * them out of its body): corner brackets round a held one – frozen, choked, trapped or pinned –, two chevrons over a stronger or
    * faster striking one, a plus over a healed one, a ring round an invulnerable or reflecting one, a dashed ring round a slowed or
    * a confused one. A disarmed fighter's sign is its faint weapon, a loaded giant hit's its large one (houseWeapons.ts); a burst
-   * of speed leaves copies (`drawFloor()`). None once the match is decided.
+   * of speed leaves copies (`drawFloor()`). None once the match is decided, but the brackets of a grip that dealt the last blow, while
+   * everything holds.
    */
   drawSigns(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
     if (view.field && !decided(fr, view)) this.signs.draw(ctx, fr, view, view.field);
@@ -1227,14 +1322,21 @@ export class HouseFx {
   /**
    * The ability's name under the arena, with the caster's square: screen px, outside the world's transform, its middle at `box.cx`
    * on the baseline `box.y`, letters `box.px` high at most and no wider than `box.w`. The renderer calls it from its overlay with the place
-   * of its layout. One name at a time, the newest cast's: up in 160 ms, 1.3 s in all, none once the match is decided.
+   * of its layout. One name at a time, the newest cast's: up in 160 ms, 1.3 s in all. Once the match is decided the name of the ability that
+   * dealt the last blow alone, if it is up: it stays until the verdict comes.
    */
   drawAbilityWord(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, box: { cx: number; y: number; px: number; w: number }): void {
-    if (decided(fr, view)) return;
+    const over = decided(fr, view);
+    const last = over && view.rules === "heavy" ? lastBlow(view) : null;
+    // (the finish's clock goes on through the last blow's stop, in which the simulation's stands)
+    const end = fr.still ? FL_HOUSE_STILL.cut : FL_HOUSE_FINISH.verdict;
+    if (over && (!last || fr.endMs >= end || !(weaponOf(last) < 0 || view.fighters[last.slot]?.lastVia === FL_VIA_ABILITY))) return;
+    const now = last ? last.t + fr.endMs : fr.now;
     let at = -1;
     for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
       const e = view.events[s % FL_EVENT_CAP];
-      const age = fr.now - e.t;
+      if (last && (e.slot !== last.by || last.t - e.t >= HOUSE_WORD_MS - WORD_OUT_MS)) continue;
+      const age = last ? Math.max(0, last.t - e.t) : now - e.t;
       if (e.kind === EV_CAST && view.fighters[e.slot] && age >= 0 && age < HOUSE_WORD_MS && (at < 0 || e.t >= view.events[at % FL_EVENT_CAP].t)) at = s;
     }
     if (at < 0) return;
@@ -1253,7 +1355,7 @@ export class HouseFx {
       w.w = (width * w.px) / box.px;
       w.font = clipFont(w.px, 600);
     }
-    const age = fr.now - e.t;
+    const age = now - e.t;
     const px = w.px;
     const x = box.cx - w.w / 2;
     // (it comes up from behind an edge under its line)
@@ -1261,7 +1363,8 @@ export class HouseFx {
     ctx.beginPath();
     ctx.rect(x - px, box.y - 1.1 * px, w.w + 2 * px, 1.4 * px);
     ctx.clip();
-    if (!fr.still && age > HOUSE_WORD_MS - WORD_OUT_MS) ctx.globalAlpha = (HOUSE_WORD_MS - age) / WORD_OUT_MS;
+    const left = last ? end - fr.endMs : HOUSE_WORD_MS - age;
+    if (!fr.still && left < WORD_OUT_MS) ctx.globalAlpha = left / WORD_OUT_MS;
     const q = WORD_SQUARE * px;
     ctx.fillStyle = fr.inks[e.slot].main;
     ctx.fillRect(x, y - 0.61 * px, q, q);

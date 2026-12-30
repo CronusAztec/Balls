@@ -24,10 +24,10 @@
  * shot of energy, fire, a hoop) stays in its hit radius at every form, so a miss looks like a miss.
  */
 import { CLIP, clipMix } from "@/lib/clipLook";
-import { FL_MAX_SLOTS, PK_BOMB, PK_HAMMER, PK_SHIELD, flBombHeight, type FightLeagueView, type FlFighter, type FlMinion, type FlProjectile, type FlWall } from "@/lib/physics/modes/fightLeague";
+import { FL_MAX_SLOTS, FL_VIA_BURN, PK_BOMB, PK_HAMMER, PK_SHIELD, flBombHeight, type FightLeagueView, type FlFighter, type FlMinion, type FlProjectile, type FlWall } from "@/lib/physics/modes/fightLeague";
 import type { FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import type { FlFrame } from "./frame";
-import { FULL_BEAM, HOUSE_CAST_MS, THIN_LINE, decided, designPx, fullShape } from "./houseFx";
+import { FULL_BEAM, HOUSE_CAST_MS, THIN_LINE, decided, designPx, fullShape, lastBlow, lastStroke } from "./houseFx";
 import type { HouseBodies } from "./houseBodies";
 import { shapeOf, type FlProjectilesPainter } from "./projectiles";
 import { TWO_PI } from "./sprites";
@@ -602,7 +602,7 @@ export class HouseProjectiles {
       drawFlames(ctx, this, fr, view);
       drawBeams(ctx, fr, view);
       drawPulls(ctx, fr, view, px);
-    }
+    } else drawStruck(ctx, this, fr, view, px);
     for (const m of view.minions) {
       const f = view.fighters[m.owner];
       if (!m.active || m.trap || !f) continue;
@@ -699,16 +699,35 @@ function landing(ctx: CanvasRenderingContext2D, p: FlProjectile, colour: string,
 /** Six flat flames round a fighter – the kicks and the blades of a ring made of those –, their outer edge where the ring stops hurting. */
 function drawFlames(ctx: CanvasRenderingContext2D, shots: HouseProjectiles, fr: FlFrame, view: FightLeagueView): void {
   for (const f of view.fighters) {
-    if (!f.alive || !(fr.now < f.fireRingUntil)) continue;
-    const kind = f.fireRingShape === "flames" ? FLAMES : f.fireRingShape === "kicks" ? KICKS : BLADES;
-    const s = kind.size * f.r;
-    const d = f.fireRingRadius - kind.out * s;
-    const turn = fr.still ? 0 : fr.now / FLAME_TURN_MS;
-    for (let i = 0; i < 6; i++) {
-      const a = turn + (i * TWO_PI) / 6;
-      shots.drawShape(ctx, kind.shape, s, "", f, fr.x(f) + d * Math.cos(a), fr.y(f) + d * Math.sin(a), a + Math.PI / 2, 1);
-    }
+    if (f.alive && fr.now < f.fireRingUntil) drawRingOfFire(ctx, shots, fr, f, 1);
   }
+}
+
+/** The six of them round `f`, each `k` of its size. */
+function drawRingOfFire(ctx: CanvasRenderingContext2D, shots: HouseProjectiles, fr: FlFrame, f: FlFighter, k: number): void {
+  const kind = f.fireRingShape === "flames" ? FLAMES : f.fireRingShape === "kicks" ? KICKS : BLADES;
+  const s = kind.size * f.r * k;
+  const d = f.fireRingRadius - kind.out * s;
+  const turn = fr.still ? 0 : fr.now / FLAME_TURN_MS;
+  for (let i = 0; i < 6; i++) {
+    const a = turn + (i * TWO_PI) / 6;
+    shots.drawShape(ctx, kind.shape, s, "", f, fr.x(f) + d * Math.cos(a), fr.y(f) + d * Math.sin(a), a + Math.PI / 2, 1);
+  }
+}
+
+/** Once the match is decided, what dealt the last blow and nothing else: the beam or the ring of fire that lay on the fallen, whole while everything holds, then going with the finish's cut (the strikes, the rings and the cuts: houseFx.ts). */
+function drawStruck(ctx: CanvasRenderingContext2D, shots: HouseProjectiles, fr: FlFrame, view: FightLeagueView, px: number): void {
+  const left = lastStroke(fr, view);
+  const last = left > 0 ? lastBlow(view) : null;
+  if (!last) return;
+  // (it thins out as the cut does; it does not fade with what else stands in the arena)
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = 1;
+  const b = view.beams[fullShape(fr, view) - FULL_BEAM];
+  if (b) bar(ctx, b.x0, b.y0, b.x1, b.y1, Math.max(b.ability ? 14 * px : 9 * px, b.width) * left, fr.inks[b.owner].main);
+  const by = view.fighters[last.by];
+  if (by?.alive && view.fighters[last.slot]?.lastVia === FL_VIA_BURN && last.t < by.fireRingUntil) drawRingOfFire(ctx, shots, fr, by, left);
+  ctx.globalAlpha = alpha;
 }
 
 /** The beams, as thick as they hurt: a straight bar with a bone core, the core alone while another shape has the arena; and the thin bar of a drain, to the fighter it feeds on. */
