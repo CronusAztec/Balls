@@ -6,8 +6,8 @@
  * Nothing here is read under the classic rules: a fight without `rules: "heavy"` plays every step it played before the
  * setting, and every factor on its view (`reachK`, `sizeK`, `shotK` of FlFighter) stays 1.
  *
- * In use today: the timing (`FL2_LAUNCH_MS`, `FL2_KO_GRACE_MS`, `FL2_INTERLUDE_MS`, `FL2_WIN_HOLD_MS`). The growth, the blows and the damage table are the numbers the
- * mode's hit tests and damage take when they are wired in; `flRules2Damage()` answers 1 for everybody until the table is filled.
+ * In use today: the timing and the weapon's growth (`FL2_STEPS`: setForm() and growWeapon() in fightLeague.ts). The blows and the damage
+ * table are the numbers the mode takes when they are wired in; `flRules2Damage()` answers 1 for everybody until the table is filled.
  */
 
 /* ------------------------------------------------------------------ the weapon grows */

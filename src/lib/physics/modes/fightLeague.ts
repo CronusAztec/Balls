@@ -24,7 +24,7 @@ import {
   type FlConference,
 } from "./fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the finale's time warp (pure visual maths; the rules never read it)
-import { FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAUNCH_MS, FL2_WIN_HOLD_MS } from "./fightLeagueRules2"; // --- heavy-rules ---
+import { FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAUNCH_MS, FL2_STEPS, FL2_WIN_HOLD_MS, fl2StepAt } from "./fightLeagueRules2"; // --- heavy-rules ---
 import { FL_COMBO_MS, FL_DAMAGE_MERGE_MS, FL_FINALE_BANNER_MS, FL_FINALE_MS, FL_IMPACT_DAMAGE, FL_IMPACT_GAP_MS, flFinaleScale } from "./fightLeagueFx";
 // --- fl-heavy --- (Stop The World) the heavy hits' tiers and the lead turn's thresholds (visual only: EV_HEAVY, EV_TURN and the cues)
 import { FL_CRIT_FRAC, FL_TURN_FRAC, FL_TURN_GAP_MS } from "./fightLeagueFx";
@@ -3376,6 +3376,7 @@ export class FightLeagueMode implements GameMode {
       }
       f.startFrac = f.maxHp > 0 ? f.hp / f.maxHp : 1;
       f.lowestHpFrac = f.startFrac;
+      if (v.rules === "heavy") this.setForm(f, fl2StepAt(f.startFrac)); // --- heavy-rules --- (a boss that comes in hurt has the weapon of its health)
       // --- fl-overhaul --- as big as typed while it fits the arena; its weight; its weapon's intent band
       f.r = Math.min(r0 * row.stats.size * f.sizeScale, fit);
       f.baseR = f.r;
@@ -4049,7 +4050,7 @@ export class FightLeagueMode implements GameMode {
     const t = this.tgtS;
     if (!this.targetOf(f, t)) return false;
     const gap = Math.hypot(t.x - f.x, t.y - f.y) - f.r - t.r;
-    if (gap < 0.2 * f.r || gap > (s.reach + 3) * f.r) return false;
+    if (gap < 0.2 * f.r || gap > (s.reach * f.reachK + 3) * f.r) return false;
     if (Math.hypot(ball.vx, ball.vy) > 1.5 * f.cruise) return false;
     const speed = (f.row.stats.size >= 1.1 ? FL_LUNGE_SPEED_BIG : FL_LUNGE_SPEED) * f.cruise;
     const lead = gap / Math.max(1, 1.6 * f.cruise);
@@ -4592,7 +4593,7 @@ export class FightLeagueMode implements GameMode {
     w.sweepTarget = -1;
     if (f.targetSlot >= 0) {
       const t = this.view.fighters[f.targetSlot];
-      const reach = f.r + (w.spec.reach + 0.5) * f.r + t.r;
+      const reach = f.r + (w.spec.reach * f.reachK + 0.5) * f.r + t.r; // (--- heavy-rules --- `reachK`: 1 under the classic rules, here and below)
       if ((t.x - f.x) ** 2 + (t.y - f.y) ** 2 <= reach * reach) {
         centre = Math.atan2(t.y - f.y, t.x - f.x);
         w.sweepTarget = t.slot;
@@ -4732,7 +4733,7 @@ export class FightLeagueMode implements GameMode {
     const gap = hasTarget ? this.gapR(f, t.x, t.y, t.r) : Infinity;
     for (const w of f.weapons) {
       const s = w.spec;
-      const reach = s.reach * this.reachOf(f.team);
+      const reach = s.reach * f.reachK * this.reachOf(f.team); // (--- heavy-rules --- the weapon as long and as wide as its form: `reachK`, `sizeK`)
       switch (s.kind) {
         case "sword": {
           // Along the velocity (turning to it), or sweeping its 120° arc; a foe in reach starts a sweep on the weapon's cadence.
@@ -4751,7 +4752,7 @@ export class FightLeagueMode implements GameMode {
           if (armed && w.sweepT <= 0 && hasTarget && gap <= reach + 0.4 && ready) this.startSweep(f, w, now);
           if (!armed) break;
           const blades = s.style === "double" ? 2 : 1;
-          for (let k = 0; k < blades; k++) bladeShape(f.x, f.y, f.r, w.angle + k * Math.PI, reach, s.size, w.shapes[k]);
+          for (let k = 0; k < blades; k++) bladeShape(f.x, f.y, f.r, w.angle + k * Math.PI, reach, s.size * f.sizeK, w.shapes[k]);
           // --- fl-overhaul --- a sweep hits each foe once; the resting blade stabs only on the weapon's cadence (a stab spends it)
           if (w.sweepT > 0) this.meleeContact(ctx, f, w, blades, 1.25, now, true);
           else if (ready && this.meleeContact(ctx, f, w, blades, 1, now, false)) w.lastSweepEnd = now;
@@ -4773,7 +4774,7 @@ export class FightLeagueMode implements GameMode {
             }
           }
           if (w.thrown >= 0 || !armed) break;
-          headShape(f.x, f.y, f.r, w.angle, reach, s.size, w.shapes[0]);
+          headShape(f.x, f.y, f.r, w.angle, reach, s.size * f.sizeK, w.shapes[0]);
           if (hasTarget) this.orbitPass(f, w, Math.atan2(t.y - f.y, t.x - f.x)); // --- fl-overhaul --- (Stage 4) the head passing its target swings
           let factor = 1;
           if (s.kind === "chain") {
@@ -4831,7 +4832,7 @@ export class FightLeagueMode implements GameMode {
           if (!armed) break;
           // Orbiting blades cut on contact.
           const blades = Math.min(w.loaded, w.shapes.length);
-          for (let k = 0; k < blades; k++) headShape(f.x, f.y, f.r, w.orbit + (TWO_PI * k) / s.count, s.reach - 1, s.size, w.shapes[k]);
+          for (let k = 0; k < blades; k++) headShape(f.x, f.y, f.r, w.orbit + (TWO_PI * k) / s.count, s.reach * f.reachK - 1, s.size * f.sizeK, w.shapes[k]);
           this.meleeContact(ctx, f, w, blades, 0.6, now, false);
           w.cd -= dt * atk;
           if (w.cd <= 0 && w.loaded > 0 && hasTarget) {
@@ -4946,7 +4947,7 @@ export class FightLeagueMode implements GameMode {
         w.cd = s.cooldown;
       }
       if (!armed) return;
-      bladeShape(f.x, f.y, f.r, w.angle, reach, s.size, w.shapes[0]);
+      bladeShape(f.x, f.y, f.r, w.angle, reach, s.size * f.sizeK, w.shapes[0]);
       this.meleeContact(ctx, f, w, 1, 1, now, true);
       return;
     }
@@ -4991,8 +4992,8 @@ export class FightLeagueMode implements GameMode {
     const ty = f.y + uy * tipD;
     const lx = f.x + ux * (f.r + 0.6 * e * reach * f.r);
     const ly = f.y + uy * (f.r + 0.6 * e * reach * f.r);
-    const tipR = s.size * f.r;
-    const lashHalf = 0.1 * f.r;
+    const tipR = s.size * f.r * f.sizeK; // (--- heavy-rules --- `sizeK`)
+    const lashHalf = 0.1 * f.r * f.sizeK;
     for (const o of this.view.fighters) {
       if (!o.alive || o.team === f.team || o.hp <= 0) continue;
       let factor = 0;
@@ -5048,7 +5049,7 @@ export class FightLeagueMode implements GameMode {
     }
     if (w.punchT < 0 || w.punchHit || !armed) return;
     const ext = claws ? Math.min(1, w.punchT / 0.06) : punchExtension(w.punchT);
-    fistShape(f.x, f.y, f.r, w.punchAngle, reach, s.size, ext, tmpShape);
+    fistShape(f.x, f.y, f.r, w.punchAngle, reach, s.size * f.sizeK, ext, tmpShape);
     if (this.meleeOnce(ctx, f, w, tmpShape, now)) w.punchHit = true;
   }
 
@@ -5204,6 +5205,7 @@ export class FightLeagueMode implements GameMode {
   private impactOf(q: FlMeleeHit, now: number): number {
     const a = this.view.fighters[q.attacker];
     let x = q.damage * a.damage;
+    if (this.view.rules === "heavy") x *= FL2_STEPS[a.form - 1].weapon; // --- heavy-rules --- (a grown weapon beats a small one)
     if (now < a.dmgMulUntil) x *= a.dmgMul;
     if (a.giantLeft > 0) x *= Math.max(1, a.giantMult, a.giantFrac > 0 ? 4 : 1);
     return x;
@@ -5278,7 +5280,7 @@ export class FightLeagueMode implements GameMode {
   /** A breath cone: every foe inside burns (a tick per window: at most three a breath). */
   private stepCone(ctx: ModeContext, f: FlFighter, w: FlWeaponState, now: number) {
     const s = w.spec;
-    const range = f.r + s.reach * this.reachOf(f.team) * f.r;
+    const range = f.r + s.reach * f.reachK * this.reachOf(f.team) * f.r; // (--- heavy-rules --- `reachK`)
     const half = 0.5 * s.spread * DEG;
     for (const o of this.view.fighters) {
       if (!o.alive || o.team === f.team || o.hp <= 0) continue;
@@ -5303,7 +5305,7 @@ export class FightLeagueMode implements GameMode {
     b.born = now;
     b.until = now + FL_BEAM_MS;
     b.angle = Math.atan2(w.glintY - f.y, w.glintX - f.x);
-    b.width = Math.max(1.5, s.size * f.r);
+    b.width = Math.max(1.5, s.size * f.r * f.sizeK); // (--- heavy-rules --- `sizeK`)
     b.damage = s.damage;
     b.ability = false;
     b.weapon = w.index;
@@ -5393,7 +5395,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_SHOT, a, speed, now);
     p.weapon = w.index;
     p.volley = volley;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5438,7 +5440,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_CARD, aim, speed, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5466,7 +5468,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, kind, aim, speed, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(2, (kind === PK_SPEAR ? 0.3 : s.size * 0.9) * f.r);
+    p.r = Math.max(2, (kind === PK_SPEAR ? 0.3 : s.size * 0.9) * f.r * f.sizeK); // (--- heavy-rules --- as big in the air as in the hand: `sizeK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = kind === PK_HAMMER ? "hammer" : kind === PK_SHIELD ? "shield" : "spear";
@@ -5520,7 +5522,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_BOMB, Math.atan2(ly - f.y, lx - f.x), 0, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -6119,6 +6121,7 @@ export class FightLeagueMode implements GameMode {
       }
     }
     let amount = damage * attacker.damage * (opts.scale ?? 1);
+    if (v.rules === "heavy") amount *= weapon >= 0 ? FL2_STEPS[attacker.form - 1].weapon : FL2_STEPS[attacker.form - 1].ability; // --- heavy-rules --- (the hurt hit harder)
     if (now < attacker.dmgMulUntil) amount *= attacker.dmgMul;
     let knock = kb;
     if (now < attacker.dmgMulUntil) knock *= attacker.kbMul;
@@ -6148,6 +6151,7 @@ export class FightLeagueMode implements GameMode {
     const before = target.hp;
     target.hp -= amount;
     this.absorbLethal(target, before);
+    this.growWeapon(target, now); // --- heavy-rules ---
     // --- fl-overhaul --- (Stage 5) the story: how the hit landed (a KO's finisher) – a giant hit is its ability's, a deflected shot a reflection
     target.lastVia = opts.via ?? (giant > 0 ? FL_VIA_ABILITY : proj && proj.via > 0 ? proj.via : weapon >= 0 ? FL_VIA_WEAPON : opts.sndPrim === "trap" ? FL_VIA_TRAP : opts.sndPrim === "summon" ? FL_VIA_SUMMON : opts.sndPrim === "invulnerable" ? FL_VIA_CONTACT : FL_VIA_ABILITY);
     target.lastViaWeapon = weapon;
@@ -6206,6 +6210,7 @@ export class FightLeagueMode implements GameMode {
       const had = attacker.hp;
       attacker.hp -= back;
       this.absorbLethal(attacker, had);
+      this.growWeapon(attacker, now); // --- heavy-rules ---
       attacker.lastVia = FL_VIA_REFLECT; // --- fl-overhaul --- (Stage 5) the story's finisher: damage reflected back
       attacker.lastViaWeapon = -1;
       attacker.lastViaBy = target.slot;
@@ -6295,6 +6300,27 @@ export class FightLeagueMode implements GameMode {
     ball.vy += dy * push;
     f.vx = ball.vx;
     f.vy = ball.vy;
+  }
+
+  /**
+   * --- heavy-rules --- `f`'s weapon at step `step` (0-2 of FL2_STEPS): its form and the factors every hit test above multiplies
+   * by, which are the ones the painters read. Only the heavy rules ever call it.
+   */
+  private setForm(f: FlFighter, step: 0 | 1 | 2) {
+    const k = FL2_STEPS[step];
+    f.form = (step + 1) as 1 | 2 | 3;
+    f.reachK = k.reach;
+    f.sizeK = k.size;
+    f.shotK = k.size;
+  }
+
+  /** --- heavy-rules --- After `f` lost health: at two thirds and at one third of it the weapon steps up, never back (a heal changes nothing). One that just fell keeps the weapon it fell with. */
+  private growWeapon(f: FlFighter, now: number) {
+    if (this.view.rules !== "heavy" || !(f.hp > 0)) return;
+    const step = fl2StepAt(f.hp / Math.max(1e-9, f.maxHp));
+    if (step < f.form) return;
+    this.setForm(f, step);
+    f.formMs = now;
   }
 
   /**
