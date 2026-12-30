@@ -12,9 +12,11 @@ import { composePost, copyPartsFor, editDraft, emptyDraft, fieldsFor, hasOverrid
 import { clipLoopCaptionContext, loopCaption, type LoopCaptionContext } from "@/lib/publish/loopCaption"; // --- loop-foundation --- · --- low-findings --- (clipLoopCaptionContext)
 import type { PublishClip } from "@/lib/publish/clips";
 import { accountViews, getPublishController, sendPlan, type AccountView, type PublishSnapshot, type SendItem } from "@/lib/publish/controller";
+import { coverFileName, coverPicture } from "@/lib/publish/cover"; // --- post-kit ---
+import { postNotes, tiktokMarkNote } from "@/lib/publish/notes"; // --- post-kit ---
 import { defaultDraft, madeClipWords, type ClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (madeClipWords)
-import { PUBLISH_PLATFORMS, VISIBILITIES, type PublishPlatform, type Visibility } from "@/lib/publish/platforms";
-import { copyText } from "@/lib/publish/share"; // --- copy-words ---
+import { FEW_HASHTAG_PLATFORMS, POST_RULES, PUBLISH_PLATFORMS, VISIBILITIES, type PublishPlatform, type Visibility } from "@/lib/publish/platforms";
+import { copyText, downloadBlob } from "@/lib/publish/share"; // --- copy-words --- · --- post-kit --- (downloadBlob)
 import { SITE_NAME } from "@/lib/site";
 import { getDesktop, isDesktopApp } from "@/lib/desktop/bridge"; // --- desktop-exe --- · --- clip-editor --- (getDesktop: in the Windows app the cut is saved to the Library)
 import { gate } from "@/lib/billing/unlock"; // --- paywall-gate --- Publish sends videos: a Pro feature (a free visitor gets the Unlock dialog)
@@ -86,10 +88,10 @@ function Avatar({ src, name, platform }: { src: string | null; name: string; pla
   );
 }
 
-function CounterBadge({ c, p }: { c: Counter; p: Translate }) {
+function CounterBadge({ c, p, advised }: { c: Counter; p: Translate; advised?: number /* --- post-kit --- (fewer than the limit: the number shown, a warning past it) */ }) {
   return (
-    <span className={`tabular-nums ${c.over ? "text-danger font-medium" : c.used > 0.9 * c.max ? "text-warn" : "text-ink-3"}`} data-publish-counter={c.id} data-over={c.over ? "1" : "0"}>
-      {p(`counters.${c.id}`, { used: c.used, max: c.max })}
+    <span className={`tabular-nums ${c.over ? "text-danger font-medium" : (advised ? c.used > advised : c.used > 0.9 * c.max) ? "text-warn" : "text-ink-3"}`} data-publish-counter={c.id} data-over={c.over ? "1" : "0"}>
+      {p(`counters.${c.id}`, { used: c.used, max: advised ?? c.max })}
     </span>
   );
 }
@@ -99,12 +101,21 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
   const thumb = clip ? s.thumbs[clip.id] : null;
   const [editing, setEditing] = useState<PublishClip | null>(null); // --- clip-editor ---
   const desktop = getDesktop();
+  // --- post-kit --- Save cover picture: a frame of the finished file (lib/publish/cover.ts), so a free clip's has its watermark
+  const [cover, setCover] = useState<{ id: string; state: "busy" | "failed" } | null>(null);
+  const coverState = clip && cover?.id === clip.id ? cover.state : null;
+  const saveCover = async (x: PublishClip) => {
+    setCover({ id: x.id, state: "busy" });
+    const picture = await coverPicture(x).catch(() => null);
+    const saved = !!picture && downloadBlob({ document }, picture, coverFileName(x.name));
+    setCover((now) => (now?.id !== x.id ? now : saved ? null : { id: x.id, state: "failed" }));
+  };
   return (
     <div className="space-y-2">
       {/* --- cut-reedit --- a cut (the editor's, the queue's, a Library cut) opens as it is: the whole file, nothing added again.
           A Library item's cut is saved under its job (`<job>-cut`) with its copy, as the Library's own Edit for TikTok does,
           and the Desktop group's open Library reads it at once (notifyLibraryChanged) */}
-      {editing && <ClipEditorDialog source={{ blob: editing.blob, name: editing.name, mode: editing.mode, game: editing.game /* --- lab-stage-name --- (the cut is named as its clip is) */, seed: editing.seed, botClipId: editing.botClipId, loopCaption: editing.loopCaption /* --- low-findings --- the cut keeps the bot's copy and the run's loop words */, cutFile: editing.cutFile, fanMadeBurned: editing.fanMadeBurned /* --- badge-safe --- */ }} initialSpec={editing.cutFile ? cutFileSpec(editing.durationSec) : undefined} onClose={() => setEditing(null)} beats={editing.beats ?? null /* --- cut-keeps-ending --- */} desktop={desktop ? { bridge: desktop, meta: editing.library ?? undefined, onSaved: notifyLibraryChanged } : null} />}
+      {editing && <ClipEditorDialog source={{ blob: editing.blob, name: editing.name, mode: editing.mode, game: editing.game /* --- lab-stage-name --- (the cut is named as its clip is) */, seed: editing.seed, botClipId: editing.botClipId, loopCaption: editing.loopCaption /* --- low-findings --- the cut keeps the bot's copy and the run's loop words */, cutFile: editing.cutFile, fanMadeBurned: editing.fanMadeBurned /* --- badge-safe --- */ }} initialSpec={editing.cutFile ? cutFileSpec(editing.durationSec) : undefined} onClose={() => setEditing(null)} beats={editing.beats ?? null /* --- cut-keeps-ending --- */} desktop={desktop ? { bridge: desktop, meta: editing.library ?? undefined, onSaved: notifyLibraryChanged } : null} kit={editing /* --- post-kit --- */} />}
       {clip ? (
         <div className="flex items-start gap-3 border-y border-line py-3" data-publish-clip-source={clip.source} data-publish-clip-name={clip.name}>
           {thumb ? (
@@ -130,9 +141,20 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
               />
             </div>
           {/* --- clip-editor --- the cut for TikTok: start, length, crop-in, hook, end card */}
-          <button type="button" onClick={() => setEditing(clip)} className={`${rowBtn} mt-1`} title={p("editClipTip")} data-testid="publish-edit-clip">
-            {p("editClip")}
-          </button>
+          <div className="mt-1 flex flex-wrap gap-x-4">
+            <button type="button" onClick={() => setEditing(clip)} className={rowBtn} title={p("editClipTip")} data-testid="publish-edit-clip">
+              {p("editClip")}
+            </button>
+            {/* --- post-kit --- */}
+            <button type="button" onClick={() => void saveCover(clip)} disabled={coverState === "busy"} className={rowBtn} title={p("saveCoverTip")} data-testid="publish-save-cover">
+              {p("saveCover")}
+            </button>
+          </div>
+          {coverState === "failed" && (
+            <p className="text-warn leading-snug" role="status" data-testid="publish-cover-failed">
+              {p("coverFailed")}
+            </p>
+          )}
           </div>
           <button type="button" onClick={() => c.removeClip(clip.id)} className={rowIconBtn} aria-label={p("removeClip")} title={p("removeClip")}>
             <IconClose size={14} />
@@ -181,6 +203,7 @@ function CaptionEditor({ s, clip, p, modeName, regenerate, loopStyle }: { s: Pub
   const set = (field: DraftField, value: string) => c.setDraft(clip.id, editDraft(draft, platform, field, value));
   const posts = PUBLISH_PLATFORMS.map((x) => composePost(draft, x));
   const shown = platform ? posts.filter((x) => x.platform === platform) : posts;
+  const notes = postNotes(clip, posts, platform); // --- post-kit ---
   // --- copy-words --- The Copy row: the words Send would post, on the clipboard. One button on the All tab (the shared caption
   // and hashtags) and on TikTok's and Instagram's (that platform's post), two on YouTube's (its title, its description). Free:
   // no licence is asked. The line beside the buttons says what was copied, or that the browser refused, for as long as the
@@ -266,11 +289,21 @@ function CaptionEditor({ s, clip, p, modeName, regenerate, loopStyle }: { s: Pub
               {PLATFORM_NAMES[post.platform]}
             </span>
             {post.counters.map((ct) => (
-              <CounterBadge key={ct.id} c={ct} p={p} />
+              <CounterBadge key={ct.id} c={ct} p={p} advised={ct.id === "hashtags" && FEW_HASHTAG_PLATFORMS.includes(post.platform) ? POST_RULES.hashtags : undefined /* --- post-kit --- */} />
             ))}
           </li>
         ))}
       </ul>
+      {/* --- post-kit --- only what applies to this clip and these words (lib/publish/notes.ts); a note stops nothing */}
+      {notes.length > 0 && (
+        <ul className="space-y-1 text-xs leading-snug text-warn" data-testid="publish-notes">
+          {notes.map((note) => (
+            <li key={note} data-publish-note={note}>
+              {p(`notes.${note}`)}
+            </li>
+          ))}
+        </ul>
+      )}
       {platform === null ? <p className="text-xs text-ink-3 leading-snug">{p("sharedNote")}</p> : <p className="text-xs text-ink-3 leading-snug">{p(`platformNote.${platform}`)}</p>}
     </div>
   );
@@ -597,7 +630,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
     const botClip = x.botClipId ? (botPlan?.clips.find((b) => b.id === x.botClipId) ?? null) : null;
     const made = x.words ?? madeWords.current[x.id] ?? madeClipWords(x, bot?.lastMade ?? null);
     if (made) madeWords.current[x.id] = made;
-    return defaultDraft({ copy: (messages.ViralBot ?? {}) as BotCopy, strings: { title: String(p.raw("defaultTitle")), caption: String(p.raw("defaultCaption")) }, modeName: clipLabel(t, games, x) /* --- lab-stage-name --- */, mode: x.mode, modeDescription: clipDescription(modes, games, x), site: SITE_NAME, botClip: botClip ?? made });
+    return defaultDraft({ copy: (messages.ViralBot ?? {}) as BotCopy, strings: { title: String(p.raw("defaultTitle")), caption: String(p.raw("defaultCaption")) }, modeName: clipLabel(t, games, x) /* --- lab-stage-name --- */, mode: x.mode, modeDescription: clipDescription(modes, games, x), site: SITE_NAME, question: x.question /* --- post-kit --- */, botClip: botClip ?? made });
   };
   // --- loop-foundation --- the "Loop style" draft: the page's mode and numbers in the loop clips' words (LoopCaption), shared by every platform
   const loopStyleDraft = (x: PublishClip): PublishDraft => {
@@ -710,6 +743,12 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
         {plan.tiktokFriends && (
           <p className="text-xs text-warn leading-snug" data-testid="publish-tiktok-friends">
             {p("tiktokUnlisted")}
+          </p>
+        )}
+        {/* --- post-kit --- (TikTok's rules for apps that post: notes.ts) */}
+        {tiktokMarkNote(clip, plan.targets) && (
+          <p className="text-xs text-warn leading-snug" data-testid="publish-tiktok-mark">
+            {p("notes.tiktokMark")}
           </p>
         )}
         {plan.instagramNeedsMp4 && <p className="text-xs text-warn leading-snug">{p("instagramMp4")}</p>}

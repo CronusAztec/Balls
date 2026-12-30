@@ -295,7 +295,7 @@ export function useRenderQueue(bridge: DesktopApi | null, pageRef: MutableRefObj
               await bridge.render.save({ jobId: `${job.id}-cut`, folder, name: fileName.replace(/\.[a-z0-9]+$/i, ""), extension: result.format.extension, data: await blobBytes(result.blob), durationSec: result.durationSec, transcode: null, meta: cutMeta });
               // --- cut-reedit --- the Publish clip is the cut's Library item: a trim of it in the block stays under `<job>-cut`,
               // and the spec it was cut with goes along, so the trim is saved as a cut of the master (composeCutSpec)
-              offerPublishClip({ blob: result.blob, name: fileName, source: "edit", durationSec: result.durationSec, mode: job.settings.mode, seed: job.seed, library: publishLibraryOf(cutMeta) /* --- insights --- with the cut's hook and genes */ });
+              offerPublishClip({ blob: result.blob, name: fileName, source: "edit", durationSec: result.durationSec, mode: job.settings.mode, seed: job.seed, library: publishLibraryOf(cutMeta) /* --- insights --- with the cut's hook and genes */, watermarked: result.watermarked /* --- post-kit --- */ });
               cutDeps.onCut?.(job, { watermarked: result.watermarked });
             }
           } catch (err) {

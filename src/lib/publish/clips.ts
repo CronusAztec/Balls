@@ -81,6 +81,14 @@ export interface PublishClip {
    * taken when the clip was offered: the clip keeps them after Another clip has made the next one. Absent: none.
    */
   words?: ClipWords;
+  /** --- post-kit --- The question the clip shows at its top (lib/clipQuestion.ts clipQuestionOf): its words open with it. Absent: none, or not known. */
+  question?: string;
+  /** --- post-kit --- Its sound holds a song the visitor loaded (background music, or the song cut into the hits). Absent: none, or not known. */
+  ownMusic?: boolean;
+  /** --- post-kit --- Its frame is wider than tall. Absent: it is not, or it is not known. */
+  wide?: boolean;
+  /** --- post-kit --- Its frames carry the free watermark (the export's own seal). Absent: they do not, or it is not known (a picked file, a Library item). */
+  watermarked?: boolean;
   createdAt: number;
 }
 
@@ -107,7 +115,18 @@ export interface OfferClipInput {
   beats?: ClipBeats | null;
   /** --- words-from-clip --- (closing fix) The plan's words of the made clip this run is (lib/publish/copy.ts madeClipWords); absent: none. */
   words?: ClipWords | null;
+  /** --- post-kit --- The question the clip shows at its top (lib/clipQuestion.ts clipQuestionOf): its words open with it. Absent: none, or not known. */
+  question?: string | null;
+  /** --- post-kit --- Its sound holds a song the visitor loaded (background music, or the song cut into the hits). Absent: none, or not known. */
+  ownMusic?: boolean;
+  /** --- post-kit --- Its frame is wider than tall. Absent: it is not, or it is not known. */
+  wide?: boolean;
+  /** --- post-kit --- Its frames carry the free watermark (the export's own seal). Absent: they do not, or it is not known (a picked file, a Library item). */
+  watermarked?: boolean;
 }
+
+/** --- post-kit --- What the page reads off a run's settings for its clip's words and notes, when the clip is made (Simulator.tsx clipKitOf). */
+export type ClipKit = Pick<OfferClipInput, "question" | "ownMusic" | "wide">;
 
 /** Clips kept (each can be tens of MB). */
 export const MAX_CLIPS = 8;
@@ -166,6 +185,11 @@ export function offerPublishClip(input: OfferClipInput): PublishClip {
     fanMadeBurned: input.fanMadeBurned ?? input.source !== "file", // --- badge-safe ---
     ...(input.beats ? { beats: input.beats } : {}), // --- cut-keeps-ending ---
     ...(input.words ? { words: input.words } : {}), // --- words-from-clip --- (closing fix)
+    // --- post-kit ---
+    ...(input.question?.trim() ? { question: input.question.trim() } : {}),
+    ...(input.ownMusic ? { ownMusic: true } : {}),
+    ...(input.wide ? { wide: true } : {}),
+    ...(input.watermarked ? { watermarked: true } : {}),
     createdAt: Date.now(),
   };
   clips = [clip, ...clips].slice(0, MAX_CLIPS);
@@ -203,6 +227,14 @@ export function setPublishClipGenes(queueJobId: string, genes: ClipGenes): void 
     return { ...c, library: { ...c.library, genes } };
   });
   if (changed) emit();
+}
+
+/** --- post-kit --- What a cut made in the Clip editor keeps of the clip it was cut from, put on it as it is offered. */
+export function setPublishClipKit(id: string, kit: Pick<PublishClip, "question" | "ownMusic" | "watermarked">): void {
+  const { question, ownMusic, watermarked } = kit;
+  if (!clips.some((c) => c.id === id) || !(question || ownMusic || watermarked)) return;
+  clips = clips.map((c) => (c.id !== id ? c : { ...c, ...(question ? { question } : {}), ...(ownMusic ? { ownMusic } : {}), ...(watermarked ? { watermarked } : {}) }));
+  emit();
 }
 
 export function removePublishClip(id: string): void {

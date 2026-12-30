@@ -319,6 +319,8 @@ export interface RuleCutParts {
   lengthSec: boolean;
   /** (closing fix) whether the End card on screen is the rule's: its cut of whole loops has none */
   cardSec?: boolean;
+  /** --- post-kit --- whether the hook on screen is empty because the clip shows its own question (hookOnQuestion), not because the user emptied it */
+  hook?: boolean;
 }
 
 /** --- cut-keeps-ending --- (closing fix) The parts the rule's cut of these beats puts on screen: its start, its length, and for whole loops its card. */
@@ -333,7 +335,15 @@ export function ruleCutParts(beats: ClipBeats): RuleCutParts {
  * (closing fix) The same for the card: a loop's cut with no card never takes the End card off the next clip's cut.
  */
 export function rememberedEdit(saved: ClipEditSpec, shown: ClipEditSpec, fromRule: RuleCutParts): ClipEditSpec {
-  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec, cardSec: fromRule.cardSec ? saved.cardSec : shown.cardSec };
+  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec, cardSec: fromRule.cardSec ? saved.cardSec : shown.cardSec, ...(fromRule.hook ? { hook: saved.hook } : {}) /* --- post-kit --- */ };
+}
+
+/**
+ * --- post-kit --- The hook a cut opens with: none over a clip that shows its own question (`question`) while the remembered one is the
+ * editor's default ("Will it escape?" was written over "Will it get out?"). A hook the user typed stays.
+ */
+export function hookOnQuestion(spec: ClipEditSpec, question: string | null | undefined, defaultHook: string): ClipEditSpec {
+  return question && spec.hook === defaultHook ? { ...spec, hook: "" } : spec;
 }
 
 /** --- cut-keeps-ending --- Where the ending is against a cut: inside it, after its end, before its start; null: no ending known. */

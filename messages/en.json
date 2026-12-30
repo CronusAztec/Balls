@@ -5435,6 +5435,9 @@
       "file": "File",
       "edit": "Clip editor"
     },
+    "saveCover": "Save cover picture",
+    "saveCoverTip": "Save one frame of the finished clip to set as its cover",
+    "coverFailed": "This browser cannot take a picture from this file.",
     "seconds": "{sec} s",
     "megabytes": "{mb} MB",
     "removeClip": "Remove this clip from the list",
@@ -5457,10 +5460,16 @@
       "hashtags": "{used}/{max} hashtags",
       "tags": "tags {used}/{max}"
     },
-    "sharedNote": "One set of words for every platform; a platform tab changes that platform's copy only. Each platform gets its own tag (#fyp, #reels, #Shorts).",
+    "sharedNote": "One set of words for every platform. A platform tab changes that platform's copy only. YouTube always gets #Shorts. TikTok gets #fyp and Instagram gets #reels while the post has fewer than five hashtags.",
+    "notes": {
+      "hashtags": "Keep it to five hashtags. Instagram has announced a limit of five a post.",
+      "reelLength": "Instagram does not recommend reels over 3 minutes to people who do not follow you.",
+      "shortMusic": "YouTube blocks a Short over 1 minute while its music has a copyright claim.",
+      "tiktokMark": "TikTok does not allow apps that post for you to add their own mark. Upload this free clip by hand."
+    },
     "platformNote": {
       "tiktok": "TikTok: the caption with its hashtags, up to 2,200 characters.",
-      "instagram": "Instagram Reels: up to 2,200 characters and 30 hashtags.",
+      "instagram": "Instagram Reels: up to 2,200 characters and five hashtags.",
       "youtube": "YouTube: a title of up to 100 characters and a description of up to 5,000 bytes (no < or >); #Shorts comes first and the hashtags also become tags."
     },
     "sendTo": "Send to {name}",

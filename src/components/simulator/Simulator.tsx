@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
 import { useViralBot, type MadeClip } from "./useViralBot"; // --- viral-bot ---
 import { useHeroStill } from "./useHeroStill"; // --- mode-thumbnails ---
-import { offerPublishClip } from "@/lib/publish/clips"; // --- social-publish --- finished clips go to the Publish block
+import { offerPublishClip, type ClipKit } from "@/lib/publish/clips"; // --- social-publish --- finished clips go to the Publish block
+import { clipQuestionOf } from "@/lib/clipQuestion"; // --- post-kit ---
 import { beatsOfExport, wholeLoopExport } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending --- (a fast export's beats travel with its clip)
 import { measuredFirstImpactSec } from "@/lib/crew/clip"; // --- cut-keeps-ending ---
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings --- (a clip keeps the loop-style words of its run)
@@ -2129,6 +2130,16 @@ export default function Simulator() {
   // --- end themes
   // --- clip-run --- (round four follow-ups) the run on the stage as a clip's run (lib/recordTap.ts ClipRun), from refs alone: Stop
   // and the finder read it whenever they run, whatever render made them
+  // --- post-kit --- what a clip's words and notes in the Publish block follow, as the run was made: the question it shows (Circle
+  // Illusion's rings and nested circles have their own), whether its sound holds a loaded song, and a frame wider than tall
+  const clipKitOf = (look: SimulatorSettings): ClipKit => {
+    const key = `ClipHooks.${look.mode}`;
+    const own = look.mode !== "illusion" ? "" : look.ilType === "rings" ? t("Simulator.canvasIllusionHookRings") : look.ilType === "nested" ? t("Simulator.canvasIllusionHookNested") : "";
+    const size = resolutionToSize(look.recordingResolution);
+    return { question: clipQuestionOf(look, own || (t.has(key) ? t(key) : "")), ownMusic: (!!musicTrack && look.musicVolume > 0) || (look.sliceSong && !!sliceSongInfo), wide: size.width > size.height };
+  };
+  const clipKitRef = useRef(clipKitOf);
+  clipKitRef.current = clipKitOf;
   const readClipRun = useCallback((): ClipRun => {
     const look = themeLookRef.current;
     return {
@@ -2140,6 +2151,7 @@ export default function Simulator() {
       loopCaption: loopCaptionContext(look), // --- low-findings --- (the clip's own loop-style words)
       linkKey: settingsToSearchParams(look).toString(), // --- export-result --- (the clip's settings, as its link writes them)
       game: labGameOf(look), // --- lab-stage-name --- (the Mode Lab game the clip shows)
+      kit: clipKitRef.current(look), // --- post-kit ---
     };
   }, []);
 
@@ -3061,7 +3073,7 @@ export default function Simulator() {
       if (blob && !clip && !quietIfEmpty) setRecordingError(true);
       if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
       if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
-      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */, words: madeClipWords(made, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */ }); // --- social-publish ---
+      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */, words: madeClipWords(made, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, ...made.kit, watermarked: recorder.isWatermarked() /* --- post-kit --- */ }); // --- social-publish ---
       if (clip) setExportResult((last) => exportResultReducer(last, { speeds, type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
     }
     setIsRecording(false);
@@ -3421,12 +3433,12 @@ export default function Simulator() {
         wholeLoops: s.exportWholeLoops, // --- loop-foundation --- (a looping run: whole cycles)
         loopHud: loopHudRef.current.spec ? loopHudFrameOf : undefined, // --- loop-foundation ---
       });
-      batchJob?.settle(result ? { result } : { cancelled: true }); // --- batch-render --- the batch names, downloads and zips its files
+      batchJob?.settle(result ? { result, kit: clipKitRef.current(s) /* --- post-kit --- */ } : { cancelled: true }); // --- batch-render --- the batch names, downloads and zips its files
       if (!result) setFastExport({ status: "cancelled" });
       else {
         if (!batchJob) downloadExport(result.blob, result.format.extension); // --- batch-render --- (not for a batch job)
         if (!batchJob) trackClipExport({ kind: "fast", mode: s.mode, res: s.recordingResolution, secs: result.durationSec, watermark: result.watermarked ? "free" : "pro" }); // --- analytics --- (a batch counts its ZIP instead)
-        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
+        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */, ...clipKitRef.current(s), watermarked: result.watermarked /* --- post-kit --- */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
         setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number", cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */ })); // --- export-result --- (a batch's clip sets none)

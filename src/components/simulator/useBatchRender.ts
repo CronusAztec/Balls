@@ -32,7 +32,7 @@ import { jdmRhythmPlayedByHand } from "@/lib/physics/modes/jdmRhythmFields"; // 
 import type { FastExportState } from "./sections/FastExportSection";
 import { labGameOf, queuedJobGame } from "@/lib/labGame"; // --- lab-stage-name --- (round four follow-ups: a job and its clip name the Mode Lab game)
 import { startSettings } from "@/lib/studioLooks"; // --- lab-stage-name --- (final review: the look a mode the batch changes to begins in)
-import { offerPublishClip, type PublishClipLibrary } from "@/lib/publish/clips"; // --- social-publish --- · --- cut-reedit --- (PublishClipLibrary)
+import { offerPublishClip, type ClipKit, type PublishClipLibrary } from "@/lib/publish/clips"; // --- social-publish --- · --- cut-reedit --- (PublishClipLibrary)
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings ---
 // --- free-watermark --- (was paywall-gate) the batch runner – the Batch block, the viral bot's renders, the desktop render queue –
 // runs for everyone: its clips are fast exports, which carry the watermark without a verified Pro licence (lib/watermark/seal.ts)
@@ -61,7 +61,7 @@ export interface BatchExportRequest {
   settle: (outcome: BatchExportOutcome) => void;
 }
 
-export type BatchExportOutcome = { result: FastRenderResult } | { cancelled: true } | { error: string };
+export type BatchExportOutcome = { result: FastRenderResult; kit?: ClipKit /* --- post-kit --- */ } | { cancelled: true } | { error: string };
 
 export type BatchJobStatus = "queued" | "preparing" | "rendering" | "done" | "failed" | "cancelled" | "skipped";
 
@@ -385,7 +385,7 @@ export function useBatchRender(options: UseBatchRenderOptions): { panel: BatchPa
           const extension = result.format.extension;
           const base = uniqueFileBase(customJob ? customJob.name : batchFileBase({ mode, seed: job.seed, durationSec: result.durationSec, variant: job.variant }), extension, used); // --- viral-bot --- (its own name)
           files.current.set(job.id, { name: `${base}.${extension}`, extension, blob: result.blob, durationSec: result.durationSec, result /* --- agent-cli --- */ });
-          offerPublishClip({ blob: result.blob, name: `${base}.${extension}`, source: customJob ? "bot" : "batch", durationSec: result.durationSec, mode, seed: job.seed, botClipId: customJob ? customJob.name : null, loopCaption: loopCaptionContext(s) /* --- low-findings --- (the job's own settings) */, library: customJob?.library ?? null /* --- cut-reedit --- */, game /* --- lab-stage-name --- */ }); // --- social-publish --- (a bot clip's copy comes from its plan)
+          offerPublishClip({ blob: result.blob, name: `${base}.${extension}`, source: customJob ? "bot" : "batch", durationSec: result.durationSec, mode, seed: job.seed, botClipId: customJob ? customJob.name : null, loopCaption: loopCaptionContext(s) /* --- low-findings --- (the job's own settings) */, library: customJob?.library ?? null /* --- cut-reedit --- */, game /* --- lab-stage-name --- */, ...outcome.kit, watermarked: result.watermarked /* --- post-kit --- */ }); // --- social-publish --- (a bot clip's copy comes from its plan)
           if (customJob ? customJob.download : definitionRef.current.downloadEach) downloadExport(result.blob, extension, base);
           patchJob(job.id, { status: "done", wallMs, durationSec: result.durationSec, bytes: result.blob.size, fileName: `${base}.${extension}` });
         }

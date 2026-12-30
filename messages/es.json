@@ -5435,6 +5435,9 @@
       "file": "Archivo",
       "edit": "Editor de clips"
     },
+    "saveCover": "Guardar portada",
+    "saveCoverTip": "Guarda un fotograma del clip terminado para usarlo como portada",
+    "coverFailed": "Este navegador no puede sacar una imagen de este archivo.",
     "seconds": "{sec} s",
     "megabytes": "{mb} MB",
     "removeClip": "Quitar este clip de la lista",
@@ -5457,10 +5460,16 @@
       "hashtags": "{used}/{max} hashtags",
       "tags": "etiquetas {used}/{max}"
     },
-    "sharedNote": "Un solo texto para todas las plataformas; la pestaña de una plataforma solo cambia su versión. Cada plataforma recibe su propia etiqueta (#fyp, #reels, #Shorts).",
+    "sharedNote": "Un solo texto para todas las plataformas. La pestaña de una plataforma solo cambia su versión. YouTube siempre recibe #Shorts. TikTok recibe #fyp e Instagram #reels mientras la publicación tenga menos de cinco hashtags.",
+    "notes": {
+      "hashtags": "Usa cinco hashtags como máximo. Instagram ha anunciado un límite de cinco por publicación.",
+      "reelLength": "Instagram no recomienda reels de más de 3 minutos a quienes no te siguen.",
+      "shortMusic": "YouTube bloquea un Short de más de 1 minuto mientras su música tenga una reclamación de derechos de autor.",
+      "tiktokMark": "TikTok no permite que las aplicaciones que publican por ti añadan su propia marca. Sube este clip gratuito a mano."
+    },
     "platformNote": {
       "tiktok": "TikTok: la descripción con sus hashtags, hasta 2200 caracteres.",
-      "instagram": "Reels de Instagram: hasta 2200 caracteres y 30 hashtags.",
+      "instagram": "Reels de Instagram: hasta 2200 caracteres y cinco hashtags.",
       "youtube": "YouTube: un título de hasta 100 caracteres y una descripción de hasta 5000 bytes (sin < ni >); #Shorts va primero y los hashtags también se convierten en etiquetas."
     },
     "sendTo": "Enviar a {name}",

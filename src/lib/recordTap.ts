@@ -1,5 +1,6 @@
 import type { SimulatorSettings } from "@/lib/settings"; // (types only: the module stays pure)
 import type { LoopCaptionContext } from "@/lib/publish/loopCaption"; // (a type only)
+import type { ClipKit } from "@/lib/publish/clips"; // (a type only)
 
 /*
  * --- record-tap --- (round four S4.1, owner decision D8) What a tap on Record Video does, as one pure plan. Pressed in the
@@ -97,6 +98,8 @@ export interface ClipRun {
   linkKey: string;
   /** --- lab-stage-name --- The Mode Lab game the run plays (lib/labGame.ts labGameOf), null for any other run. */
   game: string | null;
+  /** --- post-kit --- The question the run shows and whether its sound holds a loaded song (lib/publish/clips.ts), for the Publish offer. */
+  kit?: ClipKit;
 }
 
 /**

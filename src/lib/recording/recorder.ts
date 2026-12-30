@@ -18,7 +18,7 @@
  */
 import { SITE_SLUG } from "@/lib/site";
 import { drawEdgeText } from "@/lib/captions"; // --- edge-text-fit ---
-import { prepareStamp, sealWatermark, stampFrame, type FrameMark } from "@/lib/watermark/seal"; // --- free-watermark ---
+import { prepareStamp, sealVerdict, sealWatermark, stampFrame, type FrameMark } from "@/lib/watermark/seal"; // --- free-watermark ---
 import { liveMarkCovers } from "@/lib/watermark/live"; // --- watermark-everywhere --- (the page's canvas carries the mark itself)
 import type { LiveHud } from "@/lib/watermark/liveLayout"; // --- low-findings ---
 import { drawLoopHud, loopHudLayout, loopHudRoom /* --- hud-room --- */, type LoopHudFrame } from "@/lib/loop/hud"; // --- loop-foundation ---
@@ -210,6 +210,7 @@ export class VideoRecorder {
   private chunks: Blob[] = [];
   private sourceCanvas: HTMLCanvasElement | null;
   private recordingCanvas: HTMLCanvasElement | null = null;
+  private watermarked = false; // --- post-kit ---
   private animationFrameId: number | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
   private untap: (() => void) | null = null; // --- low-findings ---
@@ -237,6 +238,7 @@ export class VideoRecorder {
     // --- free-watermark --- everyone records; the stored licence, verified again now, decides whether the frames get the mark
     const seal = await sealWatermark();
     if (!this.sourceCanvas) return false;
+    this.watermarked = sealVerdict(seal) === "marked"; // --- post-kit ---
     this.chunks = [];
     const width = options.resolution?.width || this.sourceCanvas.width;
     const height = options.resolution?.height || this.sourceCanvas.height;
@@ -337,6 +339,11 @@ export class VideoRecorder {
       };
       recorder.stop();
     });
+  }
+
+  /** --- post-kit --- Whether the frames of the last recording started carry the watermark: its seal's verdict, read only (no option here changes it). */
+  isWatermarked() {
+    return this.watermarked;
   }
 
   isRecording() {

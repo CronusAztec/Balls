@@ -12654,6 +12654,8 @@ await smokeBlock("social-publish", async () => {
     // 2. A computer: pick a clip, the words are written, Send to TikTok downloads + copies + opens the upload page.
     await p1.locator("#publish-file-input").setInputFiles(clipFile);
     const ready = await p1.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready", null, { timeout: 10000 }).then(() => true).catch(() => false);
+    // --- post-kit --- two hashtags leave room for the platform's own tag (at five the clip's own fill the post: publish words (a))
+    await p1.locator('[data-publish-field="hashtags"]').fill("#bouncingball #simulation", { timeout: 10000 }).catch(() => {});
     const caption = await p1.locator('[data-publish-field="caption"]').inputValue().catch(() => "");
     const limits = await block.locator("[data-publish-limits]").count();
     const [download, popup] = await Promise.all([p1.waitForEvent("download", { timeout: 15000 }).catch(() => null), ctx1.waitForEvent("page", { timeout: 15000 }).catch(() => null), p1.getByTestId("publish-share-tiktok").click()]);
@@ -12796,6 +12798,7 @@ await smokeBlock("social-publish", async () => {
     await openPublish(p2);
     await p2.locator("#publish-file-input").setInputFiles(clipFile);
     await p2.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready", null, { timeout: 10000 }).catch(() => {});
+    await p2.locator('[data-publish-field="hashtags"]').fill("#bouncingball #simulation", { timeout: 10000 }).catch(() => {}); // --- post-kit ---
     await p2.getByTestId("publish-share-instagram").click();
     const sharedNote = await p2.getByTestId("publish-share-note").getAttribute("data-kind", { timeout: 10000 }).catch(() => null);
     const shared = await p2.evaluate(() => window.__shared);
@@ -12986,10 +12989,12 @@ await smokeBlock("publish-words", async () => {
     }
     const tags = shared?.hashtags ?? "";
     const body = (shared?.caption ?? "").trim();
+    // --- post-kit --- TikTok's and Instagram's own tag comes on only while the post has fewer than five hashtags
+    const roomForOwn = tags.split(" ").filter(Boolean).length < 5;
     const expected = {
       all: `${body}\n\n${tags}`,
-      tiktok: `${body}\n\n${tags} #fyp`,
-      instagram: `${body}\n\n${tags} #reels`,
+      tiktok: `${body}\n\n${tags}${roomForOwn ? " #fyp" : ""}`,
+      instagram: `${body}\n\n${tags}${roomForOwn ? " #reels" : ""}`,
       "youtube-title": shared?.title ?? "",
       "youtube-description": `${body}\n\n#Shorts ${tags}`,
     };
@@ -13006,12 +13011,12 @@ await smokeBlock("publish-words", async () => {
       `(${JSON.stringify({ error: seen.error, file: seen.file, ready: seen.ready, source: seen.source, shared: shared && { tab: shared.tab, title: shared.title, caption: ends(shared.caption), hashtags: shared.hashtags } })})`,
     );
     check(
-      `publish words (a): Copy for TikTok puts on the clipboard the caption on screen ending in the hashtags on screen and #fyp, and no Unlock dialog opens; the line says "${said.tiktok}"`,
+      `publish words (a): Copy for TikTok puts on the clipboard the caption on screen ending in the hashtags on screen${roomForOwn ? " and #fyp" : ", five of them, so no #fyp"}, and no Unlock dialog opens; the line says "${said.tiktok}"`,
       !seen.error && !!seen.tabs.TikTok?.[0] && pressOk(seen.tabs.TikTok[0]),
       `(${JSON.stringify({ error: seen.error, expected: ends(expected.tiktok), got: ends(seen.tabs.TikTok?.[0]?.text), status: seen.tabs.TikTok?.[0]?.after.status, dialogs: seen.tabs.TikTok?.[0]?.after.dialogs, buttons: seen.tabs.TikTok?.[0]?.after.buttons })})`,
     );
     check(
-      "publish words (a): every tab's Copy button copies what Send would post there: Instagram's ends in #reels, YouTube's title and description are copied apart with #Shorts first, the All tab's words carry no platform's tag",
+      "publish words (a): every tab's Copy button copies what Send would post there: Instagram's gets #reels only where there is room within five hashtags, YouTube's title and description are copied apart with #Shorts first, the All tab's words carry no platform's tag",
       !seen.error && presses.length === 5 && presses.every(pressOk),
       `(${JSON.stringify(presses.map((x) => ({ id: x.id, ok: pressOk(x), got: ends(x.text), expected: ends(expected[x.id]), status: x.after.status, dialogs: x.after.dialogs, buttons: x.after.buttons.map((b) => `${b.id} "${b.name}"${b.off ? " off" : ""}`) })))})`,
     );

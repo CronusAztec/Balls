@@ -628,7 +628,11 @@ describe("output files", () => {
 
   it("the caption file, the posting schedule and the whole set", () => {
     const text = captionFileText(day.clips[0], copy);
-    expect(text).toContain(day.clips[0].post.caption);
+    // --- post-kit --- a Reels clip's file holds the caption with the first five of its hashtags; the plan keeps them all
+    const { caption, hashtags } = day.clips[0].post;
+    expect(hashtags.length).toBeGreaterThan(5);
+    expect(caption.endsWith(`\n\n${hashtags.join(" ")}`)).toBe(true);
+    expect(text).toContain(`${caption.slice(0, -hashtags.slice(5).join(" ").length - 1)}\n`);
     expect(text).toContain(day.clips[0].shareUrl);
     expect(text).toContain(day.clips[0].post.note);
     const md = scheduleMarkdown(day.clips, copy, { date: day.date, platform: "reels" }, rendered);
