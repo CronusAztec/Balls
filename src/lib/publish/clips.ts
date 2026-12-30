@@ -247,6 +247,13 @@ export function setPublishClipKit(id: string, kit: Pick<PublishClip, "question" 
   emit();
 }
 
+/** --- post-kit --- Where a cut made in the Clip editor has its end card and its verdict, put on it as it is offered (lib/publish/cover.ts cutMarks). */
+export function setPublishClipMarks(id: string, marks: Pick<PublishClip, "actionSec" | "verdictSec">): void {
+  if (!clips.some((c) => c.id === id) || !Object.keys(marks).length) return;
+  clips = clips.map((c) => (c.id === id ? { ...c, ...marks } : c));
+  emit();
+}
+
 export function removePublishClip(id: string): void {
   const next = clips.filter((c) => c.id !== id);
   if (next.length === clips.length) return;

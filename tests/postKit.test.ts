@@ -14,7 +14,7 @@ import { clipQuestionOf } from "@/lib/clipQuestion";
 import { defaultCaption } from "@/lib/captions";
 import { MODE_IDS } from "@/lib/physics/types";
 import { composePost, emptyDraft, platformHashtags, type PublishDraft } from "@/lib/publish/caption";
-import { offerPublishClip, publishClips, resetPublishClips, setPublishClipKit } from "@/lib/publish/clips";
+import { offerPublishClip, publishClips, resetPublishClips, setPublishClipKit, setPublishClipMarks } from "@/lib/publish/clips";
 import { PublishController, sendPlan } from "@/lib/publish/controller";
 import { defaultDraft } from "@/lib/publish/copy";
 import { coverFileName, coverPicture, coverSecOf, cutMarks, type CoverDeps } from "@/lib/publish/cover";
@@ -332,7 +332,7 @@ describe("the cover picture", () => {
     expect(sim).toContain("verdictSec: result.verdictSec");
     expect(sim).toContain("verdictSec: recorder.verdictAt()");
     expect(read("src/components/simulator/useBatchRender.ts")).toContain("verdictSec: result.verdictSec");
-    expect(read("src/components/simulator/clipEditor/ClipEditorDialog.tsx")).toContain("...cutMarks(kit, result.spec)");
+    expect(read("src/components/simulator/clipEditor/ClipEditorDialog.tsx")).toContain("setPublishClipMarks(cutClip.id, cutMarks(kit, result.spec));");
     expect(read("src/components/simulator/desktop/useRenderQueue.ts")).toContain("...cutMarks({ verdictSec: file.result?.verdictSec }, result.spec)");
     // both read it off the head block the canvas publishes, and write nothing
     for (const file of ["src/lib/recording/fastRender.ts", "src/lib/recording/recorder.ts"]) expect(read(file), file).toMatch(/publishedHead\([\w.]+\)\?\.verdict\)/);
@@ -340,6 +340,11 @@ describe("the cover picture", () => {
     expect(offerPublishClip({ blob, name: "a", source: "edit", actionSec: 11, verdictSec: 6 })).toMatchObject({ actionSec: 11, verdictSec: 6 });
     const bare = offerPublishClip({ blob, name: "b", source: "recording", verdictSec: null });
     for (const key of ["actionSec", "verdictSec"]) expect(bare).not.toHaveProperty(key);
+    // the Clip editor puts them on its cut the way it does the kit: no marks change nothing
+    setPublishClipMarks(bare.id, {});
+    expect(publishClips().find((c) => c.id === bare.id)).toBe(bare);
+    setPublishClipMarks(bare.id, { actionSec: 11, verdictSec: 6 });
+    expect(publishClips().find((c) => c.id === bare.id)).toMatchObject({ name: bare.name, actionSec: 11, verdictSec: 6 });
     resetPublishClips();
   });
 
