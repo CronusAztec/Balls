@@ -15,8 +15,8 @@ import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { CLIP, clipMix } from "@/lib/clipLook";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import type { PhysicsEngine } from "@/lib/physics/engine";
-import { EV_BLINK, EV_BLOCK, EV_CAST, EV_CLASH, EV_LIGHTNING, EV_POP, EV_RIM, EV_SHOCK, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, PK_ABILITY, PK_BOMB, PK_CARD, PK_HAMMER, PK_SHOT, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
-import { FL_SHAPES, FL_SUMMON_SHAPES, type FlShape } from "@/lib/physics/modes/fightLeagueRoster";
+import { EV_BLINK, EV_BLOCK, EV_CAST, EV_CLASH, EV_CUT, EV_HEAL, EV_LIGHTNING, EV_POP, EV_RIM, EV_SHOCK, EV_SLAM, FL_BLOW_CAP, FL_EVENT_CAP, PK_ABILITY, PK_BOMB, PK_CARD, PK_HAMMER, PK_SHOT, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
+import { FL_ABILITY_PRIMITIVES, FL_SHAPES, FL_SUMMON_SHAPES, type FlPrimitive, type FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { fakeCanvas, fakeDocument, type FakeContext } from "./fakeCanvas";
@@ -787,6 +787,178 @@ describe("an ability", () => {
     s.a.speedMulUntil = -Infinity;
     s.event(EV_BLINK, { slot: 0, x: s.a.x, y: s.a.y, x2: s.b.x, y2: s.b.y });
     expect([0, 100, 200, 259, 260].map((ms) => copies(ms).length)).toEqual([3, 2, 1, 1, 0]);
+  });
+
+  it("cuts from wall to wall as wide as it hurts, after a thin line that shows the way for 300 ms; of one caster's cuts the newest is the large one", () => {
+    const s = quiet();
+    const y = s.field.cy;
+    const [x, x2] = [s.field.cx - s.field.half, s.field.cx + s.field.half];
+    const task = s.view.tasks.find((t) => !t.active)!;
+    Object.assign(task, { active: true, kind: "cut", owner: 0, born: s.now, at: s.now + 450, x, y, x2, y2: y, radius: 0.35 * s.a.r });
+    expect(s.at(100, "drawUnder")).toEqual([]);
+    const line = s.at(200, "drawUnder");
+    expect(line.map((d) => [d.kind, d.colour])).toEqual([["stroke", s.inner.fr.inks[0].main]]);
+    expect(line[0].width / s.px).toBeCloseTo(3, 6);
+    task.active = false;
+    s.event(EV_CUT, { slot: 0, x, y, x2, y2: y });
+    const cut = fills(s.at(0, "drawFloor"));
+    expect(cut.map((d) => d.colour)).toEqual([s.inner.fr.inks[0].main, CLIP.bone]);
+    expect(span(cut[0]).bottom - span(cut[0]).top).toBeCloseTo(0.7 * s.a.r, 6);
+    expect(cut[0].points[0]).toEqual([x, y]);
+    expect(cut[0].points[2]).toEqual([x2, y]);
+    expect(span(fills(s.at(200, "drawFloor"))[0]).bottom - y).toBeLessThan(0.3 * s.a.r);
+    expect(s.at(260, "drawFloor")).toEqual([]);
+    s.event(EV_CUT, { slot: 0, t: s.now + 150, x: s.field.cx, y: y - 80, x2: s.field.cx, y2: y + 80 });
+    const both = s.at(160, "drawFloor");
+    expect(strokes(both).map((d) => span(d).y)).toEqual([y]);
+    expect(fills(both).map((d) => span(d).x)).toEqual([s.field.cx, s.field.cx].map((v) => expect.closeTo(v, 6)));
+  });
+
+  it("draws a dashed ring round a slowed fighter, a turning one of short dashes round a confused one, a whole one round an invulnerable or reflecting one", () => {
+    const rings = (how: Record<string, unknown>, ms = 0, still = false) => {
+      const s = quiet(still);
+      Object.assign(s.b, how);
+      return strokes(s.at(ms, "drawSigns")).filter((d) => d.colour === CLIP.bone);
+    };
+    // (an arc is told by four points, a dash's start by one)
+    const dashes = (d: Drawn[]) => d.map((v) => v.points.length / 5);
+    expect(dashes(rings({ slowUntil: Infinity }))).toEqual([7]);
+    expect(dashes(rings({ confusedUntil: Infinity }))).toEqual([14]);
+    for (const how of [{ invulnUntil: Infinity }, { reflectUntil: Infinity }, { invulnUntil: Infinity, slowUntil: Infinity, confusedUntil: Infinity }]) expect(dashes(rings(how))).toEqual([1]);
+    expect(rings({ confusedUntil: Infinity })[0].points).not.toEqual(rings({ confusedUntil: Infinity }, 100)[0].points);
+    same(rings({ confusedUntil: Infinity }, 0, true), rings({ confusedUntil: Infinity }, 100, true));
+    // (time that runs slow holds every fighter but the caster's side; a held one has its brackets alone)
+    const s = quiet();
+    Object.assign(s.view, { slowTimeUntil: s.now + 1000, slowTimeTeam: s.a.team });
+    expect(strokes(s.at(0, "drawSigns")).filter((d) => d.colour === CLIP.bone)).toHaveLength(1);
+    s.b.frozenUntil = Infinity;
+    expect(strokes(s.at(0, "drawSigns")).filter((d) => d.colour === CLIP.bone)).toHaveLength(0);
+    expect(fills(s.at(0, "drawSigns"))).toHaveLength(1);
+  });
+
+  it("puts a plus over a healed body for 300 ms, over the chevrons if it has them", () => {
+    const s = quiet();
+    s.event(EV_HEAL, { slot: 0 });
+    const plus = fills(s.at(0, "drawSigns"));
+    expect(plus.map((d) => [d.points.length, d.colour])).toEqual([[12, CLIP.bone]]);
+    expect(span(plus[0]).bottom).toBeLessThan(s.a.y - s.a.r);
+    expect(s.at(290, "drawSigns")).not.toEqual([]);
+    expect(s.at(300, "drawSigns")).toEqual([]);
+    Object.assign(s.a, { dmgMulUntil: s.now + 1000, dmgMul: 1.5 });
+    const both = fills(s.at(0, "drawSigns"));
+    expect(both).toHaveLength(2);
+    expect(span(both[1]).bottom).toBeLessThan(span(both[0]).top);
+  });
+
+  it("shows a summoned body as the look's own, small and without a number, a decoy as an outline, a trap as a ring of teeth that lights up when it is armed", () => {
+    const s = quiet();
+    const body = vi.spyOn((s.inner as unknown as { houseBodies: { drawBody: (...a: unknown[]) => void } }).houseBodies, "drawBody");
+    const m = s.view.minions.find((v) => !v.active)!;
+    Object.assign(m, { active: true, owner: 0, summon: true, trap: false, x: 100, y: 100, r: 0.6 * s.a.r, born: s.now, until: Infinity });
+    expect(texts(s.at(200, "drawUnder"))).toEqual([]);
+    expect(body.mock.calls.map((c) => c.slice(3, 6))).toEqual([[100, 100, 0.6 * s.a.r]]);
+    s.at(0, "drawUnder");
+    expect(body.mock.calls[1][5]).toBeLessThan(0.3 * s.a.r);
+    m.summon = false;
+    const decoy = s.at(200, "drawUnder");
+    expect(body).toHaveBeenCalledTimes(2);
+    expect(decoy.map((d) => [d.kind, d.colour])).toEqual([["fill", CLIP.ground], ["stroke", s.inner.fr.inks[0].main]]);
+    expect(span(decoy[1]).r + decoy[1].width / 2).toBeCloseTo(m.r, 6);
+    Object.assign(m, { trap: true, armedAt: s.now + 500 });
+    const [dim, lit] = [s.at(400, "drawUnder"), s.at(500, "drawUnder")];
+    same(dim, lit);
+    expect(new Set(lit.map((d) => d.colour))).toEqual(new Set([s.inner.fr.inks[0].main]));
+    expect(dim[0].colour).not.toBe(lit[0].colour);
+  });
+
+  it("builds a bone wall out from its middle where the rules have it, two thin bars if it only stops shots, and ties the pulled to the one that pulls", () => {
+    const s = quiet();
+    const w = s.view.walls.find((v) => !v.active)!;
+    Object.assign(w, { active: true, owner: 0, team: s.a.team, x1: 100, y1: 200, x2: 180, y2: 200, born: s.now, until: Infinity, solid: true });
+    const at = (ms: number) => s.at(ms, "drawUnder").filter((d) => d.colour === CLIP.bone).map(span);
+    expect(at(200)).toMatchObject([{ x: 140, y: 200, r: 40 }]);
+    expect(at(0)[0].r).toBeLessThan(20);
+    expect(strokes(s.at(200, "drawUnder")).map((d) => d.colour)).toEqual([CLIP.bone, s.inner.fr.inks[0].main]);
+    w.solid = false;
+    expect(at(200)).toHaveLength(2);
+    w.active = false;
+    Object.assign(s.b, { pullBy: 0, pullUntil: s.now + 700 });
+    const rope = s.at(0, "drawUnder");
+    expect(rope.map((d) => [d.kind, d.colour])).toEqual([["stroke", s.inner.fr.inks[0].main]]);
+    expect(rope[0].points).toEqual([[s.a.x, s.a.y], [s.b.x, s.b.y]]);
+  });
+
+  it("marks a fused charge with its reach and a ring that closes on it as the fuse burns", () => {
+    const s = quiet();
+    Object.assign(s.view.tasks.find((t) => !t.active)!, { active: true, kind: "shock", owner: 0, born: s.now, at: s.now + 1000, x: 200, y: 200, radius: 90 });
+    const sizes = [0, 500, 990].map((ms) => strokes(s.at(ms, "drawUnder")).map((d) => span(d).r));
+    expect(sizes.map((v) => v[0])).toEqual([90, 90, 90]);
+    expect(sizes[0][1]).toBeCloseTo(90, 6);
+    expect(sizes[1][1]).toBeLessThan(sizes[0][1]);
+    expect(sizes[2][1]).toBeLessThan(0.4 * s.a.r);
+    expect(s.at(1000, "drawUnder")).toEqual([]);
+  });
+
+  it("shows for every one of the roster's 26 effects, under reduced motion too", () => {
+    type Stage = ReturnType<typeof quiet>;
+    const minion = (s: Stage, more: Record<string, unknown>) => Object.assign(s.view.minions.find((v) => !v.active)!, { active: true, owner: 0, summon: false, trap: false, x: 100, y: 100, r: 10, born: s.now, until: Infinity }, more);
+    /** What a cast leaves in the view (`castEffect()`); a string: whose drawing it is instead. */
+    const casts: Record<FlPrimitive, ((s: Stage) => unknown) | string> = {
+      lightning: (s) => s.event(EV_LIGHTNING, { slot: 0, x: s.b.x, y: s.b.y }),
+      shockwave: (s) => s.event(EV_SHOCK, { slot: 0, value: 100 }),
+      arenaCuts: (s) => s.event(EV_CUT, { slot: 0, x: 60, y: 60, x2: 390, y2: 390 }),
+      beam: (s) => beam(s),
+      drain: (s) => Object.assign(s.a, { drainUntil: Infinity, targetSlot: 1 }),
+      pull: (s) => Object.assign(s.b, { pullUntil: Infinity, pullBy: 0 }),
+      fireRing: (s) => Object.assign(s.a, { fireRingUntil: Infinity, fireRingRadius: 60, fireRingShape: "flames" }),
+      giantHit: (s) => s.event(EV_SHOCK, { slot: 0, aux: 2, value: 30 }),
+      damageBurst: (s) => Object.assign(s.a, { dmgMulUntil: Infinity, dmgMul: 2 }),
+      attackSpeedBurst: (s) => Object.assign(s.a, { atkMulUntil: Infinity, atkMul: 2 }),
+      speedBurst: (s) => {
+        Object.assign(s.a, { speedMulUntil: Infinity, speedMul: 2, trailHead: 0, trailCount: 10 });
+        for (let i = 0; i < 10; i++) [s.a.trail[2 * i], s.a.trail[2 * i + 1]] = [s.a.x - (10 - i) * 0.2 * s.a.r, s.a.y];
+      },
+      blinkStrike: (s) => s.event(EV_BLINK, { slot: 0, x: 100, y: 100, x2: 300, y2: 200 }),
+      freezeAll: (s) => Object.assign(s.b, { frozenUntil: Infinity }),
+      choke: (s) => Object.assign(s.b, { heldBy: 0 }),
+      trap: (s) => minion(s, { trap: true }),
+      slowTime: (s) => Object.assign(s.view, { slowTimeUntil: Infinity, slowTimeTeam: s.a.team }),
+      confuse: (s) => Object.assign(s.b, { confusedUntil: Infinity }),
+      invulnerable: (s) => Object.assign(s.a, { invulnUntil: Infinity }),
+      reflect: (s) => Object.assign(s.a, { reflectUntil: Infinity }),
+      heal: (s) => s.event(EV_HEAL, { slot: 0 }),
+      summon: (s) => minion(s, { summon: true }),
+      decoys: (s) => minion(s, {}),
+      wall: (s) => Object.assign(s.view.walls.find((v) => !v.active)!, { active: true, owner: 0, x1: 100, y1: 200, x2: 180, y2: 200, born: s.now, until: Infinity, solid: true }),
+      volley: "the shots (houseProjectiles.ts, `drawShots()`)",
+      disarm: "the faint weapon (houseWeapons.ts)",
+      transform: "the grown body (houseBodies.ts)",
+    };
+    expect(Object.keys(casts).sort()).toEqual([...FL_ABILITY_PRIMITIVES].sort());
+    for (const still of [false, true])
+      for (const [name, cast] of Object.entries(casts)) {
+        if (typeof cast === "string") continue;
+        const s = quiet(still);
+        const drawn = () => (["drawFloor", "drawUnder", "drawSigns"] as const).flatMap((part) => s.at(20, part));
+        expect(drawn(), name).toEqual([]);
+        cast(s);
+        expect(drawn().length, `${name}${still ? ", reduced motion" : ""}`).toBeGreaterThan(0);
+        // (only the look's own set and the caster's colours)
+        for (const d of drawn()) expect(d.alpha, name).toBe(1);
+      }
+  });
+
+  it("asks nothing of the old painters", () => {
+    const s = quiet();
+    const layer = s.layer as unknown as { fx: Record<string, unknown>; projectiles: Record<string, unknown> };
+    const spies = [layer.fx, layer.projectiles].flatMap((o) =>
+      Object.getOwnPropertyNames(Object.getPrototypeOf(o))
+        .filter((n) => n.startsWith("draw"))
+        .map((n) => vi.spyOn(o as Record<string, () => void>, n)),
+    );
+    expect(spies.length).toBeGreaterThan(10);
+    for (const part of ["drawFloor", "drawUnder", "drawSigns", "drawChips", "drawNumbers", "word"] as const) s.at(0, part);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 });
 

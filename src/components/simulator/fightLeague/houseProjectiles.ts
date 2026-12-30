@@ -3,9 +3,8 @@
  * the fire rings, the strikes, the walls, the summoned and the decoys. Drawn in place of projectiles.ts while `fr.house` is on,
  * under either rules.
  *
- * Owner: lane `hits`. The shots are the look's own (`drawShape()`, `drawShots()`); the methods that still hand over to today's
- * painter (`old`) are those of `drawUnder()`. As one gets its own drawing it stops calling `old`, and the last one takes the
- * constructor's argument out.
+ * Owner: lane `hits`. Every object is the look's own (`drawShape()`); today's painter is asked for nothing any more, and the
+ * constructor's first argument goes with the renderer's next change.
  *
  * What a method gets:
  * - `ctx` in world px under the view's zoom, clipped to the arena (as houseBodies.ts). A method leaves the context as it found it;
@@ -23,10 +22,10 @@
  * in orbit, `drawShots()` the same card in the air. Size comes from the radius alone, a form only adds to the outline.
  */
 import { CLIP, clipMix } from "@/lib/clipLook";
-import { FL_MAX_SLOTS, PK_BOMB, PK_HAMMER, PK_SHIELD, flBombHeight, type FightLeagueView, type FlFighter, type FlProjectile } from "@/lib/physics/modes/fightLeague";
+import { FL_MAX_SLOTS, PK_BOMB, PK_HAMMER, PK_SHIELD, flBombHeight, type FightLeagueView, type FlFighter, type FlMinion, type FlProjectile, type FlWall } from "@/lib/physics/modes/fightLeague";
 import type { FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import type { FlFrame } from "./frame";
-import { FULL_BEAM, decided, designPx, fullShape } from "./houseFx";
+import { FULL_BEAM, HOUSE_CAST_MS, THIN_LINE, decided, designPx, fullShape } from "./houseFx";
 import type { HouseBodies } from "./houseBodies";
 import { shapeOf, type FlProjectilesPainter } from "./projectiles";
 import { TWO_PI } from "./sprites";
@@ -448,10 +447,12 @@ export class HouseProjectiles {
   private readonly second: string[] = new Array<string>(FL_MAX_SLOTS).fill("");
 
   constructor(
-    private readonly old: FlProjectilesPainter,
+    old: FlProjectilesPainter,
     /** The look's bodies: `drawBody()` draws a summoned one. */
     private readonly bodies: HouseBodies,
-  ) {}
+  ) {
+    void old;
+  }
 
   /**
    * One object of the look at (`x`, `y`) along `angle`, radius `pr`: a shot in the air, and the same thing while it orbits its owner
@@ -489,7 +490,6 @@ export class HouseProjectiles {
   /** Once a drawn frame, before anything else (the old painter has begun its own). */
   begin(fr: FlFrame, view: FightLeagueView): void {
     void view;
-    void this.bodies;
     for (let i = 0; i < this.tones.length; i++) {
       const ink = fr.inks[i];
       if (!ink || (ink.main === this.of[i] && ink.second === this.second[i])) continue;
@@ -514,16 +514,27 @@ export class HouseProjectiles {
 
   /** Where the bombs come down, on the floor; then fire rings, strikes, beams, summoned bodies and walls. */
   drawUnder(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
+    const px = view.field ? designPx(view.field) : 1;
+    const over = decided(fr, view);
+    for (const m of view.minions) if (m.active && m.trap && view.fighters[m.owner]) drawTrap(ctx, fr, m, this.tones[m.owner]);
+    if (!over) drawTasks(ctx, fr, view, px);
     for (const p of view.projectiles) {
-      if (p.active && p.kind === PK_BOMB && fr.now >= p.born && view.fighters[p.owner]) landing(ctx, p, this.tones[p.owner][MAIN], view.field ? designPx(view.field) : 1, fr.now);
+      if (p.active && p.kind === PK_BOMB && fr.now >= p.born && view.fighters[p.owner]) landing(ctx, p, this.tones[p.owner][MAIN], px, fr.now);
     }
-    this.old.drawTasks(ctx, fr, view);
-    if (!decided(fr, view)) {
+    for (const w of view.walls) if (w.active && view.fighters[w.owner]) drawWall(ctx, fr, w, px, this.tones[w.owner][MAIN]);
+    if (!over) {
       drawFlames(ctx, this, fr, view);
       drawBeams(ctx, fr, view);
+      drawPulls(ctx, fr, view, px);
     }
-    this.old.drawMinions(ctx, fr, view);
-    this.old.drawWalls(ctx, fr, view);
+    for (const m of view.minions) {
+      const f = view.fighters[m.owner];
+      if (!m.active || m.trap || !f) continue;
+      // (it grows out of the floor in 160 ms)
+      const r = m.r * (fr.still ? 1 : Math.min(1, 0.35 + (fr.now - m.born) / 246));
+      if (m.summon) this.bodies.drawBody(ctx, fr, f.row, m.x, m.y, r, fr.inks[f.slot]);
+      else drawDecoy(ctx, m.x, m.y, r, fr.inks[f.slot].main);
+    }
   }
 
   /** Every shot in the air, the tails under all of them; the number drawn (`data-fl-shots`' picture side). */
@@ -653,5 +664,106 @@ function drawBeams(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
     const t = view.fighters[f.targetSlot];
     if (!f.alive || !(fr.now < f.drainUntil) || !t?.alive || t.team === f.team) continue;
     bar(ctx, fr.x(t), fr.y(t), fr.x(f), fr.y(f), 14 * px, fr.inks[f.slot].main);
+  }
+}
+
+/** A decoy: a body's outline with nothing in it. */
+function drawDecoy(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string): void {
+  ctx.fillStyle = CLIP.ground;
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 0.12 * r;
+  ctx.beginPath();
+  ctx.arc(x, y, 0.94 * r, 0, TWO_PI);
+  ctx.fill();
+  ctx.stroke();
+}
+
+/** A trap on the floor: a ring with its teeth inwards, dim until it is armed. */
+function drawTrap(ctx: CanvasRenderingContext2D, fr: FlFrame, m: FlMinion, tones: readonly string[]): void {
+  ctx.fillStyle = ctx.strokeStyle = tones[fr.now >= m.armedAt ? MAIN : DARK];
+  ctx.lineWidth = 0.16 * m.r;
+  ctx.beginPath();
+  ctx.arc(m.x, m.y, 0.92 * m.r, 0, TWO_PI);
+  ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < TEETH; i++) {
+    const a = ((i + 0.5) * TWO_PI) / TEETH;
+    ctx.moveTo(m.x + 0.86 * m.r * Math.cos(a - 0.22), m.y + 0.86 * m.r * Math.sin(a - 0.22));
+    ctx.lineTo(m.x + 0.42 * m.r * Math.cos(a), m.y + 0.42 * m.r * Math.sin(a));
+    ctx.lineTo(m.x + 0.86 * m.r * Math.cos(a + 0.22), m.y + 0.86 * m.r * Math.sin(a + 0.22));
+    ctx.closePath();
+  }
+  ctx.fill();
+}
+const TEETH = 8;
+
+/** What is still to land: a cut's line over its last 300 ms, a fused charge with the ring it will reach and one that closes on it as the fuse burns. */
+function drawTasks(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, px: number): void {
+  for (const t of view.tasks) {
+    const f = view.fighters[t.owner];
+    if (!t.active || !f || !f.alive || fr.now >= t.at || t.kind === "blink") continue;
+    ctx.strokeStyle = ctx.fillStyle = fr.inks[t.owner].main;
+    ctx.lineWidth = THIN_LINE * px;
+    if (t.kind === "cut") {
+      if (t.at - fr.now > HOUSE_CAST_MS) continue;
+      ctx.beginPath();
+      ctx.moveTo(t.x, t.y);
+      ctx.lineTo(t.x2, t.y2);
+      ctx.stroke();
+      continue;
+    }
+    const s = 0.3 * f.r;
+    ctx.fillRect(t.x - s, t.y - s, 2 * s, 2 * s);
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.radius, 0, TWO_PI);
+    ctx.stroke();
+    ctx.lineWidth = 6 * px;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, s + (t.radius - s) * Math.min(1, (t.at - fr.now) / Math.max(1, t.at - t.born)), 0, TWO_PI);
+    ctx.stroke();
+  }
+}
+
+/** A wall: bone with an end in its owner's colour, out from its middle in 160 ms. One that only stops shots is two bars with a gap. */
+function drawWall(ctx: CanvasRenderingContext2D, fr: FlFrame, w: FlWall, px: number, colour: string): void {
+  const k = fr.still ? 1 : Math.min(1, 0.3 + (fr.now - w.born) / 229);
+  const mx = (w.x1 + w.x2) / 2;
+  const my = (w.y1 + w.y2) / 2;
+  const hx = ((w.x2 - w.x1) / 2) * k;
+  const hy = ((w.y2 - w.y1) / 2) * k;
+  const l = Math.hypot(hx, hy);
+  if (!(l > 0)) return;
+  const nx = -hy / l;
+  const ny = hx / l;
+  ctx.lineCap = "butt";
+  for (let i = w.solid ? 0 : -1; i <= 1; i += 2) {
+    const o = w.solid ? 0 : 8 * i * px;
+    ctx.lineWidth = (w.solid ? 22 : 7) * px;
+    ctx.strokeStyle = CLIP.bone;
+    ctx.beginPath();
+    ctx.moveTo(mx - hx + nx * o, my - hy + ny * o);
+    ctx.lineTo(mx + hx + nx * o, my + hy + ny * o);
+    ctx.stroke();
+    ctx.strokeStyle = colour;
+    ctx.beginPath();
+    for (let e = -1; e <= 1; e += 2) {
+      ctx.moveTo(mx + e * hx + nx * o, my + e * hy + ny * o);
+      ctx.lineTo(mx + e * hx * 0.86 + nx * o, my + e * hy * 0.86 + ny * o);
+    }
+    ctx.stroke();
+  }
+}
+
+/** The taut line between a fighter that is pulled and the one that pulls it. */
+function drawPulls(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, px: number): void {
+  for (const f of view.fighters) {
+    const by = view.fighters[f.pullBy];
+    if (!f.alive || !(fr.now < f.pullUntil) || !by?.alive) continue;
+    ctx.strokeStyle = fr.inks[by.slot].main;
+    ctx.lineWidth = 6 * px;
+    ctx.beginPath();
+    ctx.moveTo(fr.x(by), fr.y(by));
+    ctx.lineTo(fr.x(f), fr.y(f));
+    ctx.stroke();
   }
 }

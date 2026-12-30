@@ -3,10 +3,9 @@
  * behind a body struck hard, the chips, the one damage number, the wall that bends, the signs of an ability. Drawn in place of
  * fx.ts while `fr.house` is on, under either rules.
  *
- * Owner: lane `hits`. The blows and the first thirteen effects of an ability are drawn here and in houseProjectiles.ts; the others
- * still come from today's painter (`old`), which leaves the rest out of a frame in this look (fx.ts `HOUSE_LEAVES`). As a method gets its own drawing it stops calling `old`, and the last
- * one takes the constructor's argument out. The stops are not here (the page's camera: `FightLeagueLayer.cameraCue()`, lane
- * `frame`), the last blow's cut and halves neither (houseFinish.ts).
+ * Owner: lane `hits`. Everything here is this painter's own; today's (fx.ts) is asked for nothing any more, and the
+ * constructor's first argument goes with the renderer's next change. The stops are not here (the page's camera:
+ * `FightLeagueLayer.cameraCue()`, lane `frame`), the last blow's cut and halves neither (houseFinish.ts).
  *
  * What a method gets:
  * - `ctx` in world px under the view's zoom, clipped to the arena (as houseBodies.ts). A method leaves the context as it found it;
@@ -37,6 +36,8 @@ import {
   EV_BLOCK,
   EV_CAST,
   EV_CLASH,
+  EV_CUT,
+  EV_HEAL,
   EV_LIGHTNING,
   EV_POP,
   EV_RIM,
@@ -521,6 +522,11 @@ const BOLT_MS = 300;
 const SHOCK_MS = 380;
 const BURST_MS = 300;
 const BLINK_MS = 260;
+/** A cut across the arena: whole for the first part, then it thins. */
+const CUT_MS = 260;
+const CUT_HOLD_MS = 90;
+/** The plus over a healed body. */
+const HEAL_MS = 300;
 /** A step of the simulation. */
 const STEP_MS = 1000 / 60;
 /** The ring that closes: from this many radii of the caster to that many. */
@@ -548,8 +554,9 @@ export function decided(fr: FlFrame, view: FightLeagueView): boolean {
 export const FULL_BEAM = 2 ** 40;
 
 /**
- * The one shape across the arena of this frame (−1: none): a strike, a shockwave or an ability's beam. The first to begin keeps the
- * arena until it is over; what comes meanwhile is drawn small or as a thin line, so nothing that hurts is ever left out.
+ * The one shape across the arena of this frame (−1: none): a strike, a shockwave, a cut or an ability's beam. The first to begin keeps the
+ * arena until it is over – of the cuts of one caster the newest takes over –; what comes meanwhile is drawn small or as a thin line, so
+ * nothing that hurts is ever left out.
  */
 export function fullShape(fr: FlFrame, view: FightLeagueView): number {
   if (decided(fr, view)) return -1;
@@ -558,10 +565,15 @@ export function fullShape(fr: FlFrame, view: FightLeagueView): number {
   let low = 0;
   for (let s = Math.max(0, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
     const e = view.events[s % FL_EVENT_CAP];
-    const life = e.kind === EV_LIGHTNING ? BOLT_MS : e.kind === EV_SHOCK && e.aux === 0 ? SHOCK_MS : 0;
+    const life = e.kind === EV_LIGHTNING ? BOLT_MS : e.kind === EV_SHOCK && e.aux === 0 ? SHOCK_MS : e.kind === EV_CUT ? CUT_MS : 0;
     const age = fr.now - e.t;
+    if (!(age >= 0 && age < life)) continue;
+    if (e.kind === EV_CUT && best >= 0 && view.events[best % FL_EVENT_CAP].kind === EV_CUT && view.events[best % FL_EVENT_CAP].slot === e.slot) {
+      best = s;
+      continue;
+    }
     // (of the strikes of one cast the longest is the large one)
-    if (!(age >= 0 && age < life) || e.t > from || (e.t === from && e.y <= low)) continue;
+    if (e.t > from || (e.t === from && e.y <= low)) continue;
     best = s;
     from = e.t;
     low = e.y;
@@ -601,6 +613,34 @@ function drawBolt(ctx: CanvasRenderingContext2D, fr: FlFrame, field: FlField, e:
   }
   ctx.closePath();
   ctx.fill();
+}
+
+/** A cut from wall to wall, pointed at both ends, as wide in its middle as it hurts (`h` on either side); one that gives way is a thin line. */
+function drawCut(ctx: CanvasRenderingContext2D, fr: FlFrame, e: FlEvent, h: number, px: number, age: number, full: boolean, colour: string): void {
+  if (!full) {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = THIN_LINE * px;
+    ctx.beginPath();
+    ctx.moveTo(e.x, e.y);
+    ctx.lineTo(e.x2, e.y2);
+    ctx.stroke();
+    return;
+  }
+  const w = h * (fr.still ? 1 : 1 - Math.max(0, (age - CUT_HOLD_MS) / (CUT_MS - CUT_HOLD_MS)) ** 2);
+  const l = Math.hypot(e.x2 - e.x, e.y2 - e.y) || 1;
+  const nx = -(e.y2 - e.y) / l;
+  const ny = (e.x2 - e.x) / l;
+  for (let i = 0; i < 2; i++) {
+    const b = i ? 0.42 * w : w;
+    ctx.fillStyle = i ? CLIP.bone : colour;
+    ctx.beginPath();
+    ctx.moveTo(e.x, e.y);
+    ctx.lineTo((e.x + e.x2) / 2 + nx * b, (e.y + e.y2) / 2 + ny * b);
+    ctx.lineTo(e.x2, e.y2);
+    ctx.lineTo((e.x + e.x2) / 2 - nx * b, (e.y + e.y2) / 2 - ny * b);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 const BURST_FAN = Array.from({ length: 16 }, (_, i) => (i % 2 ? 1 : (i * Math.PI) / 8));
@@ -661,7 +701,56 @@ function drawChevrons(ctx: CanvasRenderingContext2D, x: number, y: number, r: nu
   }
   fillSign(ctx, r);
 }
-/** Its height (radii), and where a sign over a body begins: over a plain disc, over a crest. */
+
+/** A plus, its foot at `y`. */
+function drawPlus(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  const a = (PLUS_H / 2) * r;
+  const b = 0.12 * r;
+  ctx.beginPath();
+  ctx.moveTo(x - b, y - 2 * a);
+  ctx.lineTo(x + b, y - 2 * a);
+  ctx.lineTo(x + b, y - a - b);
+  ctx.lineTo(x + a, y - a - b);
+  ctx.lineTo(x + a, y - a + b);
+  ctx.lineTo(x + b, y - a + b);
+  ctx.lineTo(x + b, y);
+  ctx.lineTo(x - b, y);
+  ctx.lineTo(x - b, y - a + b);
+  ctx.lineTo(x - a, y - a + b);
+  ctx.lineTo(x - a, y - a - b);
+  ctx.lineTo(x - b, y - a - b);
+  ctx.closePath();
+  fillSign(ctx, r);
+}
+
+/**
+ * A ring round a body in `n` dashes, each `share` of its piece of the round (`n` 1, `share` 1: a whole ring), turned by `turn`, in
+ * bone on an edge of the ground. The dashes are arcs of one path: `setLineDash()` would make a list a frame.
+ */
+function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, n: number, share: number, turn: number): void {
+  const step = TWO_PI / n;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = turn + i * step;
+    ctx.moveTo(x + RING * r * Math.cos(a), y + RING * r * Math.sin(a));
+    ctx.arc(x, y, RING * r, a, a + share * step);
+  }
+  ctx.strokeStyle = CLIP.ground;
+  ctx.lineWidth = (RING_LINE + 0.1) * r;
+  ctx.stroke();
+  ctx.strokeStyle = CLIP.bone;
+  ctx.lineWidth = RING_LINE * r;
+  ctx.stroke();
+}
+/** The ring's radius and line (radii); the dashes of a slowed and of a confused one; the confused one's turn a radian (ms). */
+const RING = 1.25;
+const RING_LINE = 0.1;
+const SLOW_DASHES = 7;
+const DAZE_DASHES = 14;
+const DAZE_TURN_MS = 260;
+const PLUS_H = 0.62;
+
+/** The chevrons' height (radii), and where a sign over a body begins: over a plain disc, over a crest. */
 const CHEVRONS_H = 0.65;
 const OVER = 1.17;
 const OVER_CREST = 1.45;
@@ -696,7 +785,7 @@ function drawCasts(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
   }
 }
 
-/** The strikes, the shockwaves' rings and the bursts of what explodes. */
+/** The strikes, the shockwaves' rings, the cuts and the bursts of what explodes. */
 function drawShapes(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField): void {
   const full = fullShape(fr, view);
   const over = decided(fr, view);
@@ -715,6 +804,8 @@ function drawShapes(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagu
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.value * shockOpen(fr, age), 0, TWO_PI);
       ctx.stroke();
+    } else if (e.kind === EV_CUT) {
+      if (age < CUT_MS && !over) drawCut(ctx, fr, e, 0.35 * (view.fighters[e.slot]?.r ?? fr.unit), px, age, s === full, main);
     } else if (e.kind === EV_SHOCK && e.aux === 1 && age < BURST_MS) {
       // (as far as it hurts)
       const p = runOf(fr, age, BURST_MS);
@@ -784,10 +875,13 @@ class Copies {
 /** The signs over the bodies: since when a slot is held (NaN: it is not), and whether its sign stands under it. */
 class Signs {
   private readonly heldFrom = new Float64Array(FL_MAX_SLOTS).fill(NaN);
+  /** Until when a slot's plus shows. */
+  private readonly healUntil = new Float64Array(FL_MAX_SLOTS).fill(-Infinity);
   private readonly under = new Uint8Array(FL_MAX_SLOTS);
 
   clear(): void {
     this.heldFrom.fill(NaN);
+    this.healUntil.fill(-Infinity);
     this.under.fill(0);
   }
 
@@ -795,6 +889,11 @@ class Signs {
   read(f: FlFighter, now: number): void {
     if (!f.alive || !held(f, now)) this.heldFrom[f.slot] = NaN;
     else if (Number.isNaN(this.heldFrom[f.slot])) this.heldFrom[f.slot] = now;
+  }
+
+  /** Notes a healing: `slot` got health back at `t`. */
+  heal(slot: number, t: number): void {
+    if (slot >= 0 && slot < FL_MAX_SLOTS) this.healUntil[slot] = t + HEAL_MS;
   }
 
   /** The foot of a sign of `h` radii at `f`: over the body, or under it where the arena's top is too near – until there is room and to spare, or it would jump at the wall. */
@@ -807,13 +906,24 @@ class Signs {
 
   draw(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, field: FlField): void {
     const now = fr.now;
+    const slows = now < view.slowTimeUntil;
     for (const f of view.fighters) {
       if (!f.alive) continue;
       const x = fr.x(f);
       const y = fr.y(f);
       const from = this.heldFrom[f.slot];
+      // (one ring a body, and none dashed inside the brackets)
+      if (now < f.invulnUntil || now < f.reflectUntil) drawRing(ctx, x, y, f.r, 1, 1, 0);
+      else if (Number.isNaN(from) && now < f.confusedUntil) drawRing(ctx, x, y, f.r, DAZE_DASHES, 0.45, fr.still ? 0 : now / DAZE_TURN_MS);
+      else if (Number.isNaN(from) && (now < f.slowUntil || (slows && f.team !== view.slowTimeTeam))) drawRing(ctx, x, y, f.r, SLOW_DASHES, 0.66, 0);
       if (!Number.isNaN(from)) drawBrackets(ctx, x, y, f.r, fr.still ? BRACKETS[1] : BRACKETS[0] + (BRACKETS[1] - BRACKETS[0]) * ease((now - from) / HOLD_MS));
-      if (bursts(f, now, f.dmgMulUntil, f.dmgMul) || bursts(f, now, f.atkMulUntil, f.atkMul)) drawChevrons(ctx, x, this.footOf(fr, field, f, CHEVRONS_H), f.r);
+      const strong = bursts(f, now, f.dmgMulUntil, f.dmgMul) || bursts(f, now, f.atkMulUntil, f.atkMul);
+      const healed = now < this.healUntil[f.slot];
+      if (!strong && !healed) continue;
+      // (both at once stand one over the other)
+      const foot = this.footOf(fr, field, f, (strong ? CHEVRONS_H : 0) + (healed ? PLUS_H + (strong ? 0.12 : 0) : 0));
+      if (strong) drawChevrons(ctx, x, foot, f.r);
+      if (healed) drawPlus(ctx, x, foot - (strong ? CHEVRONS_H + 0.12 : 0) * f.r, f.r);
     }
   }
 }
@@ -835,10 +945,12 @@ export class HouseFx {
   private readonly word = { serial: -1, room: 0, max: 0, px: 0, w: 0, font: "" };
 
   constructor(
-    private readonly old: FlFxPainter,
+    old: FlFxPainter,
     /** The look's bodies: `drawBody()` draws a copy. */
     private readonly bodies: HouseBodies,
-  ) {}
+  ) {
+    void old;
+  }
 
   /** Once a drawn frame, before anything else (the old painter has begun its own): a new run or match starts the painter's memory over (`view.generation`, `view.matchSerial`). */
   begin(fr: FlFrame, view: FightLeagueView): void {
@@ -867,6 +979,7 @@ export class HouseFx {
     for (let s = Math.max(this.seenEvents, view.eventSerial - FL_EVENT_CAP); s < view.eventSerial; s++) {
       const e = view.events[s % FL_EVENT_CAP];
       if (e.kind === EV_LIGHTNING || (e.kind === EV_SHOCK && e.aux === 2)) this.cracks.strike(fr, view, field, e);
+      if (e.kind === EV_HEAL) this.signs.heal(e.slot, e.t);
     }
     this.seenEvents = view.eventSerial;
     this.bends.read(fr, view, field);
@@ -892,7 +1005,8 @@ export class HouseFx {
   /**
    * The signs on a fighter that an ability leaves, over the bodies, in bone, and the only place they are drawn (lane `fighters` leaves
    * them out of its body): corner brackets round a held one – frozen, choked, trapped or pinned –, two chevrons over a stronger or
-   * faster striking one. A disarmed fighter's sign is its faint weapon, a loaded giant hit's its large one (houseWeapons.ts); a burst
+   * faster striking one, a plus over a healed one, a ring round an invulnerable or reflecting one, a dashed ring round a slowed or
+   * a confused one. A disarmed fighter's sign is its faint weapon, a loaded giant hit's its large one (houseWeapons.ts); a burst
    * of speed leaves copies (`drawFloor()`). None once the match is decided.
    */
   drawSigns(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
@@ -931,7 +1045,7 @@ export class HouseFx {
    * for the last blow and none once the fight is decided.
    */
   drawNumbers(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, labels: FightLeagueLabels): void {
-    this.old.drawEvents(ctx, fr, view, labels);
+    void labels;
     const field = view.field;
     if (!field || view.matchOver || view.settings.dmgNumbers === false) return;
     let at = -1;
