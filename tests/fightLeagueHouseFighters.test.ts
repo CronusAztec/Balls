@@ -361,6 +361,10 @@ describe("a fighter's body (houseBodies.ts)", () => {
     expect(more).toEqual([]);
     expect(tail.color).toBe(mixColour(fr.inks[0].main, CLIP.ground, 0.6));
     expect(Math.min(...tail.points.map((p) => p[0]))).toBeLessThan(f.x - 2 * f.r);
+    fr.endMs = 0; // (the fight is over: the winner drags nothing into the close-up)
+    expect(way(0.25)).toEqual([]);
+    fr.endMs = -1;
+    expect(way(0.25)).toHaveLength(1);
     fr.still = true;
     expect(way(0.25)).toEqual([]);
   });

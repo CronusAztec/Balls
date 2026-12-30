@@ -254,7 +254,8 @@ export class HouseBodies {
 
   /** The tails of every fighter that moves fast enough, and over them the wedges of the swings in play (houseWeapons.ts): all of it under every weapon. */
   drawTrails(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
-    if (!fr.still)
+    // (none after the last blow, as no wedge: under the classic rules the winner stands still by then while the way it came grows long under the view)
+    if (!fr.still && fr.endMs < 0)
       for (const f of view.fighters) {
         if (!f.alive) continue;
         ctx.fillStyle = tailDark(houseInk(fr, f.slot).main);
