@@ -4,7 +4,8 @@ import { useState } from "react";
 import Tooltip from "../Tooltip";
 import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
-import { flPanelValue, flShowKind } from "@/lib/physics/modes/fightLeague";
+import { flFinaleSecOf, flPanelValue, flShowKind, flWinHoldSecOf } from "@/lib/physics/modes/fightLeague";
+import { isHouseLook } from "@/lib/clipLook"; // --- fight-panel ---
 import { FL_SEEDINGS, flBestOfGames, flClockText, flShowClipEstimateSec, sanitizeFlEntrants, type FlSeeding } from "@/lib/physics/modes/fightLeagueShow";
 
 /*
@@ -32,10 +33,12 @@ export interface FightLeagueShowsProps {
   matches: Matcher;
   settings: SimulatorSettings;
   update: (patch: Partial<SimulatorSettings>) => void;
+  /** The run's measured length (s; null: not measured). */
+  lengthSec: number | null;
 }
 
 /** The show settings of the match type (a series, a bracket, a boss rush), the clip's expected length and the win chance switch. */
-export default function FightLeagueShowsSection({ t, search, matches, settings: s, update }: FightLeagueShowsProps) {
+export default function FightLeagueShowsSection({ t, search, matches, settings: s, update, lengthSec }: FightLeagueShowsProps) {
   const kind = flShowKind({ match: s.flMatch, bestOf: s.flBestOf });
   const seriesOn = s.flMatch === "1v1" || s.flMatch === "2v2" || s.flMatch === "3v3" || s.flMatch === "bracket";
   const pool = s.flMatch === "bracket" || s.flMatch === "boss";
@@ -53,7 +56,8 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
     if (clean !== s.flEntrants) update({ flEntrants: clean });
   };
   const num = (field: "flBestOf" | "flBracketSize" | "flBossWaves" | "flBossHp" | "flBossHeal" | "flCardSec" | "flBoutCap" /* --- unlimited-sizes --- */) => (v: number) => update({ [field]: flPanelValue(field, v) } as Partial<SimulatorSettings>);
-  const estimate = kind === "single" ? 0 : flShowClipEstimateSec({ kind, bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, rules: s.flRules /* --- heavy-rules --- */ });
+  // --- fight-panel --- the measured length (the panel's Fight length row) with the finale and the hold; the estimate until it is there
+  const estimate = kind === "single" ? 0 : lengthSec !== null ? lengthSec + flFinaleSecOf(s) + flWinHoldSecOf(s) : flShowClipEstimateSec({ kind, bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, rules: s.flRules /* --- heavy-rules --- */ });
   return (
     <div className="space-y-3" data-testid="fl-shows" data-fl-show-kind={kind}>
       <Searchable search={search} matches={matches} labelKey="flShows">
@@ -122,9 +126,11 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
           {t("flClipLength", { time: flClockText(estimate) })}
         </p>
       )}
-      <Searchable search={search} matches={matches} labelKey="flOdds">
-        <Toggle t={t} labelKey="flOdds" tipKey="flOddsTip" value={s.flOdds} onChange={(v) => update({ flOdds: v })} caseStyle="title" />
-      </Searchable>
+      {!isHouseLook(s) /* --- fight-panel --- (the house look draws no win chances) */ && (
+        <Searchable search={search} matches={matches} labelKey="flOdds">
+          <Toggle t={t} labelKey="flOdds" tipKey="flOddsTip" value={s.flOdds} onChange={(v) => update({ flOdds: v })} caseStyle="title" />
+        </Searchable>
+      )}
     </div>
   );
 }

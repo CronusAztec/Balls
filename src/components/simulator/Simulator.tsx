@@ -200,10 +200,10 @@ import { fightLeagueSettingsOf } from "@/lib/physics/modes/fightLeague"; // --- 
 import { flFinaleSecOf, flHoldEndMs, flHoldStartMs, flWinHoldMs, flWinHoldSecOf } from "@/lib/physics/modes/fightLeague"; // (--- heavy-rules --- the hold and the finale by the fight's rules)
 import { flShowKind } from "@/lib/physics/modes/fightLeague"; // (Stage 5) the shows (--- page-finder-request --- their horizon: pageFinderRequest)
 // --- fl-overhaul --- (Stage 6) Make a clip
-import { flClipCaptions, flClipKoFraction, flClipNamesOf, flClipRecordingSec, flClipTopText, isFlClipCaption, planFlClip, type FlClipPlan } from "@/lib/physics/modes/fightLeagueClip";
+import { flClipKoFraction, flClipRecordingSec, planFlClip, type FlClipPlan } from "@/lib/physics/modes/fightLeagueClip";
 import { flShowClipEstimateSec } from "@/lib/physics/modes/fightLeagueShow";
 import { flClipBridge, measureFlKoSec } from "./fightLeague/makeClip";
-import { CAPTION_WINNER_TOKEN, MAX_CAPTIONS } from "@/lib/captions";
+import { fightLengthKey } from "./fightLeague/useFightLength"; // --- fight-panel ---
 // --- end fl-overhaul ---
 import { LC_HUD_BAND, landClaimClipSec, landClaimSettingsOf } from "@/lib/physics/modes/landClaim"; // --- land-claim --- (--- low-findings-2 --- LC_HUD_BAND: the loop HUD stacks under it)
 import { COLOUR_SORT_ENGINE_KEYS, COLOUR_SORT_HUD_KEYS, colourSortCounterTemplate, colourSortSettingsOf, colourSortTotal } from "@/lib/physics/colourSortSettings"; // --- colour-sort ---
@@ -4393,25 +4393,17 @@ export default function Simulator() {
       if (foundEf) initEngineForMode(engine, { ...settings, ...foundEf }); // --- ellipse-foci ---
       // --- split-screen --- every arena keeps the seed found for it (the first arena's is this page's, set above)
       if (result.arenaSeeds) update({ arenas: withArenaSeeds(settings.arenas, settings.arenaCount, result.arenaSeeds) });
-      // --- fl-overhaul --- (Stage 6) Make a clip: the clip's length (the bucket; a show's whole run when longer), its question
-      // caption ("Who wins?" → "[winner] wins!"; a cliffhanger never answers) and the Top Text, named from the found run
+      // --- fl-overhaul --- (Stage 6) Fight League's own clip: the clip's length. --- fight-panel --- Nothing else is written: no
+      // title and no caption (the visitor's own stay)
       if (flClip && settings.mode === "fightLeague") {
-        const view = engine.getFightLeagueView();
         const recordingSec = flClipRecordingSec(flClip, result.duration, flFinaleSecOf(settings), flWinHoldSecOf(settings));
-        const question = t("Controls.flClipQuestion");
-        const clipCaptions = flClipCaptions(flClip, { question, answer: t("Controls.flClipAnswer", { winner: CAPTION_WINNER_TOKEN }) });
-        const topText = flClipTopText(view.show.kind, flClipNamesOf(view), {
-          duel: (a, b) => t("Controls.flClipTopDuel", { a, b }),
-          boss: (boss, n) => t("Controls.flClipTopBoss", { boss, n }),
-          bracket: (n) => t("Controls.flClipTopBracket", { n }),
-        });
-        update({ recordingDuration: recordingSec, topText, captions: [...settings.captions.filter((c) => !isFlClipCaption(c, question)), ...clipCaptions].slice(0, MAX_CAPTIONS) });
-        flClipBridge.setStatus({ state: "found", plan: flClip, recordingSec, koFraction: flClipKoFraction(flClip, result.duration, recordingSec), seed: result.seed });
+        update({ recordingDuration: recordingSec });
+        flClipBridge.setStatus({ state: "found", plan: flClip, recordingSec, koFraction: flClipKoFraction(flClip, result.duration, recordingSec), seed: result.seed, key: fightLengthKey(settings) });
       }
       // --- end fl-overhaul ---
     }
     return result; // --- make-clip-start --- (what Make me a clip's start clip pins)
-  }, [isSearching, findDuration, findTolerance, findMaxSeeds, settings, update, initEngineForMode, finderOutcome, findEscapeAt, findWinnerTeam, paintPicture, findCount, t, readClipRun /* --- clip-run --- */]); // --- rigged --- (the outcome) --- review fix (modes-rhythm) --- (paintPicture) --- fl-overhaul --- (findCount; Stage 6: t)
+  }, [isSearching, findDuration, findTolerance, findMaxSeeds, settings, update, initEngineForMode, finderOutcome, findEscapeAt, findWinnerTeam, paintPicture, findCount, readClipRun /* --- clip-run --- */]); // --- rigged --- (the outcome) --- review fix (modes-rhythm) --- (paintPicture) --- fl-overhaul --- (findCount)
   const runFinder = useCallback(() => runFinderWith(null), [runFinderWith]); // --- fl-overhaul --- (Stage 6) the Find button: the page's own search
   // --- make-clip-start --- (round two A7) Make me a clip's start clip: the page's own search on the start look the press put on
   // (this render's runFinderWith: the press waits for the look's commit), the found seed read at once (the button turns to
@@ -4470,7 +4462,7 @@ export default function Simulator() {
   );
   // --- end clip-check ---
 
-  // --- fl-overhaul --- (Stage 6) Make a clip: the Fight League block asks (a bucket and a story); the page measures the matchup's
+  // --- fl-overhaul --- (Stage 6) Make me a clip: the Fight League block asks (a length and a story); the page measures the matchup's
   // pace (FL_CLIP_PACE_SEEDS headless runs), plans the clip, paces the HP to it when needed (a restart: the search waits for the
   // new settings) and searches it with runFinderWith()
   const [flClipPending, setFlClipPending] = useState<FlClipPlan | null>(null);
@@ -4482,7 +4474,7 @@ export default function Simulator() {
         flClipBridge.setStatus({ state: "measuring", plan: null });
         window.setTimeout(() => {
           const kind = flShowKind({ match: settings.flMatch, bestOf: settings.flBestOf });
-          const base = kind === "single" ? measureFlKoSec(settings, { width: engine.config.width, height: engine.config.height }) : null;
+          const base = (kind === "single" || request.bucket === "own") /* --- fight-panel --- */ ? measureFlKoSec(settings, { width: engine.config.width, height: engine.config.height }) : null;
           const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec, rules: settings.flRules }), rules: settings.flRules /* --- heavy-rules --- */ });
           if (plan.hp !== settings.flHp) update({ flHp: plan.hp });
           setFlClipPending(plan);

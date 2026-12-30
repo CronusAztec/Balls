@@ -210,7 +210,9 @@ describe("the mode pages' basics (lib/modePages.ts starterSettings)", () => {
     for (const mode of ["beatMachine", "waveTank", "brickRebuild", "perfectFit", "sandPlate"] as const) expect(starterSettings(mode), mode).toEqual(["theme", "durationSpan", "topText"]);
     expect(starterSettings("drawingMachine")).toEqual(["durationSpan", "topText"]);
     for (const mode of ["pendulum", "polyrhythm", "maze"] as const) expect(starterSettings(mode), mode).toEqual(["theme", "ballSize", "durationSpan", "topText"]);
-    expect(starterSettings("fightLeague")).toEqual(["ballColor", "ballSize", "ballSpeed", "durationSpan", "topText"]);
+    // (--- fight-panel --- its start look is the house look, where the fighters wear their own colours: no Ball Color)
+    expect(starterSettings("fightLeague")).toEqual(["ballSize", "ballSpeed", "durationSpan", "topText"]);
+    expect([ballRowsOf("fightLeague").color, ballRowsOf("fightLeague", { themeId: "plate" }).color, ballRowsOf("fightLeague", { houseLook: true }).color, ballRowsOf("classic", { themeId: "plate" }).color]).toEqual([true, false, false, true]);
     expect(starterSettings("colourSort")).toEqual(["theme", "durationSpan", "topText"]);
   });
 });

@@ -1,14 +1,17 @@
-import { CAPTION_WINNER_TOKEN, defaultCaption, sanitizeCaptionText, type Caption } from "@/lib/captions";
 import type { FinderOutcome, FinderOutcomeKind } from "@/lib/simulation/outcomes";
-import type { FightLeagueView, FlRules } from "./fightLeague";
-import { FL_UNDERDOG, type FlShowKind } from "./fightLeagueShow";
-import { flLaunchMs } from "./fightLeague";
+import type { FightLeagueView, FlMatch, FlRules } from "./fightLeague";
+import { FL_UNDERDOG, flBestOfGames, type FlShowKind } from "./fightLeagueShow";
+import { flLaunchMs, flShowKind } from "./fightLeague";
 
 /*
  * --- fl-overhaul --- (Stage 6) "Make a clip": the pure planning of a Fight League clip (no DOM, no clock, no random numbers).
  *
- * The panel (sections/FightLeagueCreatorSection.tsx) picks a length bucket (short 15 s, standard 25 s, long 75 s) and a story
- * (any KO, an upset, a clutch win, a comeback, an ability finish, a cliffhanger; a bracket's champion, the boss falling); the
+ * --- fight-panel --- The panel (sections/FightLeagueSection.tsx, "Make me a clip") asks for the page's own fight ("own"): the
+ * matchup, the format and the health stay, a run about as long as the matchup usually lasts is found that crowns somebody, and
+ * the clip is the whole fight. No title and no caption is written.
+ *
+ * A request can also name a length bucket (short 15 s, standard 25 s, long 75 s) and a story (any KO, an upset, a clutch win, a
+ * comeback, an ability finish, a cliffhanger; a bracket's champion, the boss falling): the
  * page (Simulator.tsx, `components/simulator/fightLeague/makeClip.ts`) measures how long the current matchup takes to a KO
  * (`FL_CLIP_PACE_SEEDS` seeds headless), asks `planFlClip()` for the plan and runs Find Simulation with it – the existing
  * finder plumbing and its UI:
@@ -23,13 +26,13 @@ import { flLaunchMs } from "./fightLeague";
  *    its last wave, any finished show or a story of its deciding match; the clip is the bucket or the whole show with its finale
  *    and the winner's hold when that is longer (`flClipRecordingSec()`).
  *
- * The found clip gets a question caption ("Who wins?", 0–2.5 s, answered with "[winner] wins!" – `CAPTION_WINNER_TOKEN`; the
- * cliffhanger asks again at the end and never answers) and a Top Text for viewers with the sound off ("Thor vs Loki", "Can
- * Gerald beat all 6?", "8 fighters. 1 champion."). No reference branding in any of it.
+ * The winner's name for a caption of the clip ("[winner]") is `flClipWinnerName()`.
  */
 
 export const FL_CLIP_BUCKETS = ["short", "standard", "long"] as const;
 export type FlClipBucket = (typeof FL_CLIP_BUCKETS)[number];
+/** --- fight-panel --- What a clip may be asked to last: a bucket, or the fight on the page as it is ("own"). */
+export type FlClipLength = FlClipBucket | "own";
 /** The clip length of each bucket (s). */
 export const FL_CLIP_BUCKET_SEC: Readonly<Record<FlClipBucket, number>> = { short: 15, standard: 25, long: 75 };
 
@@ -39,14 +42,22 @@ export type FlClipStory = (typeof FL_CLIP_STORIES)[number];
 /** Where the final KO lands in a clip of one match (fractions of the clip). */
 export const FL_CLIP_KO_WINDOW = { from: 0.82, to: 0.88 } as const;
 export const FL_CLIP_KO_MID = (FL_CLIP_KO_WINDOW.from + FL_CLIP_KO_WINDOW.to) / 2;
-/** The question caption's window (s). */
-export const FL_CLIP_QUESTION_SEC = 2.5;
-/** The cliffhanger asks again for the clip's last seconds. */
-export const FL_CLIP_CLOSING_SEC = 2;
 /** A cliffhanger's match is paced so the median KO comes a little after the cut (the both-low moment comes before it). */
 export const FL_CLIP_CLIFF_PACE = 1.08;
 /** The seeds the page measures a matchup's pace on (median KO), always the same so the pace is reproducible. */
 export const FL_CLIP_PACE_SEEDS: readonly number[] = [104729, 209459, 314189, 418919, 523649, 628379, 733109, 837839];
+/** --- fight-panel --- How far a found run of the page's own fight may be from its measured length (a share of it, and at least so many seconds). */
+export const FL_CLIP_OWN_TOLERANCE = { share: 0.15, minSec: 1.5 } as const;
+/** A show of more bouts than this is not measured: the page's estimate stands in. */
+export const FL_CLIP_PACE_BOUTS = 7;
+
+/** --- fight-panel --- The seeds a matchup's length is measured on: all of them for one match, five for a series, three for a short bracket or boss rush, none for a longer show. */
+export function flClipPaceSeeds(s: { flMatch: FlMatch; flBestOf: number; flBracketSize: number; flBossWaves: number }): readonly number[] {
+  const kind = flShowKind({ match: s.flMatch, bestOf: s.flBestOf });
+  if (kind === "single") return FL_CLIP_PACE_SEEDS;
+  const bouts = kind === "boss" ? s.flBossWaves : kind === "bracket" ? s.flBracketSize - 1 + flBestOfGames(s.flBestOf) - 1 : flBestOfGames(s.flBestOf);
+  return bouts > FL_CLIP_PACE_BOUTS ? [] : FL_CLIP_PACE_SEEDS.slice(0, kind === "series" ? 5 : 3);
+}
 /** A measured pace this close to the target keeps the HP as it is (no restart for a nudge). */
 export const FL_CLIP_PACE_SLACK = 0.04;
 export function isFlClipBucket(value: unknown): value is FlClipBucket {
@@ -128,9 +139,9 @@ export function flPacedHp(hp: number, baseSec: number | null, targetSec: number,
 
 export interface FlClipInput {
   kind: FlShowKind;
-  bucket: FlClipBucket;
+  bucket: FlClipLength;
   story: FlClipStory;
-  /** The HP now and the matchup's median KO measured at it (s into the run; one match only, null otherwise). */
+  /** The HP now and the matchup's median KO measured at it (s into the run; one match, or any fight the page keeps as it is; null otherwise). */
   hp: number;
   baseKoSec: number | null;
   /** A boss rush's waves (the boss story: it falls at the last one). */
@@ -142,7 +153,7 @@ export interface FlClipInput {
 }
 
 export interface FlClipPlan {
-  bucket: FlClipBucket;
+  bucket: FlClipLength;
   story: FlClipStory;
   kind: FlShowKind;
   /** The bucket's clip (s); a show's clip grows to the whole show (`flClipRecordingSec()`). */
@@ -167,9 +178,15 @@ export interface FlClipPlan {
 
 /** Plans a clip (pure): the window, the pace, the finder's outcome or duration target. */
 export function planFlClip(input: FlClipInput): FlClipPlan {
-  const clipSec = FL_CLIP_BUCKET_SEC[input.bucket];
   const story = input.story;
   const kind = input.kind;
+  // --- fight-panel --- the page's own fight: nothing is paced, any run about as long as the matchup's usual one that crowns somebody
+  if (input.bucket === "own") {
+    const targetSec = round3(input.baseKoSec ?? (input.showEstimateSec > 0 ? input.showEstimateSec : FL_CLIP_BUCKET_SEC.short));
+    const toleranceSec = input.baseKoSec === null ? targetSec : round3(Math.max(FL_CLIP_OWN_TOLERANCE.minSec, FL_CLIP_OWN_TOLERANCE.share * targetSec));
+    return { bucket: input.bucket, story: "any", kind, clipSec: Math.ceil(targetSec), window: null, hp: input.hp, outcome: null, targetSec, toleranceSec, cliffhanger: false, crowned: true };
+  }
+  const clipSec = FL_CLIP_BUCKET_SEC[input.bucket];
   if (kind !== "single") {
     // a show: its verdict ends the clip (no window); "any" accepts any show that finishes (about its estimate, within twice it)
     const estimate = Math.max(clipSec, input.showEstimateSec);
@@ -201,12 +218,13 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
 /**
  * The clip a found run is recorded for (s, whole): the bucket for one match (its KO at 82–88 %, the finale and the start of the
  * winner's card after it) and for a cliffhanger (cut while every side is low); a show's whole run with its finale and the
- * winner's hold – ceil(duration + finale + hold) – when that is longer than the bucket. (--- heavy-rules --- The page passes the
+ * winner's hold – ceil(duration + finale + hold) – when that is longer than the bucket. --- fight-panel --- The page's own fight
+ * ("own"): the whole run, its finale and the hold. (--- heavy-rules --- The page passes the
  * rules' own: `flFinaleSecOf()`, `flWinHoldSecOf()`.)
  */
 export function flClipRecordingSec(plan: FlClipPlan, foundSec: number, finaleSec: number, holdSec: number): number {
-  if (plan.kind === "single") return plan.clipSec;
-  return Math.max(plan.clipSec, Math.ceil(foundSec + finaleSec + holdSec - 1e-9));
+  if (plan.kind === "single" && plan.bucket !== "own") return plan.clipSec;
+  return Math.max(plan.bucket === "own" ? 0 : plan.clipSec, Math.ceil(foundSec + finaleSec + holdSec - 1e-9));
 }
 
 /** Where the final KO lands in the recorded clip (0–1; null for a cliffhanger, which never shows it). */
@@ -220,74 +238,10 @@ export function flClipKoInWindow(plan: FlClipPlan, koSec: number): boolean {
   return !!plan.window && koSec >= plan.window.fromSec - 1e-6 && koSec <= plan.window.toSec + 1e-6;
 }
 
-/** The data attribute of a plan (`data-fl-clip-plan`): bucket|story|the KO window in % (or "show" / "cut"). */
+/** The data attribute of a plan (`data-fl-clip-plan`): bucket|story|the KO window in % (or "show" / "cut" / "whole"). */
 export function flClipPlanAttr(plan: Pick<FlClipPlan, "bucket" | "story" | "kind" | "cliffhanger">): string {
-  const window = plan.kind !== "single" ? "show" : plan.cliffhanger ? "cut" : `${Math.round(100 * FL_CLIP_KO_WINDOW.from)}-${Math.round(100 * FL_CLIP_KO_WINDOW.to)}`;
+  const window = plan.bucket === "own" ? "whole" : plan.kind !== "single" ? "show" : plan.cliffhanger ? "cut" : `${Math.round(100 * FL_CLIP_KO_WINDOW.from)}-${Math.round(100 * FL_CLIP_KO_WINDOW.to)}`;
   return `${plan.bucket}|${plan.story}|${window}`;
-}
-
-/** The words of a clip (the Controls messages: flClipQuestion, flClipAnswer). */
-export interface FlClipTexts {
-  question: string;
-  /** The answer with the winner's token: "[winner] wins!". */
-  answer: string;
-}
-
-/**
- * The question captions of a clip: "Who wins?" at the top for its first 2.5 s, answered with "[winner] wins!" when the fight is
- * decided; a cliffhanger never answers and asks again for the clip's last seconds.
- */
-export function flClipCaptions(plan: Pick<FlClipPlan, "cliffhanger" | "clipSec">, texts: FlClipTexts): Caption[] {
-  const question = sanitizeCaptionText(texts.question, 80);
-  const answer = plan.cliffhanger ? "" : sanitizeCaptionText(texts.answer, 40);
-  const first: Caption = { ...defaultCaption("question", { text: question, answer }), position: "top", start: 0, end: FL_CLIP_QUESTION_SEC, animation: "pop" };
-  if (!plan.cliffhanger) return [first];
-  const start = Math.max(FL_CLIP_QUESTION_SEC + 0.5, Math.floor(2 * (plan.clipSec - FL_CLIP_CLOSING_SEC)) / 2);
-  const closing: Caption = { ...defaultCaption("question", { text: question, answer: "" }), position: "top", start, end: 0, animation: "pop" };
-  return [first, closing];
-}
-
-/** Whether a caption is one Make a clip added (a question with the clip's text): a new clip replaces them. */
-export function isFlClipCaption(c: Pick<Caption, "type" | "text">, question: string): boolean {
-  return c.type === "question" && c.text === sanitizeCaptionText(question, 80);
-}
-
-/** The Top Text templates (the Controls messages flClipTopDuel "{a} vs {b}", flClipTopBoss, flClipTopBracket). */
-export interface FlClipTopTemplates {
-  duel: (a: string, b: string) => string;
-  boss: (boss: string, n: number) => string;
-  bracket: (n: number) => string;
-}
-
-/** The names a Top Text needs: the two sides (a team's names joined by " + "), the boss, the count. */
-export interface FlClipTopNames {
-  a: string;
-  b: string;
-  boss: string;
-  n: number;
-}
-
-/** The Top Text for viewers with the sound off: "Thor vs Loki", "Can Gerald beat all 6?", "8 fighters. 1 champion." (≤ 60 characters). */
-export function flClipTopText(kind: FlShowKind, names: FlClipTopNames, t: FlClipTopTemplates): string {
-  const text = kind === "boss" ? t.boss(names.boss, names.n) : kind === "bracket" ? t.bracket(names.n) : t.duel(names.a, names.b);
-  return sanitizeCaptionText(text, 60);
-}
-
-/** The Top Text's names from a run's view: the sides of its first match (a team's members joined by " + "), the boss, the entrants. */
-export function flClipNamesOf(view: Pick<FightLeagueView, "fighters" | "show" | "match">): FlClipTopNames {
-  const side = (team: number) =>
-    view.fighters
-      .filter((f) => f.team === team)
-      .map((f) => f.row.name)
-      .join(" + ");
-  const sh = view.show;
-  if (sh.kind === "boss") return { a: "", b: "", boss: sh.entrants[0]?.row.name ?? view.fighters[0]?.row.name ?? "", n: sh.waves };
-  if (sh.kind === "bracket") return { a: "", b: "", boss: "", n: sh.entrants.length };
-  if (view.match === "ffa3" || view.match === "ffa4") {
-    const all = view.fighters.map((f) => f.row.name);
-    return { a: all.slice(0, -1).join(", "), b: all[all.length - 1] ?? "", boss: "", n: all.length };
-  }
-  return { a: side(0), b: side(1), boss: "", n: 2 };
 }
 
 /**
@@ -304,5 +258,3 @@ export function flClipWinnerName(view: Pick<FightLeagueView, "finished" | "winne
     .map((f) => f.row.name)
     .join(" + ");
 }
-
-export { CAPTION_WINNER_TOKEN };

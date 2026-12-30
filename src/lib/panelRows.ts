@@ -1,5 +1,6 @@
 import type { ModeId } from "@/lib/physics/types";
 import type { SimulatorSettings } from "@/lib/settings";
+import { isHouseLook } from "@/lib/clipLook"; // --- fight-panel ---
 
 /*
  * --- dead-controls --- (round three S3.1) Which of the studio panel's shared rows a mode shows: the page-level Ball Speed,
@@ -28,9 +29,10 @@ export interface BallRows {
 
 /**
  * What besides the mode decides a row: Brick Smash's Hollow balls (`brOutline`), Fight League's Stage (`flStage`), and
- * Grow's growth law and Colour by size (`growLaw`, `growHue`: --- dead-controls --- round three, fix).
+ * Grow's growth law and Colour by size (`growLaw`, `growHue`: --- dead-controls --- round three, fix). --- fight-panel --- And the
+ * house look (`themeId`, or `houseLook` where only that is known): Fight League's fighters wear their own colours in it.
  */
-export type PanelRowSettings = Partial<Pick<SimulatorSettings, "brOutline" | "flStage" | "growLaw" | "growHue">>;
+export type PanelRowSettings = Partial<Pick<SimulatorSettings, "brOutline" | "flStage" | "growLaw" | "growHue" | "themeId">> & { houseLook?: boolean };
 
 const ALL_ROWS: BallRows = { speed: true, size: true, color: true, gravity: true };
 const NO_ROWS: BallRows = { speed: false, size: false, color: false, gravity: false };
@@ -72,6 +74,7 @@ export function ballRowsOf(mode: ModeId, s: PanelRowSettings = {}): BallRows {
   const rows = BALL_ROWS[mode] ?? ALL_ROWS;
   if (mode === "brickRebuild") return { ...rows, color: s.brOutline === false };
   if (mode === "grow") return { ...rows, size: rows.size && s.growLaw !== "add" && s.growLaw !== "multiply", color: rows.color && s.growHue !== true };
+  if (mode === "fightLeague") return { ...rows, color: !(s.houseLook ?? isHouseLook(s)) }; // --- fight-panel ---
   return rows;
 }
 

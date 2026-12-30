@@ -9,9 +9,10 @@ import pl from "../messages/pl.json";
 import es from "../messages/es.json";
 import type { Translate } from "@/components/simulator/ControlPrimitives";
 import FightLeagueSection from "@/components/simulator/sections/FightLeagueSection";
-import { FL_FORMATS, FL_GROUPS, FL_GROUP_IDS, FL_GROUP_LABELS, FL_MATCHUPS, FL_UNGROUPED, FL_WEAPON_WORDS, flCardName, flDeal, flFormatOf, flFormatPatch, flGroupFighters, flGroupOfValue, flGroupRandoms, flHoldsMatchup, flMatchPatch, flMatchupPatch, flPresetRowPatch, flRulesPatch, flSwapPatch, flWeaponWords } from "@/components/simulator/sections/fightLeaguePanel";
+import { FL_FORMATS, FL_GROUPS, FL_GROUP_IDS, FL_GROUP_LABELS, FL_HOUSE_HIDDEN_KEYS, FL_MATCHUPS, FL_UNGROUPED, FL_WEAPON_WORDS, flCardName, flDeal, flFormatOf, flFormatPatch, flGroupFighters, flGroupOfValue, flGroupRandoms, flHoldsMatchup, flMatchPatch, flMatchupPatch, flPresetRowPatch, flRulesPatch, flSwapPatch, flWeaponWords } from "@/components/simulator/sections/fightLeaguePanel";
 import { isFlSlotValue, flRandomToken } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { searchKeyShown, sectionKeyShown, type PanelShown } from "@/components/simulator/panelKeys";
 import { FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flFold, searchFighters } from "@/lib/physics/modes/fightLeagueSearch";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
@@ -205,5 +206,39 @@ describe("Surprise me", () => {
       }
     }
     expect(flFormatOf({ ...fight(), ...flDeal(fight({ flMatch: "boss" }), dice(3)) })).toBe("duel");
+  });
+});
+
+describe("the rows and More fight settings", () => {
+  const TESTIDS = ["fl-rules-classic", "fl-rules-heavy", "fl-match-boss", "fl-preset", "fl-shows", "fl-fighter-list-A", "fl-handicaps", "fl-spectacle", "fl-custom-sounds", "fl-tier-block"];
+  const LABELS = ["Random Stays In Division", "HP", "Time Cap", "Sudden Death", "Seek Turn", "HUD", "KO Slow Motion", "Impact Frames", "Damage Numbers", "Announcer", "Custom Sounds"];
+
+  it("show the sound, the length and the arena as rows, and keep every other setting behind one closed press, Fight rules first", () => {
+    const html = panel(fight());
+    for (const id of ["fl-sound-set", "fl-length", "fl-arena"]) expect(html, id).toContain(`<select id="${id}"`);
+    for (const set of ["struck", "signature", "kinds", "legacy"]) expect(html, set).toContain(`<option value="${set}"`);
+    const [front, more] = html.split('<div id="fl-more-body" hidden=""');
+    expect(front).toMatch(/aria-expanded="false" aria-controls="fl-more-body"/);
+    for (const id of TESTIDS) expect([id, front.includes(`data-testid="${id}"`), more.includes(`data-testid="${id}"`)]).toEqual([id, false, true]);
+    for (const label of LABELS) expect([label, front.includes(`>${label}<`), more.includes(label)]).toEqual([label, false, true]);
+    expect(more.indexOf("fl-rules-heavy")).toBeLessThan(more.indexOf("fl-match-1v1"));
+    // the search shows them with no press
+    expect(panel(fight(), { search: "flRules" })).toMatch(/<div id="fl-more-body" class/);
+  });
+
+  it("leave out what the house look does not draw while it is on, from the panel, its search and the palette", () => {
+    const plain = panel(fight({ themeId: "" }));
+    const house = panel(fight({ themeId: "plate" }));
+    for (const what of [...FL_HOUSE_HIDDEN_KEYS.map((k) => en.Controls[k as "flStage"]), 'data-testid="fl-stage-noir"', 'data-testid="fl-arena-style-neon"']) expect([what, plain.includes(what), house.includes(what)]).toEqual([what, true, false]);
+    for (const id of TESTIDS) expect(house, id).toContain(`data-testid="${id}"`);
+    const shown = (houseLook: boolean) => ({ mode: "fightLeague", houseLook }) as PanelShown;
+    for (const key of FL_HOUSE_HIDDEN_KEYS) expect([key, searchKeyShown(key, shown(true), false), searchKeyShown(key, shown(false), false)]).toEqual([key, false, true]);
+    expect([sectionKeyShown("ballColor", shown(true), false), sectionKeyShown("ballColor", shown(false), false)]).toEqual([false, true]);
+  });
+
+  it("have one solid button, the clip's", () => {
+    const solid = panel(fight()).match(/<button[^>]*bg-accent[^>]*>/g) ?? [];
+    expect(solid).toHaveLength(1);
+    expect(solid[0]).toContain('data-testid="fl-make-clip"');
   });
 });

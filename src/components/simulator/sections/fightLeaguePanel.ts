@@ -214,3 +214,11 @@ export function flCardName(row: Pick<FlFighterRow, "name" | "short">): string {
   const at = row.short ? ` ${row.name} `.toUpperCase().indexOf(` ${row.short.toUpperCase()} `) : -1;
   return at < 0 || !row.short ? row.name : row.name.slice(at, at + row.short.length);
 }
+
+/* ------------------------------------------------------------------ the length, and what the house look leaves out */
+
+/** The lengths the Fight length row offers beside the measured one (s). */
+export const FL_LENGTHS = [10, 15, 20, 30, 45, 60] as const;
+
+/** The settings the house look does not draw (lib/clipLook.ts): hidden while it is on, kept in the link. */
+export const FL_HOUSE_HIDDEN_KEYS: readonly string[] = ["flStage", "flArenaStyle", "flShake", "flPlates", "flOdds"];

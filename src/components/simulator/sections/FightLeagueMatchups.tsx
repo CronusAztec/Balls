@@ -21,7 +21,7 @@ import { flCurrentPreset } from "./fightLeaguePresetMatch";
  */
 
 /** Search keys of the block (FIGHT_LEAGUE_KEYS adds them). */
-export const FIGHT_LEAGUE_MATCHUP_KEYS = ["flSurprise", "flFormat", "flMatchups", "flPresetGallery"];
+export const FIGHT_LEAGUE_MATCHUP_KEYS = ["flFormat", "flMatchups", "flPresetGallery"];
 
 interface Props {
   t: Translate;

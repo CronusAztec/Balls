@@ -161,7 +161,7 @@ export default function FighterPicker({ t, slot, value, onChange, small = false,
       >
         <FighterStill row={row} size={small ? 64 : 96} />
         <span className={cx("mt-1 max-w-full font-semibold text-ink [overflow-wrap:anywhere]", small ? "text-sm leading-tight" : "text-base leading-tight")}>{name}</span>
-        {line && <span className="mt-0.5 max-w-full text-xs leading-snug text-ink-3">{line}</span>}
+        {line && <span className="first-letter:uppercase mt-0.5 max-w-full text-xs leading-snug text-ink-3">{line}</span>}
       </button>
       {open && (
         <PickerDialog

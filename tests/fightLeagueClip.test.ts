@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
+import fs from "node:fs";
+import path from "node:path";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
-import { CAPTION_WINNER_TOKEN, sanitizeCaption } from "@/lib/captions";
+import { flMatchValues } from "@/components/simulator/sections/fightLeaguePanel";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { findSimulation, simulateOutcomeRun, simulateSeed, type FinderRequest } from "@/lib/simulation/finder";
@@ -18,22 +20,18 @@ import {
   FL_CLIP_BUCKET_SEC,
   FL_CLIP_KO_WINDOW,
   FL_CLIP_PACE_SEEDS,
-  FL_CLIP_QUESTION_SEC,
   FL_CLIP_STORIES,
-  flClipCaptions,
+  flClipPaceSeeds,
   flClipKoFraction,
   flClipKoInWindow,
-  flClipNamesOf,
   flClipPlanAttr,
   flClipRecordingSec,
   flClipStories,
   flClipStoryOutcome,
-  flClipTopText,
   flClipUpsetPossible,
   flClipWinnerName,
   flMedianSec,
   flPacedHp,
-  isFlClipCaption,
   planFlClip,
   type FlClipPlan,
 } from "@/lib/physics/modes/fightLeagueClip";
@@ -41,8 +39,8 @@ import { measureFlKoSec } from "@/components/simulator/fightLeague/makeClip";
 
 /*
  * --- fl-overhaul --- (Stage 6) "Make a clip" (lib/physics/modes/fightLeagueClip.ts): the pure planner – the KO window at 82–88 %
- * of the bucket, the pace, the stories' outcomes, the show plans, the clip length, the question captions and the Top Text in
- * en / pl / es – the finder's new constraints (finishWithin, cutWhileOn) and an end-to-end find for Thor vs Loki.
+ * of the bucket, the pace, the stories' outcomes, the show plans, the clip length, the panel's own
+ * "Make me a clip" – the finder's constraints (finishWithin, cutWhileOn) and an end-to-end find for Thor vs Loki.
  */
 
 const LOCALES = { en, pl, es } as const;
@@ -162,54 +160,52 @@ describe("Make a clip: the planner", () => {
   });
 });
 
-describe("Make a clip: the captions and the Top Text in en, pl and es", () => {
-  it("asks 'Who wins?' for 2.5 s and answers with the winner's token; a cliffhanger asks again and never answers", () => {
-    for (const locale of ["en", "pl", "es"]) {
-      const question = fmt(locale, "flClipQuestion");
-      const answer = fmt(locale, "flClipAnswer", { winner: CAPTION_WINNER_TOKEN });
-      expect(question.length, locale).toBeGreaterThan(3);
-      expect(answer, locale).toContain(CAPTION_WINNER_TOKEN);
-      const [q] = flClipCaptions(single("standard", "any"), { question, answer });
-      expect(q).toMatchObject({ type: "question", text: question, answer, position: "top", start: 0, end: FL_CLIP_QUESTION_SEC });
-      expect(sanitizeCaption(q)).toEqual(q);
-      expect(isFlClipCaption(q, question)).toBe(true);
-      const cliff = flClipCaptions(single("standard", "cliffhanger"), { question, answer });
-      expect(cliff).toHaveLength(2);
-      for (const c of cliff) {
-        expect(c.answer).toBe("");
-        expect(sanitizeCaption(c)).toEqual(c);
-      }
-      expect(cliff[1].start).toBeGreaterThan(FL_CLIP_QUESTION_SEC);
-      expect(cliff[1].start).toBeLessThan(25);
-    }
+// --- fight-panel --- "Make me a clip" of the Fight League block: the fight on the page as it is (it wrote a caption, a title and the
+// health before: Test-Change)
+describe("Make me a clip: the fight on the page", () => {
+  it("keeps the health, searches about the measured length for a run that crowns a side, and records the whole fight", () => {
+    const own = (kind: "single" | "series" | "bracket", base: number | null, estimate = 0) => planFlClip({ kind, bucket: "own", story: "any", hp: 140, baseKoSec: base, bossWaves: 6, showEstimateSec: estimate, rules: "heavy" });
+    const plan = own("single", 14);
+    expect(plan).toMatchObject({ bucket: "own", hp: 140, targetSec: 14, outcome: null, window: null, crowned: true, cliffhanger: false });
+    expect(plan.toleranceSec).toBeCloseTo(2.1, 9);
+    expect(own("single", 4).toleranceSec).toBe(1.5);
+    expect(flClipPlanAttr(plan)).toBe("own|any|whole");
+    // the whole run with its finale and hold, whatever the format
+    expect([flClipRecordingSec(plan, 12.2, 0, 1.5), flClipRecordingSec(own("series", 20), 19, 0, 1.5)]).toEqual([14, 21]);
+    // a show too long to measure: any that ends within twice its estimate
+    expect(own("bracket", null, 120)).toMatchObject({ hp: 140, targetSec: 120, toleranceSec: 120 });
   });
 
-  it("writes the Top Text for viewers with the sound off: the duel, the boss rush, the bracket", () => {
-    const expected = { en: ["Thor vs Loki", "Can Gerald beat all 6?", "8 fighters. 1 champion."], pl: ["Thor vs Loki", "Czy Gerald pokona wszystkich 6?", "8 wojowników. 1 mistrz."], es: ["Thor vs Loki", "¿Puede Gerald vencer a los 6?", "8 luchadores. 1 campeón."] } as const;
-    for (const locale of ["en", "pl", "es"] as const) {
-      const templates = {
-        duel: (a: string, b: string) => fmt(locale, "flClipTopDuel", { a, b }),
-        boss: (boss: string, n: number) => fmt(locale, "flClipTopBoss", { boss, n }),
-        bracket: (n: number) => fmt(locale, "flClipTopBracket", { n }),
-      };
-      const names = { a: "Thor", b: "Loki", boss: "Gerald", n: 6 };
-      expect(flClipTopText("single", names, templates)).toBe(expected[locale][0]);
-      expect(flClipTopText("series", names, templates)).toBe(expected[locale][0]);
-      expect(flClipTopText("boss", names, templates)).toBe(expected[locale][1]);
-      expect(flClipTopText("bracket", { ...names, n: 8 }, templates)).toBe(expected[locale][2]);
-      expect(flClipTopText("single", { ...names, a: "A".repeat(50), b: "B".repeat(50) }, templates).length).toBeLessThanOrEqual(60);
-    }
+  it("measures up to eight seeds, fewer for a show, none for a long one", () => {
+    const count = (patch: Partial<SimulatorSettings>) => flClipPaceSeeds(fight(patch)).length;
+    expect([count({}), count({ flBestOf: 3 }), count({ flMatch: "bracket", flBracketSize: 4 }), count({ flMatch: "bracket", flBracketSize: 16 }), count({ flMatch: "boss", flBossWaves: 4 }), count({ flMatch: "boss", flBossWaves: 40 })]).toEqual([8, 5, 3, 0, 3, 0]);
   });
 
-  it("has every key of the block in the three languages (no reference branding)", () => {
-    const keys = ["flCreator", "flCreatorTip", "flMakeClip", "flMakeClipTip", "flClipBucket", "flClipStory", "flClipQuestion", "flClipAnswer", "flClipTopDuel", "flClipTopBoss", "flClipTopBracket", "flClipBusy", "flClipMeasuring", "flClipSearching", "flClipFound", "flClipFoundCut", "flClipMissed", ...FL_CLIP_BUCKETS.map((b) => `flClipBucket_${b}`), ...FL_CLIP_STORIES.map((s) => `flClipStory_${s}`)];
+  it("writes no title and no caption: the page sets the clip length alone", () => {
+    const page = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
+    const branch = page.slice(page.indexOf('if (flClip && settings.mode === "fightLeague")'));
+    expect(branch.slice(0, branch.indexOf("// --- end fl-overhaul ---")).match(/update\([^)]*\)/g)).toEqual(["update({ recordingDuration: recordingSec })"]);
+    expect(page).not.toMatch(/flClipTopText|flClipCaptions/);
+  });
+
+  it("has its words in the three languages (no reference branding)", () => {
+    const keys = ["flMakeClip", "flMakeClipTip", "flClipFound", "flClipMissed", "flFightLength", "flFightLengthTip", "flAboutSec", "flMore"];
     for (const locale of ["en", "pl", "es"] as const) {
       const controls = LOCALES[locale].Controls as Record<string, string>;
       for (const k of keys) {
         expect(controls[k], `${locale} ${k}`).toBeTruthy();
         expect(controls[k].toLowerCase(), `${locale} ${k}`).not.toMatch(/ballthing|tiktok|instagram/);
       }
-      expect(fmt(locale, "flClipBucket_standard", { sec: 25 })).toContain("25");
+      for (const k of ["flClipFound", "flAboutSec"]) expect(fmt(locale, k, { sec: 25 }), `${locale} ${k}`).toContain("25");
+    }
+  });
+
+  it("gives every heavy format a clip of 11 to 30 seconds at its own health", { timeout: 120_000 }, () => {
+    for (const [flMatch, flBestOf] of [["1v1", 1], ["1v1", 3], ["2v2", 1], ["ffa4", 1], ["bracket", 1], ["boss", 1]] as const) {
+      const s = fight({ flMatch, flBestOf, flRules: "heavy", ...flMatchValues(flMatch, flBestOf, "heavy") });
+      const sec = measureFlKoSec(s, WORLD);
+      expect(sec, `${flMatch} ${flBestOf}`).toBeGreaterThan(9);
+      expect(sec!, `${flMatch} ${flBestOf}`).toBeLessThan(28.5);
     }
   });
 });
@@ -274,13 +270,12 @@ describe("Make a clip end to end (Thor vs Loki)", () => {
     const frac = flClipKoFraction(plan, found.duration, rec)!;
     expect(frac).toBeGreaterThanOrEqual(0.82 - 1e-9);
     expect(frac).toBeLessThanOrEqual(0.88 + 1e-9);
-    // the "[winner]" the question's answer names, and the Top Text's names
+    // the "[winner]" a caption of the clip names
     const engine = createEngineForSettings(request.physicsConfig, "fightLeague", request.modeSettings, found.seed);
     while (!engine.isSimulationFinished()) engine.update(1000 / 60, 0);
     const v = engine.getFightLeagueView();
     const winner = flClipWinnerName(v);
     expect(["Thor", "Loki"]).toContain(winner);
-    expect(flClipNamesOf(v)).toMatchObject({ a: "Thor", b: "Loki" });
     expect(flRunSummary(v).bouts).toBe(1);
   });
 

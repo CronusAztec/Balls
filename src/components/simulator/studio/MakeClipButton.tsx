@@ -40,7 +40,7 @@ export interface MakeClipProps {
   daily: boolean;
 }
 
-export default function MakeClipButton({ make, variant = "primary", size = "md", block = false, className, testId, buttonRef }: { make: MakeClipProps; variant?: ButtonVariant; size?: ButtonSize; block?: boolean; className?: string; testId: string; buttonRef?: Ref<HTMLButtonElement> /* --- make-clip-start --- (A-g4 review) the page moves a press's focus back to it */ }) {
+export default function MakeClipButton({ make, variant = "primary", size = "md", block = false, className, testId, title, buttonRef }: { make: MakeClipProps; variant?: ButtonVariant; size?: ButtonSize; block?: boolean; className?: string; testId: string; title?: string /* --- fight-panel --- Fight League's own press says what it does */; buttonRef?: Ref<HTMLButtonElement> /* --- make-clip-start --- (A-g4 review) the page moves a press's focus back to it */ }) {
   const t = useTranslations("SiteRedesign.studio");
   return (
     <Button
@@ -55,7 +55,7 @@ export default function MakeClipButton({ make, variant = "primary", size = "md",
       disabled={make.disabled}
       aria-disabled={make.busy || undefined}
       aria-busy={make.busy || undefined}
-      title={t("makeClipTip")}
+      title={title ?? t("makeClipTip")}
       icon={<IconVideo size={16} className={make.busy ? "animate-pulse" : undefined} />}
       data-testid={testId}
       data-make-state={make.busy ? "busy" : make.made ? "made" : "idle"}

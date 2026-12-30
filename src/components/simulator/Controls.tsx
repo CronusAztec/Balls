@@ -135,7 +135,7 @@ import { StageModeContext, StageNotesContext } from "./studio/StageStrip"; // --
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
 import { modePaletteWords } from "@/lib/modeSearch"; // --- mode-search --- the palette finds a mode by the words the picker does, its shelf's among them
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
-import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingMatches, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
+import { MODE_BLOCK_KEYS, houseHides, searchKeyShown, sectionKeyShown, settingMatches, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
 // --- panel-basics --- the starter block, the named rows of the Recording group, the undo history, the last address
 import FoldRow from "./studio/FoldRow";
 import LooksRow from "./studio/LooksRow"; // --- studio-looks ---
@@ -414,7 +414,7 @@ const foldRowOf = (key: string): FoldRowId | null => (Object.keys(FOLD_ROWS) as 
  */
 export function paletteKeyGroups(p: PanelShown, sectionIds: readonly ControlSection[], project: boolean): { section: StudioSection; keys: readonly string[] }[] {
   const multipliers = showsMultipliersSection(p.mode, p.glassGates);
-  const groups: { section: StudioSection; keys: readonly string[] }[] = [{ section: "mode", keys: MODE_BLOCK_KEYS[p.mode] ?? [] }];
+  const groups: { section: StudioSection; keys: readonly string[] }[] = [{ section: "mode", keys: (MODE_BLOCK_KEYS[p.mode] ?? []).filter((key) => !houseHides(key, p)) /* --- fight-panel --- */ }];
   for (const id of sectionIds) groups.push({ section: id, keys: SECTION_KEYS[id].filter((key) => sectionKeyShown(key, p, multipliers)) });
   if (project) groups.push({ section: "presets", keys: PROJECT_KEYS });
   return groups;
@@ -681,6 +681,8 @@ export default function Controls(props: ControlsProps) {
         />
       </Searchable>
     );
+  // --- fight-panel --- the Fight League block (the Mode row, and the search results): its clip press is off when the page's is
+  const fightLeagueBlock = () => <FightLeagueSection t={t} search={search} matches={matches} settings={s} update={update} recording={props.isRecording} clipOff={props.isRecording || !!props.makeClip?.disabled} />;
   const ballSpeedControl = () => ballRowsOf(s.mode, s).speed && <Slider t={t} search={search} matches={matches} labelKey="ballSpeed" tipKey="ballSpeedTip" value={s.ballSpeed} range={RANGES.ballSpeed} onChange={(v) => update({ ballSpeed: v })} />;
   const ballSizeControl = () => ballRowsOf(s.mode, s).size && <Slider t={t} search={search} matches={matches} labelKey="ballSize" tipKey="ballSizeTip" value={s.ballRadius} range={RANGES.ballRadius} onChange={(v) => update({ ballRadius: v })} display={`${s.ballRadius}px`} />;
   const durationControl = () =>
@@ -806,7 +808,7 @@ export default function Controls(props: ControlsProps) {
       {/* --- orb-grid --- */}
       {s.mode === "orbGrid" && !!search && <OrbGridSection t={t} search={search} matches={matches} settings={s} update={update} />}
       {/* --- fight-league --- */}
-      {s.mode === "fightLeague" && !!search && <FightLeagueSection t={t} search={search} matches={matches} settings={s} update={update} />}
+      {s.mode === "fightLeague" && !!search && fightLeagueBlock()}
       {/* --- land-claim --- */}
       {s.mode === "landClaim" && !!search && <LandClaimSection t={t} search={search} matches={matches} settings={s} update={update} />}
       {/* --- colour-sort --- */}
@@ -1564,7 +1566,7 @@ export default function Controls(props: ControlsProps) {
         return <OrbGridSection t={t} search={search} matches={matches} settings={s} update={update} />;
       // --- fight-league ---
       case "fightLeague":
-        return <FightLeagueSection t={t} search={search} matches={matches} settings={s} update={update} />;
+        return fightLeagueBlock();
       // --- land-claim ---
       case "landClaim":
         return <LandClaimSection t={t} search={search} matches={matches} settings={s} update={update} />;

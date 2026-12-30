@@ -18678,6 +18678,7 @@ await smokeBlock("fight-league", async () => {
   const section = page.getByTestId("fight-league-section");
   const flSwitch = (label) => section.getByRole("switch", { name: switchName(label) });
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague&flM=ffa3&fl1=goku&fl2=vegeta&fl3=naruto&flHp=150&flT=60&flA=circle&flH=0&flDiv=0&flS2=1.5`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-more").click(); // --- fight-panel --- (the settings below the matchups stand in the closed More fight settings)
   {
     const values = {
       ffa3: await section.getByTestId("fl-match-ffa3").getAttribute("aria-pressed"),
@@ -18687,7 +18688,7 @@ await smokeBlock("fight-league", async () => {
       slotD: await section.getByTestId("fl-fighter-list-D").count(),
       hp: await section.locator('input[aria-label="HP"]').inputValue(),
       cap: await section.locator('input[aria-label="Time Cap"]').inputValue(),
-      circle: await section.getByTestId("fl-arena-circle").getAttribute("aria-pressed"),
+      circle: String((await section.getByTestId("fl-arena").inputValue()) === "circle"), // --- fight-panel --- (the Arena row)
       hud: await flSwitch("HUD").getAttribute("aria-checked"),
       division: await flSwitch("Random Stays In Division").getAttribute("aria-checked"),
       speedB: await section.locator('input[data-number-field="flSpeedB"]').inputValue(),
@@ -18704,7 +18705,7 @@ await smokeBlock("fight-league", async () => {
   await section.getByTestId("fl-match-2v2").click();
   await section.getByTestId("fl-fighter-list-D").selectOption("luffy");
   await section.locator('input[aria-label="HP"]').evaluate(setRangeValue, "120");
-  await section.getByTestId("fl-arena-square").click();
+  await section.getByTestId("fl-arena").selectOption("square");
   await page.waitForTimeout(300);
   const mirrored = new URLSearchParams(page.url().split("?")[1] || "");
   await section.getByTestId("fl-preset").selectOption("thor-loki");
@@ -18957,6 +18958,7 @@ await smokeBlock("fight-league", async () => {
   // --- slow-motion --- the same KO duel with the Slow motion switch off (smo=0): KO Slow Motion (on by default) shows as
   // overridden, and the match ends as with flSm=0 – the same winner, and no finale (data-fl-finale never 1, polled every frame)
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague&flHp=40&seed=2&fw=0&smo=0`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-more").click(); // --- fight-panel ---
   const note = await page.getByTestId("fl-slow-motion-off").isVisible().catch(() => false);
   // --- slow-motion --- (review fix) none of the finale plays with the switch off: the note says the card comes at once
   const koNote = await page.getByTestId("fl-slow-motion-off").innerText().catch(() => "");
@@ -19150,6 +19152,7 @@ await smokeBlock("fight-league", async () => {
   // lists its 50 fighters, seven of them Pokémon; 'Random · Comics A' (the marvel division's label since 7dd5d1e) on slot B writes the token fl2=random%3Amarvel.
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
   const section = page.getByTestId("fight-league-section");
+  await page.getByTestId("fl-more").click(); // --- fight-panel --- (the lists with the role and the sentence)
   await section.getByTestId("fl-fighter-A").click();
   let dialog = page.getByRole("dialog");
   await dialog.getByTestId("fl-picker-search").fill("pika");
@@ -19197,6 +19200,7 @@ await smokeBlock("fight-league", async () => {
 // thor:hit) and plays (data-fl-clip-played), a file that is not audio is refused with its message; the clip is removed again
 {
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-more").click(); // --- fight-panel ---
   const panel = page.getByTestId("fl-custom-sounds");
   const visible = await panel.isVisible().catch(() => false);
   const rights = await page.getByTestId("fl-clip-rights").innerText().catch(() => "");
@@ -19391,13 +19395,11 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   check("fight league: the rigged bracket's note names the format", /Rigged \(bracket\): A · Thor wins/.test(note), `("${note}")`);
 }
 // --- end fl-overhaul ---
-// --- fl-overhaul --- (Stage 6) the creator tools: Make a clip (a standard any-KO clip of Thor vs Loki, replayed at 8× – the KO at
-// 80–90 % of the clip, the "Who wins?" caption) and the tier list card's PNG
+// --- fl-overhaul --- (Stage 6) "Make me a clip" (--- fight-panel --- Thor vs Loki as it stands, replayed at 8×: the whole fight
+// with its finale and the winner's hold, the health kept, no caption and no title) and the tier list card's PNG
 {
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
   const block = page.getByTestId("fl-clip-block");
-  await page.getByTestId("fl-clip-bucket").selectOption("standard");
-  await page.getByTestId("fl-clip-story").selectOption("any");
   const started = Date.now();
   await page.getByTestId("fl-make-clip").click();
   const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
@@ -19419,15 +19421,18 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   }
   const finish = Number(d.flFinishSec);
   const fraction = finish / clipSec;
+  const tail = clipSec - finish;
+  const label = (await page.getByTestId("fl-make-clip").innerText()).trim();
   check(
-    "fight league: Make a clip (standard, any KO) finds a seed, sets a 25 s clip with a 'Who wins?' caption and a 'Thor vs Loki' Top Text, and the replay's KO lands at 80–90 % of it",
-    /Found:/.test(text) && tookSec <= 120 && plan === "standard|any|82-88" && clipSec === 25 && /Who wins\?/.test(caption) && q.get("top") !== null && fraction >= 0.8 && fraction <= 0.9 && Math.abs(planned - fraction) < 0.02 && !!d.flWinner,
-    `("${text}" in ${tookSec.toFixed(1)} s, plan ${plan}, HP ${q.get("flHp")}, clip ${clipSec} s, planned KO ${planned}, replay KO at ${d.flFinishSec} s = ${(100 * fraction).toFixed(1)} %, winner ${d.flWinner}, top "${q.get("top")}", cap ${caption.slice(0, 80)})`,
+    "fight league: Make me a clip finds a run of the fight on the page, sets the clip to the whole of it, and writes no health, caption or title",
+    /Found:/.test(text) && tookSec <= 120 && plan === "own|any|whole" && !q.has("flHp") && !q.has("flM") && caption === "" && !q.has("top") && clipSec > 5 && clipSec < 60 && tail > 0 && tail < 8 && Math.abs(planned - fraction) < 0.02 && !!d.flWinner && label === "Another clip",
+    `("${text}" in ${tookSec.toFixed(1)} s, plan ${plan}, HP ${q.get("flHp")}, clip ${clipSec} s, planned KO ${planned}, replay KO at ${d.flFinishSec} s = ${(100 * fraction).toFixed(1)} %, winner ${d.flWinner}, top "${q.get("top")}", cap "${caption.slice(0, 80)}", button "${label}")`,
   );
 }
 {
   // The tier list card: Marvel's 1080×1350 PNG through the export's download path.
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-more").click(); // --- fight-panel ---
   const block = page.getByTestId("fl-tier-block");
   await page.getByTestId("fl-tier-group").selectOption("division:marvel");
   const download = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }).catch(() => null), page.getByTestId("fl-tier-list").click()]).then(([dl]) => dl);
