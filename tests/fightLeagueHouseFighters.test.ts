@@ -3,10 +3,23 @@
  * (houseBodies.ts) and their weapons (houseWeapons.ts). Pure painters: every test draws into the recording canvas and measures
  * what was drawn.
  */
-import { describe, expect, it } from "vitest";
+import fs from "fs";
+import path from "path";
+import { afterEach, describe, expect, it } from "vitest";
+import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
-import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { fistShape, headShape, bladeShape, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
+import { FL_ROSTER, weaponOf, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { FL2_STEPS, FL2_WIDTH_K } from "@/lib/physics/modes/fightLeagueRules2";
+import { settingsFromSearchParams, defaultSettings } from "@/lib/settings";
+import { createEngineForSettings } from "@/lib/simulation/finder";
+import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simulator/fightLeagueRenderer";
+import { FlFrame } from "@/components/simulator/fightLeague/frame";
+import { HouseWeapons, drawHouseSwings, housePath, houseSwung, houseSwungOf, houseTones, litTones, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
+import type { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
 import { FL_INK_GAP, colourGap, fillHouseInks, matchColours, mixColour, pigment, secondColour, type FlHouseInk, type FlHouseRow } from "@/components/simulator/fightLeague/houseColour";
+import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
+import { fakeCanvas, type FakeCall, type FakeContext } from "./fakeCanvas";
 
 const row = (id: string): FlFighterRow => FL_ROSTER.find((r) => r.id === id)!;
 /** The clip's own pigments: what a fighter wears only when none of its own colours works. */
@@ -107,5 +120,294 @@ describe("a fighter's colours (houseColour.ts)", () => {
     expect(mixColour("#ff5a36", "#0b0b0d", 0)).toBe("#ff5a36");
     expect(mixColour("#ff5a36", "#0b0b0d", 1)).toBe("#0b0b0d");
     expect(colourGap(mixColour(CLIP.ground, CLIP.bone, 0.5), CLIP.ground)).toBeCloseTo(colourGap(CLIP.ground, CLIP.bone) / 2, 1);
+  });
+});
+
+// --- what a painter drew: the recorded calls with the transform of the moment laid on their points
+
+type Matrix = [number, number, number, number, number, number];
+const times = (m: Matrix, n: Matrix): Matrix => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+interface Drawn {
+  kind: "fill" | "stroke" | "text";
+  color: string;
+  points: number[][];
+  text?: string;
+  /** The transform it was drawn under. */
+  m: Matrix;
+}
+/** Records what `paint` draws: every fill, stroke and text with its colour and its points where they land. */
+function record(paint: (ctx: CanvasRenderingContext2D) => void): { drawn: Drawn[]; calls: FakeCall[]; ctx: FakeContext } {
+  const { ctx } = fakeCanvas(900, 900);
+  const drawn: Drawn[] = [];
+  let m: Matrix = [1, 0, 0, 1, 0, 0];
+  const stack: { m: Matrix; fill: unknown; stroke: unknown }[] = [];
+  let points: number[][] = [];
+  const at = (x: number, y: number) => points.push([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+  const wrap = (name: string, f: (...a: number[]) => void) => {
+    const own = ctx[name] as (...a: unknown[]) => unknown;
+    ctx[name] = (...a: unknown[]) => {
+      f(...(a as number[]));
+      return own(...a);
+    };
+  };
+  let px = 0;
+  let py = 0;
+  const to = (x: number, y: number) => {
+    at(x, y);
+    [px, py] = [x, y];
+  };
+  wrap("save", () => stack.push({ m, fill: ctx.fillStyle, stroke: ctx.strokeStyle }));
+  wrap("restore", () => {
+    const top = stack.pop()!;
+    m = top.m;
+    ctx.fillStyle = top.fill;
+    ctx.strokeStyle = top.stroke;
+  });
+  wrap("translate", (x, y) => (m = times(m, [1, 0, 0, 1, x, y])));
+  wrap("rotate", (a) => (m = times(m, [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0])));
+  wrap("scale", (x, y) => (m = times(m, [x, 0, 0, y, 0, 0])));
+  wrap("beginPath", () => (points = []));
+  wrap("moveTo", to);
+  wrap("lineTo", to);
+  wrap("quadraticCurveTo", (cx, cy, x, y) => {
+    const [x0, y0] = [px, py];
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      to((1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t * t * x, (1 - t) ** 2 * y0 + 2 * t * (1 - t) * cy + t * t * y);
+    }
+  });
+  wrap("bezierCurveTo", (ax, ay, bx, by, x, y) => {
+    const [x0, y0] = [px, py];
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      const mix = (a: number, b: number, c: number, d: number) => (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * b + 3 * t * t * (1 - t) * c + t ** 3 * d;
+      to(mix(x0, ax, bx, x), mix(y0, ay, by, y));
+    }
+  });
+  wrap("arc", (x, y, r) => {
+    for (let i = 0; i < 16; i++) at(x + r * Math.cos((i * Math.PI) / 8), y + r * Math.sin((i * Math.PI) / 8));
+  });
+  wrap("ellipse", (x, y, rx, ry) => {
+    for (let i = 0; i < 16; i++) at(x + rx * Math.cos((i * Math.PI) / 8), y + ry * Math.sin((i * Math.PI) / 8));
+  });
+  wrap("fill", () => drawn.push({ kind: "fill", color: String(ctx.fillStyle), points, m }));
+  wrap("stroke", () => drawn.push({ kind: "stroke", color: String(ctx.strokeStyle), points, m }));
+  wrap("fillRect", (x, y, w, h) => {
+    points = [];
+    for (const [a, b] of [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]) at(a, b);
+    drawn.push({ kind: "fill", color: String(ctx.fillStyle), points, m });
+  });
+  const fillText = ctx.fillText as (...a: unknown[]) => unknown;
+  ctx.fillText = (text: unknown, ...a: unknown[]) => {
+    drawn.push({ kind: "text", color: String(ctx.fillStyle), points: [], text: String(text), m });
+    return fillText(text, ...a);
+  };
+  paint(ctx as unknown as CanvasRenderingContext2D);
+  expect(stack).toHaveLength(0);
+  return { drawn, calls: ctx.calls, ctx };
+}
+const fills = (d: readonly Drawn[]) => d.filter((x) => x.kind === "fill");
+
+/** A duel as a link plays it. */
+function play(query: string, seed = 2) {
+  const s = { ...defaultSettings("fightLeague"), ...settingsFromSearchParams(new URLSearchParams(`mode=fightLeague&${query}`)) };
+  const engine = createEngineForSettings(physicsConfigOfSettings(s, { width: 450, height: 450 }), s.mode, modeSettingsOfSettings(s), seed);
+  const view = engine.getFightLeagueView();
+  return { view, engine, step: (n = 1) => { for (let i = 0; i < n; i++) engine.update(1000 / 60, 0); } };
+}
+/** A frame of the house look over `view`, as the renderer hands it to the painters. */
+function frameOf(view: FightLeagueView): FlFrame {
+  const fr = new FlFrame();
+  fr.view = view;
+  fr.house = true;
+  fr.now = view.timeMs;
+  fr.openMs = view.timeMs;
+  for (const f of view.fighters) {
+    fr.dx[f.slot] = f.x;
+    fr.dy[f.slot] = f.y;
+  }
+  fillHouseInks(view, fr.inks);
+  return fr;
+}
+/** A painter whose old hand draws nothing: only the look's own drawings are recorded. */
+const weapons = () => new HouseWeapons({ drawWeapons: () => 0, drawShields: () => 0 } as unknown as FlWeaponsPainter);
+
+// --- the weapons
+
+/** Points along a compiled path. */
+const points = (p: HousePath) => record((ctx) => {
+  ctx.beginPath();
+  let i = 0;
+  const { at } = p;
+  for (const op of p.ops) {
+    if (op === 0) ctx.moveTo(at[i], at[i + 1]);
+    else if (op === 1) ctx.lineTo(at[i], at[i + 1]);
+    else if (op === 2) ctx.quadraticCurveTo(at[i], at[i + 1], at[i + 2], at[i + 3]);
+    else if (op === 3) ctx.bezierCurveTo(at[i], at[i + 1], at[i + 2], at[i + 3], at[i + 4], at[i + 5]);
+    i += [2, 2, 4, 6, 0][op];
+  }
+  ctx.fill();
+}).drawn[0].points;
+/** Every weapon of the roster that is swung, with the row it is from. */
+const SWUNG = FL_ROSTER.flatMap((r) => r.weapons.map((w) => ({ id: r.id, spec: weaponOf(w), kind: houseSwungOf(weaponOf(w))! })).filter((w) => w.kind));
+const KINDS = [...new Set(SWUNG.map((w) => w.kind))];
+const HEADS: readonly HouseSwung[] = ["hammer", "mallet", "pan", "chain", "hookchain"];
+const HANDS: readonly HouseSwung[] = ["fist", "boot", "claws"];
+
+describe("a fighter's swung weapon (houseWeapons.ts)", () => {
+  afterEach(() => endHouse());
+
+  it("compiles its paths: lines, curves and whole circles land where the path says", () => {
+    const disc = points(housePath("M-2,1a2,2 0 1 0 4,0a2,2 0 1 0 -4,0Z"));
+    for (const [x, y] of disc) expect(Math.hypot(x, y - 1)).toBeCloseTo(2, 2);
+    expect(Math.max(...disc.map((p) => p[1]))).toBeCloseTo(3, 2);
+    const cap = points(housePath("M0,-1H3A1,1 0 0 1 3,1H0V-1Z"));
+    expect(Math.max(...cap.map((p) => p[0]))).toBeCloseTo(4, 2);
+  });
+
+  it("has a drawing for every kind, look and shape of the roster that is swung, and leaves the held ones alone", () => {
+    expect([...KINDS].sort()).toEqual(["blade", "boot", "chain", "chainsaw", "claws", "fist", "greatsword", "hammer", "hookchain", "katana", "mallet", "nose", "pan", "rapier", "saber", "tail", "trident", "whip"]);
+    for (const kind of ["bow", "gun", "shotgun", "wand", "staff", "book", "cards", "fire", "beam", "spark", "web", "ice", "shield", "bomb"]) expect(houseSwungOf({ kind }), kind).toBeNull();
+  });
+
+  it("ends exactly where the rules' reach ends: a blade's tip, a head's middle, the front of a fist, at every form and whatever somebody typed", () => {
+    for (const { id, spec, kind } of SWUNG) {
+      for (const [form, k] of [[1, null], ...FL2_STEPS.map((s, i) => [i + 1, s])] as [number, (typeof FL2_STEPS)[number] | null][])
+        for (const typed of [1, 0.2, 3]) {
+          const size = spec.size * (k ? k.size * FL2_WIDTH_K : 1);
+          const reach = spec.reach * typed * (k ? k.reach : 1);
+          const parts = houseSwung(kind, form, HANDS.includes(kind) ? 1 + 1.6 * size : 1 + reach, size);
+          const xs = parts.flatMap((p) => points(p).map((q) => q[0]));
+          const name = `${id} ${kind} ${form} ${typed}`;
+          if (HANDS.includes(kind)) expect(Math.max(...xs), name).toBeCloseTo(1 + 1.6 * size, 4);
+          else if (kind === "nose") expect(Math.max(...xs), name).toBeCloseTo([1.6, 1.8, 2][form - 1], 6);
+          else if (HEADS.includes(kind)) {
+            // (what it hits with is a disc of its size about this middle; the head is what stands out past the handle)
+            const head = parts.flatMap((p) => points(p)).filter(([, y]) => Math.abs(y) > 0.4 * size);
+            const [from, to] = [Math.min(...head.map((q) => q[0])), Math.max(...head.map((q) => q[0]))];
+            if (kind === "chain" || kind === "hookchain") expect([from < 1 + reach, Math.max(...xs) > 1 + reach], name).toEqual([true, true]);
+            else expect((from + to) / 2, name).toBeCloseTo(1 + reach, 3);
+            expect(Math.max(...head.map((q) => Math.abs(q[1]))), name).toBeGreaterThanOrEqual(0.7 * size);
+          } else expect(Math.max(...xs), name).toBeCloseTo(1 + reach, 4);
+        }
+    }
+  });
+
+  it("has three outlines, not one in three sizes: each form differs from the others at the same length and size", () => {
+    for (const kind of KINDS) {
+      // the outline as a print 64 cells wide: the furthest point up and down in every column
+      const print = (form: number) => {
+        const up = new Array<number>(64).fill(0);
+        const down = new Array<number>(64).fill(0);
+        for (const p of houseSwung(kind, form, 3, 0.5)) {
+          const q = points(p);
+          for (let i = 0; i < q.length; i++) {
+            const [x0, y0] = q[i];
+            const [x1, y1] = q[(i + 1) % q.length];
+            for (let s = 0; s <= 24; s++) {
+              const c = Math.max(0, Math.min(63, Math.floor((64 * (x0 + ((x1 - x0) * s) / 24)) / 4)));
+              const y = y0 + ((y1 - y0) * s) / 24;
+              up[c] = Math.min(up[c], y);
+              down[c] = Math.max(down[c], y);
+            }
+          }
+        }
+        return [...up, ...down];
+      };
+      const [a, b, c] = [print(1), print(2), print(3)];
+      // (a tenth of a radius is 10 px on a 1080 clip)
+      const cells = (p: number[], q: number[]) => p.filter((v, i) => Math.abs(v - q[i]) > 0.1).length;
+      expect(Math.min(cells(a, b), cells(b, c), cells(a, c)), kind).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("is two flat tones and the grips' colour, its sides changed as it turns away from the light", () => {
+    const ink = { main: "#5e82d9", second: "#f2c50e" };
+    const tones = houseTones(ink);
+    expect(tones.up.slice(0, 4)).toEqual([CLIP.bone, mixColour(ink.main, CLIP.bone, 0.12), mixColour(ink.main, CLIP.ground, 0.62), ink.second]);
+    expect(tones.down.slice(0, 4)).toEqual([tones.up[1], tones.up[0], tones.up[2], tones.up[3]]);
+    expect([litTones(tones, 0), litTones(tones, Math.PI)]).toEqual([tones.up, tones.down]);
+    // at 35 % on the ground
+    expect(houseTones(ink, 0.65).up[0]).toBe(mixColour(CLIP.bone, CLIP.ground, 0.65));
+  });
+
+  it("is drawn where the hit test has it: a sword's tip, a hammer's head and a fist at full stretch, with the form's growth", () => {
+    const shape = { kind: 0, x0: 0, y0: 0, x1: 0, y1: 0, half: 0 } as unknown as Parameters<typeof headShape>[6];
+    const far = (query: string, set: (f: FlFighter) => void) => {
+      const { view } = play(query);
+      const f = view.fighters[0];
+      f.form = 3;
+      f.reachK = 1.3;
+      f.sizeK = 2.08;
+      set(f);
+      const fr = frameOf(view);
+      const { drawn } = record((ctx) => expect(weapons().drawWeapons(ctx, fr, view, f, f.x, f.y)).toBeGreaterThan(0));
+      const w = f.weapons[0];
+      return { f, w, reach: Math.max(...fills(drawn).flatMap((d) => d.points.map(([x, y]) => (x - f.x) * Math.cos(w.punchT >= 0 ? w.punchAngle : w.angle) + (y - f.y) * Math.sin(w.punchT >= 0 ? w.punchAngle : w.angle)))) };
+    };
+    const sword = far("fl1=link&fl2=loki", (f) => (f.weapons[0].angle = 0.7));
+    bladeShape(0, 0, sword.f.r, 0, sword.w.spec.reach * 1.3, sword.w.spec.size, shape);
+    expect(sword.reach).toBeCloseTo((1 + sword.w.spec.reach * 1.3) * sword.f.r, 3);
+    const fist = far("fl1=littlemac&fl2=loki", (f) => Object.assign(f.weapons[0], { punchT: 0.08, punchAngle: 2.1, punchSide: 1 }));
+    fistShape(0, 0, fist.f.r, 0, fist.w.spec.reach * 1.3, fist.w.spec.size * 2.08, 1, shape);
+    expect(fist.reach).toBeCloseTo((1 + 1.6 * fist.w.spec.size * 2.08 + fist.w.spec.reach * 1.3) * fist.f.r, 3);
+    // a loaded giant hit is drawn 1.6 times as long
+    const giant = far("fl1=link&fl2=loki", (f) => (f.giantLeft = 1));
+    expect(giant.reach).toBeCloseTo((1 + giant.w.spec.reach * 1.3 * 1.6) * giant.f.r, 3);
+  });
+
+  it("stands faint while its owner is disarmed, leaves the hand while it flies, and leaves one wedge on a wide swing", () => {
+    const { view } = play("fl1=thor&fl2=loki");
+    const f = view.fighters[0];
+    const fr = frameOf(view);
+    const lit = () => new Set(fills(record((ctx) => weapons().drawWeapons(ctx, fr, view, f, f.x, f.y)).drawn).map((d) => d.color));
+    expect(lit().has(CLIP.bone)).toBe(true);
+    f.disarmedUntil = fr.now + 500;
+    expect(lit().has(CLIP.bone)).toBe(false);
+    expect(lit().has(mixColour(CLIP.bone, CLIP.ground, 0.65))).toBe(true);
+    f.disarmedUntil = -1;
+    f.weapons[0].thrown = 0;
+    expect(record((ctx) => expect(weapons().drawWeapons(ctx, fr, view, f, f.x, f.y)).toBe(0)).drawn).toEqual([]);
+    f.weapons[0].thrown = -1;
+    const swing = (perFrame: number) => {
+      const next = frameOf(view);
+      let last: Drawn[] = [];
+      for (let i = 0; i < 25; i++) {
+        next.now = next.openMs = 2000 + (i * 1000) / 60;
+        f.weapons[0].angle = i * perFrame;
+        last = record((ctx) => drawHouseSwings(ctx, next, view)).drawn;
+      }
+      return last;
+    };
+    expect(swing(0.01)).toEqual([]);
+    const wedge = swing(0.05);
+    expect(wedge.map((d) => [d.kind, d.color])).toEqual([["fill", mixColour(fr.inks[0].main, CLIP.ground, 0.62)]]);
+  });
+
+  it("is on the picture of every fighter of the roster, and a frame of it makes no gradient, no shadow and nothing see-through", () => {
+    for (const r of FL_ROSTER) {
+      const { view, step } = play(`fl1=${r.id}&fl2=${r.id === "loki" ? "thor" : "loki"}`);
+      step(8);
+      const layer = new FightLeagueLayer();
+      const { ctx } = fakeCanvas(450, 450);
+      const g = ctx as unknown as CanvasRenderingContext2D;
+      beginHouse(450, CLIP.bone, CLIP.ground, view.timeMs);
+      const o = { dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: DEFAULT_FIGHT_LEAGUE_LABELS };
+      layer.drawStage(g, view, o);
+      layer.drawBodies(g, view, o);
+      endHouse();
+      const own = houseSwungOf(weaponOf(r.weapons[0]));
+      // (the held kinds are drawn from sprites, which Node cannot make: those are the browser's to show)
+      if (own) expect(layer.weaponsDrawn, r.id).toBeGreaterThanOrEqual(1);
+      expect(ctx.calls.filter((c) => /gradient|pattern/i.test(c.name)), r.id).toEqual([]);
+      expect(ctx.shadowBlur, r.id).toBe(0);
+    }
+  });
+
+  it("reads no clock, no random number, no blur and no shadow", () => {
+    for (const file of ["houseColour.ts", "houseWeapons.ts"]) {
+      const code = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/fightLeague", file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      expect(code, file).not.toMatch(/Math\.random|Date\.|new Date|performance\.|Gradient|shadow|filter =|globalComposite/);
+    }
   });
 });
