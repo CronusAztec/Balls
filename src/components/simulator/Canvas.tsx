@@ -3509,6 +3509,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (house && (engine.isPolyrhythmMode() || engine.isIllusionMode())) break; // --- plate-redesign --- (Polyrhythm and Circle Illusion strike nothing: their only pieces were the finale's confetti)
         if (house && mergeRingView) break; // --- plate-redesign --- (Merge Ring: a merge is its own ring and ticks, mergeRingRenderer.ts)
         if (house && (spiralGlassView || glassView?.homeReached || journeyView?.homeReached)) break; // --- plate-redesign --- (Spiral Glass, and the door Glass Smash and the Journey end at: their own shards, the lit door and the verdict, no confetti)
+        if (house && flView) break; // --- heavy-rules --- (Fight League: a blow's own chips and the last blow's halves, houseFx.ts and houseFinish.ts; no confetti)
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();
         ctx.translate(part.x, part.y);

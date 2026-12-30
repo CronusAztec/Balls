@@ -1101,6 +1101,16 @@ describe("the painters' rules", () => {
     }
   });
 
+  it("leaves the engine's own pieces of a won match out: the canvas draws no confetti over a fight in the house look", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(HEAVY);
+    run(engine, 60, () => engine.getFightLeagueView().finished);
+    run(engine, 0.2);
+    expect(engine.getParticles().length).toBeGreaterThan(0); // (the engine still throws them: every other look draws them)
+    const canvas = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Canvas.tsx"), "utf8");
+    expect(canvas.slice(canvas.indexOf("for (const part of engine.getParticles())")).slice(0, 4000)).toContain("if (house && flView) break;");
+  });
+
   it("writes no name over the arena, in no format, unless the link asks for the tags", () => {
     vi.stubGlobal("document", fakeDocument());
     const tag = vi.spyOn(HouseBodies.prototype, "drawTag");
