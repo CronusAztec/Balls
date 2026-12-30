@@ -3245,37 +3245,37 @@
     "metaDescription": "Seis pasos para hacer vídeos de pelotas que la gente ve enteros, con su herramienta y fuentes fechadas. {count} modos, gratis en tu navegador.",
     "badge": "Guía",
     "title": "Cómo hacer vídeos de pelotas que la gente ve hasta el final",
-    "p1": "Ninguna herramienta puede prometer visualizaciones. Esta página reúne lo que dicen las plataformas y los estudios, con fechas, y la herramienta de aquí para cada paso.",
+    "p1": "Ninguna herramienta puede prometer visualizaciones. Esta página reúne lo que dicen las plataformas y los estudios, con fechas, y una herramienta para cada paso.",
     "p2": "TikTok predice si un vídeo te va a gustar o si lo vas a compartir, comentar o saltar.<tiktokFeed></tiktokFeed> YouTube mira cuánta gente eligió ver un Short y qué parte vio.<ytShorts></ytShorts> En enero de 2025 el director de Instagram citó el tiempo de visualización, los me gusta y los envíos.<igSignals></igSignals>",
     "steps": {
       "question": {
         "title": "Haz una sola pregunta",
-        "p1": "Instagram aconsejó en febrero de 2025 un buen gancho en los 3 primeros segundos.<igHook></igHook> En 8977 pruebas de titulares de un mismo medio, las frases demasiado vagas o demasiado concretas recibieron menos clics.<headlines></headlines>",
+        "p1": "Instagram aconsejó en febrero de 2025 un buen gancho en los 3 primeros segundos.<igHook></igHook> En 8977 pruebas de titulares de un mismo medio, de 2013 a 2015, las frases demasiado vagas o demasiado concretas recibieron menos clics.<headlines></headlines>",
         "p2": "Escribe una frase que diga qué hay que mirar y deja la respuesta a la pelota.",
         "tool": "Escribe tu pregunta"
       },
       "finish": {
         "title": "Deja ver el final",
-        "p1": "En el historial de 347 usuarios de TikTok, el 45% de las visualizaciones llegó al final y el 24% se saltó antes de la quinta parte.<watched></watched> En un estudio de 2023, la gente con curiosidad siguió mirando cómo se formaba un dibujo aunque podía ver ya la respuesta.<curiosity></curiosity>",
+        "p1": "En el historial de 2020 a 2022 de 347 usuarios de TikTok, el 45% de las visualizaciones llegó al final y el 24% se saltó antes de la quinta parte.<watched></watched> En un estudio de 2023, la gente con curiosidad siguió mirando cómo se formaba un dibujo aunque podía ver ya la respuesta.<curiosity></curiosity>",
         "p2": "La revisión del clip reproduce la partida por adelantado y dice si termina dentro del clip.",
         "tool": "Revisa cómo termina una partida"
       },
       "length": {
         "title": "Elige una duración que encaje",
-        "p1": "YouTube dice que un vídeo debe durar lo que pida su contenido.<ytFaq></ytFaq> En 2,7 millones de reels de 2026, la duración apenas cambió el alcance por debajo de 90 segundos. Desde los tres minutos, el alcance fue más o menos la mitad.<reelsLength></reelsLength>",
-        "p2": "Entre 916 086 Shorts, los de 46 segundos o más fueron mejor que los de 21 a 30. En canales de menos de 10 000 suscriptores, también los de 10 segundos o menos.<shortsLength></shortsLength> Estos recuentos muestran qué coincide, no qué lo causa.",
+        "p1": "YouTube dice que un vídeo debe durar lo que pida su contenido.<ytFaq></ytFaq> En 2,7 millones de reels de 2026, la duración apenas cambió el alcance por debajo de 90 segundos. Desde los tres minutos, el alcance fue cerca de la mitad.<reelsLength></reelsLength>",
+        "p2": "De 916 086 Shorts, los de 46 segundos o más multiplicaron por diez las visualizaciones habituales de su canal más a menudo que los de 21 a 30. Con menos de 10 000 suscriptores fueron los de 10 segundos o menos, y los largos quedan en duda.<shortsLength></shortsLength> El estudio omite los que fueron peor y no muestra la causa.",
         "tool": "Fija la duración del clip"
       },
       "vary": {
         "title": "Haz clips distintos",
-        "p1": "TikTok sustituye los vídeos demasiado parecidos entre sí.<tiktokFeed></tiktokFeed> YouTube no paga a los canales cuyos vídeos parecen intercambiables.<ytMoney></ytMoney> Cambia el modo, la pregunta o el final, no solo los colores.",
-        "p2": "No hace falta publicar cada día. YouTube no encontró relación entre el aumento de visualizaciones y el tiempo entre vídeos.<ytFaq></ytFaq>",
+        "p1": "TikTok evita mostrar a una misma persona varios vídeos seguidos demasiado parecidos.<tiktokFeed></tiktokFeed> YouTube no paga a los canales cuyos vídeos parecen intercambiables.<ytMoney></ytMoney> Cambia el modo, la pregunta o el final, no solo los colores.",
+        "p2": "No hace falta publicar cada día. YouTube no encontró relación entre el aumento de visualizaciones y el tiempo entre vídeos, pero cita publicar menos de lo habitual entre las causas comunes de una caída.<ytFaq></ytFaq> Según Instagram, las cuentas que más crecen publican de media 10 reels o más al mes.<igFaq></igFaq>",
         "tool": "Ver los {count} modos"
       },
       "clean": {
         "title": "Publica tus propios clips",
         "p1": "Instagram no recomienda las cuentas que sobre todo vuelven a subir contenido ajeno. La norma llegó a los reels en 2024 y a las fotos y los carruseles el 30 de abril de 2026. Lo que diseñas tú cuenta como original.<igOriginal></igOriginal>",
-        "p2": "Según Instagram, la marca de agua de otra app puede reducir el alcance de un reel.<igFaq></igFaq> Los clips gratuitos de aquí llevan una pequeña, y Pro la quita. El límite en Instagram y en la app de TikTok es de cinco hashtags.<igHashtags></igHashtags><ttHashtags></ttHashtags>",
+        "p2": "Según Instagram, la marca de agua de otra app puede reducir el alcance de un reel.<igFaq></igFaq> Los clips gratuitos de aquí llevan una pequeña, y Pro la quita. Instagram y la app de TikTok admiten hasta cinco hashtags.<igHashtags></igHashtags><ttHashtags></ttHashtags>",
         "tool": "Abrir Publicar"
       },
       "openings": {
@@ -3286,9 +3286,9 @@
       }
     },
     "unknown": "Lo que nadie sabe",
-    "p3": "No encontramos ningún estudio sobre clips de física de pelotas. Nadie ha publicado cómo cambia sus visualizaciones un contador, un bucle, un color o una escapada por los pelos.",
+    "p3": "No encontramos estudios sobre clips de física de pelotas, ni ninguno que midiera cómo cambia sus visualizaciones un contador, un bucle, un color o una escapada por los pelos.",
     "p4": "Ninguna plataforma publica cuánto pesa cada señal. Tampoco encontramos pruebas con una marca de agua tan pequeña como la que {siteName} pone en los clips gratuitos.",
-    "p5": "El azar pesa mucho. En 70 000 canales de YouTube, el 1% de los Shorts reunió el 63% de todas las visualizaciones de Shorts.<shortsViews></shortsViews> Un solo clip que va bien o mal dice poco.",
+    "p5": "El azar pesa mucho. En 70 000 canales de YouTube en 2021 y 2022, el 1% de los Shorts reunió el 63% de las visualizaciones de Shorts.<shortsViews></shortsViews> Un solo clip que va bien o mal dice poco.",
     "cta": "Crea tu primer vídeo de pelotas",
     "link": "Qué dicen las plataformas, con fuentes",
     "sources": {

@@ -3250,26 +3250,26 @@
     "steps": {
       "question": {
         "title": "Ask one question",
-        "p1": "Instagram's advice from February 2025 is a strong hook in the first 3 seconds.<igHook></igHook> In 8,977 headline tests by one publisher, lines that were too vague or too specific got fewer clicks.<headlines></headlines>",
+        "p1": "Instagram's advice from February 2025 is a strong hook in the first 3 seconds.<igHook></igHook> In 8,977 headline tests by one publisher from 2013 to 2015, lines that were too vague or too specific got fewer clicks.<headlines></headlines>",
         "p2": "Write one line that says what to watch for, and leave the answer to the ball.",
         "tool": "Write your question"
       },
       "finish": {
         "title": "Let people see the end",
-        "p1": "In the viewing histories of 347 TikTok users, 45% of views reached the end and 24% were skipped before a fifth had played.<watched></watched> In a 2023 lab study, curious people kept watching a drawing take shape even when they could skip to the answer.<curiosity></curiosity>",
+        "p1": "In the viewing histories of 347 TikTok users from 2020 to 2022, 45% of views reached the end and 24% were skipped before a fifth had played.<watched></watched> In a 2023 lab study, curious people kept watching a drawing take shape even when they could skip to the answer.<curiosity></curiosity>",
         "p2": "Clip check plays your run ahead and says whether it ends inside the clip.",
         "tool": "Check how a run ends"
       },
       "length": {
         "title": "Pick a length that fits",
         "p1": "YouTube says a video should be as long as its content needs.<ytFaq></ytFaq> In 2.7 million reels from 2026, length changed reach little under 90 seconds. From three minutes on, reach was about half.<reelsLength></reelsLength>",
-        "p2": "In a count of 916,086 Shorts, 46 seconds or more did better than 21 to 30. On channels under 10,000 subscribers, 10 seconds or less did better too.<shortsLength></shortsLength> Counts like these show what went together, not what caused it.",
+        "p2": "Of 916,086 Shorts, those of 46 seconds or more reached ten times their channel's usual views more often than those of 21 to 30. On channels under 10,000 subscribers, 10 seconds or less did, and longer ones were unclear.<shortsLength></shortsLength> The study left out Shorts that did worse than usual, and it shows no cause.",
         "tool": "Set the clip length"
       },
       "vary": {
         "title": "Make clips that differ",
-        "p1": "TikTok replaces videos that are too similar to each other in the feed.<tiktokFeed></tiktokFeed> YouTube does not pay channels whose videos feel interchangeable.<ytMoney></ytMoney> Change the mode, the question or the ending, not only the colours.",
-        "p2": "You do not have to post every day. YouTube found no link between growth in views and the time between uploads.<ytFaq></ytFaq>",
+        "p1": "TikTok avoids showing one viewer several videos in a row that are too similar.<tiktokFeed></tiktokFeed> YouTube does not pay channels whose videos feel interchangeable.<ytMoney></ytMoney> Change the mode, the question or the ending, not only the colours.",
+        "p2": "You do not have to post every day. YouTube found no link between growth in views and the time between uploads, but lists posting less than usual among the common reasons for a drop in recommendations.<ytFaq></ytFaq> Instagram says the accounts that grow fastest post 10 or more reels a month on average.<igFaq></igFaq>",
         "tool": "See all {count} modes"
       },
       "clean": {
@@ -3286,9 +3286,9 @@
       }
     },
     "unknown": "What nobody knows",
-    "p3": "We found no study of ball physics clips. Nobody has published what a counter, a loop, a colour or a near miss does to their views.",
+    "p3": "We found no study of ball physics clips, and none that measured what a counter, a loop, a colour or a near miss does to their views.",
     "p4": "No platform publishes how much each signal weighs. We also found no test of a watermark as small as the one {siteName} puts on free clips.",
-    "p5": "Chance is large. On 70,000 YouTube channels, 1% of Shorts drew 63% of all Shorts views.<shortsViews></shortsViews> One clip that does well or badly tells you little.",
+    "p5": "Chance is large. On 70,000 YouTube channels in 2021 and 2022, 1% of Shorts drew 63% of all Shorts views.<shortsViews></shortsViews> One clip that does well or badly tells you little.",
     "cta": "Make your first ball video",
     "link": "What the platforms say, with sources",
     "sources": {

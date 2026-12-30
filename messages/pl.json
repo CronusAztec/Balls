@@ -3250,26 +3250,26 @@
     "steps": {
       "question": {
         "title": "Zadaj jedno pytanie",
-        "p1": "Instagram radził w lutym 2025, żeby mocny haczyk był w pierwszych 3 sekundach.<igHook></igHook> W 8977 testach nagłówków jednego wydawcy zbyt ogólne i zbyt szczegółowe zdania zbierały mniej kliknięć.<headlines></headlines>",
+        "p1": "Instagram radził w lutym 2025, żeby mocny haczyk był w pierwszych 3 sekundach.<igHook></igHook> W 8977 testach nagłówków jednego wydawcy z lat 2013–2015 zbyt ogólne i zbyt szczegółowe zdania zbierały mniej kliknięć.<headlines></headlines>",
         "p2": "Napisz jedno zdanie o tym, na co patrzeć, a odpowiedź zostaw piłce.",
         "tool": "Napisz swoje pytanie"
       },
       "finish": {
         "title": "Pokaż zakończenie",
-        "p1": "W historii oglądania 347 użytkowników TikToka 45% odtworzeń dotarło do końca, a 24% przerwano przed upływem jednej piątej filmu.<watched></watched> W badaniu z 2023 roku zaciekawieni ludzie dalej patrzyli, jak powstaje rysunek, choć mogli od razu poznać odpowiedź.<curiosity></curiosity>",
+        "p1": "W historii oglądania 347 użytkowników TikToka z lat 2020–2022 do końca dotarło 45% odtworzeń, a 24% przerwano przed upływem jednej piątej filmu.<watched></watched> W badaniu z 2023 roku zaciekawieni ludzie dalej patrzyli, jak powstaje rysunek, choć mogli od razu poznać odpowiedź.<curiosity></curiosity>",
         "p2": "Sprawdzenie klipu odtwarza przebieg z wyprzedzeniem i mówi, czy kończy się on w klipie.",
         "tool": "Sprawdź zakończenie przebiegu"
       },
       "length": {
         "title": "Dobierz długość do treści",
         "p1": "YouTube radzi, żeby film trwał tyle, ile wymaga jego treść.<ytFaq></ytFaq> W 2,7 mln rolek z 2026 roku długość do 90 sekund niewiele zmieniała zasięg. Od trzech minut spadał on mniej więcej o połowę.<reelsLength></reelsLength>",
-        "p2": "Wśród 916 086 Shortów te od 46 sekund radziły sobie lepiej niż te od 21 do 30. Na kanałach poniżej 10 000 subskrybentów lepiej wypadały też filmy do 10 sekund.<shortsLength></shortsLength> Takie zestawienia pokazują związek, nie przyczynę.",
+        "p2": "Wśród 916 086 Shortów te od 46 sekund częściej niż te od 21 do 30 zdobywały dziesięć razy więcej wyświetleń niż zwykle na kanale. Poniżej 10 000 subskrybentów udawało się to filmom do 10 sekund, a dla dłuższych wynik jest niejasny.<shortsLength></shortsLength> Badanie pomija Shorty słabsze niż zwykle i nie wskazuje przyczyn.",
         "tool": "Ustaw długość klipu"
       },
       "vary": {
         "title": "Rób klipy, które się różnią",
-        "p1": "TikTok podmienia w kanale filmy zbyt podobne do siebie.<tiktokFeed></tiktokFeed> YouTube nie płaci kanałom, których filmy wydają się wymienne.<ytMoney></ytMoney> Zmień tryb, pytanie albo zakończenie, a nie tylko kolory.",
-        "p2": "Nie musisz publikować codziennie. YouTube nie znalazł związku między wzrostem wyświetleń a odstępem między filmami.<ytFaq></ytFaq>",
+        "p1": "TikTok stara się nie pokazywać jednej osobie zbyt podobnych filmów jeden po drugim.<tiktokFeed></tiktokFeed> YouTube nie płaci kanałom, których filmy wydają się wymienne.<ytMoney></ytMoney> Zmień tryb, pytanie albo zakończenie, a nie tylko kolory.",
+        "p2": "Nie musisz publikować codziennie. YouTube nie znalazł związku między wzrostem wyświetleń a odstępem między filmami, ale wśród częstych powodów spadku poleceń wymienia rzadsze publikowanie niż zwykle.<ytFaq></ytFaq> Według Instagrama najszybciej rosnące konta publikują średnio co najmniej 10 rolek miesięcznie.<igFaq></igFaq>",
         "tool": "Zobacz wszystkie tryby ({count})"
       },
       "clean": {
@@ -3286,9 +3286,9 @@
       }
     },
     "unknown": "Czego nikt nie wie",
-    "p3": "Nie znaleźliśmy badania o klipach z fizyką piłek. Nikt nie opublikował, jak na ich wyświetlenia wpływa licznik, pętla, kolor albo minięcie o włos.",
+    "p3": "Nie znaleźliśmy badania o klipach z fizyką piłek ani takiego, które by zmierzyło, jak na ich wyświetlenia wpływa licznik, pętla, kolor albo minięcie o włos.",
     "p4": "Żadna platforma nie podaje, ile waży każdy sygnał. Nie znaleźliśmy też testu tak małego znaku wodnego, jaki {siteName} dodaje do darmowych klipów.",
-    "p5": "Dużo zależy od przypadku. Na 70 000 kanałów YouTube 1% Shortów zebrał 63% wszystkich wyświetleń Shortów.<shortsViews></shortsViews> Jeden udany albo nieudany klip niewiele mówi.",
+    "p5": "Dużo zależy od przypadku. W latach 2021 i 2022 na 70 000 kanałów YouTube 1% Shortów zebrał 63% wszystkich wyświetleń Shortów.<shortsViews></shortsViews> Jeden udany albo nieudany klip niewiele mówi.",
     "cta": "Zrób swój pierwszy film z piłką",
     "link": "Co mówią platformy, ze źródłami",
     "sources": {

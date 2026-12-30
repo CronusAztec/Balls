@@ -53,6 +53,16 @@ describe("--- sourced-guide --- the sources", () => {
     for (const l of LOCALES) for (const [k, text] of guide(l)) expect(text.replace(/(<(\w+)><\/\2>)+/g, "@"), `${l} ${k}`).not.toMatch(/(^|[^.])@/);
   });
 
+  it("back the same figures in the three languages: every number of a text is in its translations, however it is grouped", () => {
+    // 916,086 is 916 086 in Polish and Spanish (a no-break space) and 8,977 is 8977; 2.7 is 2,7
+    const figures = (text: string) => (text.replace(/<[^>]+>|\{\w+\}/g, "").match(/\d+(?:[\u00a0.,]\d+)*/g) ?? []).map((n) => n.replace(/[\u00a0.,](?=\d{3}(?!\d))/g, "").replace(",", ".")).sort();
+    expect(figures("In 916,086 of 2.7 million, 1% from 2013 to 2015.")).toEqual(figures("1% z 2,7 mln, 916\u00a0086, z lat 2013–2015."));
+    const table = (l: (typeof LOCALES)[number]) => guide(l).map(([k, text]) => [k, figures(text)]);
+    expect(table("en").flatMap(([, list]) => list).length).toBeGreaterThanOrEqual(30);
+    expect(table("pl")).toEqual(table("en"));
+    expect(table("es")).toEqual(table("en"));
+  });
+
   it("stand with their dates in the page's list, opened in a new tab, and are never loaded by the page", () => {
     expect(PAGE).toContain('<a href={source.url} target="_blank" rel="noopener noreferrer" lang="en">');
     expect(PAGE).toContain('t("sources.undated", { read: day(GUIDE_READ) })');
