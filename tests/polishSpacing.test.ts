@@ -6,7 +6,7 @@ import pl from "../messages/pl.json";
 
 /**
  * --- polish-spacing --- No line of a Polish page ends on a one-letter word: the pages' prose gets a no-break space after each,
- * as the messages are loaded. The catalogue keeps plain spaces, and nothing but that one space ever changes.
+ * as the messages are loaded. The catalogue keeps plain spaces after them, and nothing but that one space ever changes.
  */
 const NB = "\u00a0";
 
@@ -38,7 +38,8 @@ describe("the space after a Polish one-letter word (polish-spacing)", () => {
     const changed = Object.keys(before).filter((k) => after[k] !== before[k]);
     expect(changed.length).toBeGreaterThan(250);
     for (const key of changed) {
-      expect(after[key].replaceAll(NB, " "), key).toBe(before[key]);
+      // (only the spaces the loader itself bound are put back: a number of the catalogue may hold its own, "916\u00a0086")
+      expect([...after[key]].map((c, i) => (c === NB && [...before[key]][i] === " " ? " " : c)).join(""), key).toBe(before[key]);
       expect(POLISH_PROSE_NAMESPACES as readonly string[], key).toContain(key.split(".")[0]);
     }
     // the canvas, the studio's words, what a screen reader says, what a search engine or a post reads, and the legal texts

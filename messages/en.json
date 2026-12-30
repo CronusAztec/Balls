@@ -2860,8 +2860,8 @@
     "tipFindSimulationBody": "Set the clip length you want and let Find Simulation scan seeds for a run that lasts exactly that long. Then record it.",
     "tipTextHooksTitle": "Add a hook",
     "tipTextHooksBody": "A line at the top like “Will it escape?” says what to watch for. Keep it big enough to read on a phone.",
-    "tipClipLengthTitle": "Keep it short",
-    "tipClipLengthBody": "Short clips of 15 to 30 seconds are a good start. Set the length in Recording and pick 1080×1920.",
+    "tipClipLengthTitle": "Let the idea set the length",
+    "tipClipLengthBody": "Use the length the run needs, and end soon after the result. Set it in Recording and pick 1080×1920.",
     "tipSpeedTitle": "Preview fast, record at 1×",
     "tipSpeedBody": "Use 2× to 8× to skip through a long run while you set it up. Go back to 1× before you record.",
     "troubleTitle": "Troubleshooting",
@@ -2881,7 +2881,7 @@
   "Footer": {
     "navLabel": "Footer",
     "about": "About",
-    "tiktok": "TikTok videos",
+    "tiktok": "Ball video guide",
     "disclaimer": "Disclaimer",
     "licences": "Third-party licences",
     "privacy": "Privacy Policy",
@@ -3242,21 +3242,63 @@
   },
   "TikTokBallVideos": {
     "metaTitle": "Make Bouncing Ball Videos for TikTok with {siteName}",
-    "metaDescription": "Make bouncing-ball videos for TikTok with {siteName}. {count} modes, custom physics, free vertical 1080×1920 export, no sign-up. Pro removes the watermark.",
+    "metaDescription": "Six steps to ball videos people finish, each with its tool and its dated sources. {count} modes, free in your browser.",
     "badge": "Guide",
-    "title": "Bouncing ball videos for TikTok",
-    "p1": "Bouncing-ball videos are easy to follow. A ball trapped in rings tries to bounce its way out, and people stay to see if it does. {siteName} is built for exactly these clips, free, with a vertical export. Pro removes the watermark.",
-    "p2": "The tension is built in. The ball speeds up, the gap looks too small, then it slips through and the wall breaks. That fits in a clip of 15 to 60 seconds.",
-    "h2_1": "A simple idea on screen",
-    "p3": "A ball that might escape gives people a reason to watch to the end, and to watch again. Add a melody and every wall hit plays the next note.",
-    "p4": "No dialogue, no face, no setup. A clean visual hook that works even for someone half-scrolling.",
-    "h2_2": "Export in the right format",
-    "p5": "TikTok wants 9:16 vertical, 1080×1920. {siteName} records at that size, so there is no cropping and no editor. Set the length, press record, download.",
-    "p6": "You can also export square, HD or Full HD for Reels, Shorts and other platforms. Recording happens in your browser and nothing is uploaded. Free videos carry a small {siteName} watermark. Pro removes it.",
-    "h2_3": "Start with a simple recipe",
-    "p7": "A clear hook in the first second, a visible counter, and a payoff when the ball escapes. Find Simulation picks a seed for the clip length you want, so you plan instead of guessing.",
-    "p8": "Every mode has its own rhythm, from Classic to Glass Smash. Save your favourite setups as presets and post a new video every day.",
-    "cta": "Make your first TikTok ball video"
+    "title": "How to make ball videos people finish",
+    "p1": "No tool can promise views. This page lists what the platforms and the studies say, with dates, and the tool here for each step.",
+    "p2": "TikTok predicts whether you will like, share, comment on or skip a video.<tiktokFeed></tiktokFeed> YouTube looks at how many people chose to watch a Short and how much of it they saw.<ytShorts></ytShorts> In January 2025 the head of Instagram named watch time, likes and sends.<igSignals></igSignals>",
+    "steps": {
+      "question": {
+        "title": "Ask one question",
+        "p1": "Instagram's advice from February 2025 is a strong hook in the first 3 seconds.<igHook></igHook> In 8,977 headline tests by one publisher from 2013 to 2015, lines that were too vague or too specific got fewer clicks.<headlines></headlines>",
+        "p2": "Write one line that says what to watch for, and leave the answer to the ball.",
+        "tool": "Write your question"
+      },
+      "finish": {
+        "title": "Let people see the end",
+        "p1": "In the viewing histories of 347 TikTok users from 2020 to 2022, 45% of views reached the end and 24% were skipped before a fifth had played.<watched></watched> In a 2023 lab study, curious people kept watching a drawing take shape even when they could skip to the answer.<curiosity></curiosity>",
+        "p2": "Clip check plays your run ahead and says whether it ends inside the clip.",
+        "tool": "Check how a run ends"
+      },
+      "length": {
+        "title": "Pick a length that fits",
+        "p1": "YouTube says a video should be as long as its content needs.<ytFaq></ytFaq> In 2.7 million reels from 2026, length changed reach little under 90 seconds. From three minutes on, reach was about half.<reelsLength></reelsLength>",
+        "p2": "Of 916,086 Shorts, those of 46 seconds or more reached ten times their channel's usual views more often than those of 21 to 30. On channels under 10,000 subscribers, 10 seconds or less did, and longer ones were unclear.<shortsLength></shortsLength> The study left out Shorts that did worse than usual, and it shows no cause.",
+        "tool": "Set the clip length"
+      },
+      "vary": {
+        "title": "Make clips that differ",
+        "p1": "TikTok avoids showing one viewer several videos in a row that are too similar.<tiktokFeed></tiktokFeed> YouTube does not pay channels whose videos feel interchangeable.<ytMoney></ytMoney> Change the mode, the question or the ending, not only the colours.",
+        "p2": "You do not have to post every day. YouTube found no link between growth in views and the time between uploads, but lists posting less than usual among the common reasons for a drop in recommendations.<ytFaq></ytFaq> Instagram says the accounts that grow fastest post 10 or more reels a month on average.<igFaq></igFaq>",
+        "tool": "See all {count} modes"
+      },
+      "clean": {
+        "title": "Post your own work",
+        "p1": "Instagram does not recommend accounts that mostly repost other people's work. The rule came for reels in 2024 and for photos and carousels on 30 April 2026. Content you designed yourself counts as original.<igOriginal></igOriginal>",
+        "p2": "Instagram says another app's watermark on a reel may cut its reach.<igFaq></igFaq> Free clips from here carry a small one, and Pro removes it. Five hashtags is the limit on Instagram and in TikTok's app.<igHashtags></igHashtags><ttHashtags></ttHashtags>",
+        "tool": "Open Publish"
+      },
+      "openings": {
+        "title": "Try two openings",
+        "p1": "A trial reel goes to people who do not follow you first, and its numbers come after about a day. Not every Instagram account has it.<igTrial></igTrial>",
+        "p2": "Here you can export the same run twice, each time with another question.",
+        "tool": "Open fast export"
+      }
+    },
+    "unknown": "What nobody knows",
+    "p3": "We found no study of ball physics clips, and none that measured what a counter, a loop, a colour or a near miss does to their views.",
+    "p4": "No platform publishes how much each signal weighs. We also found no test of a watermark as small as the one {siteName} puts on free clips.",
+    "p5": "Chance is large. On 70,000 YouTube channels in 2021 and 2022, 1% of Shorts drew 63% of all Shorts views.<shortsViews></shortsViews> One clip that does well or badly tells you little.",
+    "cta": "Make your first ball video",
+    "link": "What the platforms say, with sources",
+    "sources": {
+      "title": "Sources",
+      "ref": "Source {n}",
+      "note": "All of them were read on {read}. The titles are in English, as published.",
+      "published": "Published {date}",
+      "updated": "Updated {date}",
+      "undated": "No date on the page, read {read}"
+    }
   },
   "About": {
     "metaTitle": "About {siteName}, the Ball Physics Video Maker",
@@ -3287,7 +3329,7 @@
     "tweakTitle": "Built to be tweaked",
     "tweakP": "Add rings for a longer build-up or remove them for a fast payoff. Change the size of the gap, the speed of the ball and the look. Put your own image on the ball, write a hook across the top and load a melody.",
     "exportTitle": "Record, export, post",
-    "exportP": "When the run looks right, record it in the browser and export a vertical video. No screen capture, no re-encoding. Save the setup as a preset and post a new one every day."
+    "exportP": "When the run looks right, record it in the browser and export a vertical video. No screen capture, no re-encoding. Save the setup as a preset for the next one."
   },
   "Rigged": {
     "outcome": "Outcome",
@@ -4017,7 +4059,7 @@
       "noteResolved": "Resolved ending: it loops – watch the rewatch rate and the sends.",
       "noteCliff": "Cliffhanger ending: pin a comment with the answer after an hour and reply to the guesses.",
       "noteAnswer": "Answer to pin later: {answer}.",
-      "noteReplies": "Reply to comments in the first hour.",
+      "noteReplies": "Reply to comments within the first week.",
       "noteLength": "Length: {bucket}.",
       "noteTrial": "A new hook? Post it as a Trial Reel first."
     },
@@ -4029,7 +4071,7 @@
     },
     "manual": {
       "title": "Posting by hand",
-      "steps": "1. Open Instagram and tap + → Reel. 2. Pick the video. 3. Paste the caption from the .txt file. 4. Set the cover to the frame the .txt file names, the payoff on screen. 5. Share at the suggested time and reply to comments for the first hour."
+      "steps": "1. Open Instagram and tap + → Reel. 2. Pick the video. 3. Paste the caption from the .txt file. 4. Set the cover to the frame the .txt file names, the payoff on screen. 5. Share at the suggested time and reply to comments within the first week."
     },
     "schedule": {
       "title": "Posting schedule",
@@ -7922,5 +7964,57 @@
     "waveTank": "When does water make stripes?",
     "sandPlate": "Every note has a shape",
     "drawingMachine": "What will it draw?"
+  },
+  "ClipHooksAlt": {
+    "classic": "Every ring has only one gap",
+    "accumulation": "Every frozen ball blocks the next",
+    "multiply": "Every escape adds more balls",
+    "target": "Only the next number counts",
+    "shatter": "It must break its own way out",
+    "colorMatch": "Will the next bounce match?",
+    "grow": "Every bounce makes it bigger",
+    "lines": "What shape will the strings make?",
+    "paint": "It paints wherever it goes",
+    "portal": "Every portal has a twin",
+    "powerLayers": "Every hit makes it stronger",
+    "multipliers": "Good gates make more balls",
+    "colourSort": "Can the gates sort them all?",
+    "conveyor": "The belt waits for nobody",
+    "drop": "Which balls play the low notes?",
+    "beatDrop": "A platform for every beat",
+    "beatMachine": "How soon do you know the tune?",
+    "songRing": "Every tile hides a note",
+    "vortex": "Every ring is a note",
+    "pendulum": "Each one swings at its own speed",
+    "polyrhythm": "Do they ever hit the same beat?",
+    "doublePendulum": "They start a hair apart",
+    "orbGrid": "Every orb has its own spot",
+    "starChords": "Every ball draws its own star",
+    "hoops": "The hoops keep spinning faster",
+    "ellipseFoci": "They all start from one dot",
+    "battle": "The faster square hits harder",
+    "territory": "One bounce can flip the board",
+    "stringBattle": "Out of threads, out of the fight",
+    "landClaim": "Every block knocked off counts",
+    "ctf": "One hit drops the flag",
+    "maze": "There is only one way out",
+    "paddle": "Miss too often and it is over",
+    "race": "First across the line wins",
+    "journey": "Every stage plays by new rules",
+    "blueprint": "The rules decide how it ends",
+    "runner": "Every landing plays a note",
+    "fightLeague": "Every fighter is armed",
+    "mergeRing": "Two of a kind become one",
+    "perfectFit": "No empty square is allowed",
+    "spiralGlass": "Every lap adds a ball",
+    "glass": "Thicker glass waits below",
+    "bullseye": "The centre scores the most",
+    "brickRebuild": "Fewer bricks, more balls",
+    "box": "Which one hits zero first?",
+    "collide": "Smaller orbs ring higher",
+    "illusion": "No ball ever leaves its line",
+    "waveTank": "The gaps decide the pattern",
+    "sandPlate": "Which shape comes next?",
+    "drawingMachine": "The motion does the drawing"
   }
 }
