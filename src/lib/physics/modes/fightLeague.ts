@@ -24,7 +24,7 @@ import {
   type FlConference,
 } from "./fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the finale's time warp (pure visual maths; the rules never read it)
-import { FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAUNCH_MS, FL2_WIN_HOLD_MS } from "./fightLeagueRules2"; // --- heavy-rules ---
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAST_HP, FL2_LAUNCH_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt, flRules2Damage, flRules2PairK } from "./fightLeagueRules2"; // --- heavy-rules ---
 import { FL_COMBO_MS, FL_DAMAGE_MERGE_MS, FL_FINALE_BANNER_MS, FL_FINALE_MS, FL_IMPACT_DAMAGE, FL_IMPACT_GAP_MS, flFinaleScale } from "./fightLeagueFx";
 // --- fl-heavy --- (Stop The World) the heavy hits' tiers and the lead turn's thresholds (visual only: EV_HEAVY, EV_TURN and the cues)
 import { FL_CRIT_FRAC, FL_TURN_FRAC, FL_TURN_GAP_MS } from "./fightLeagueFx";
@@ -215,7 +215,7 @@ export function isFlTags(value: unknown): value is FlTags {
   return typeof value === "string" && (FL_TAG_MODES as readonly string[]).includes(value);
 }
 /** --- fl-overhaul --- (Stage 4) The sound set (URL `flSnd`): the fighters' synthesized signatures, the weapon kinds' and abilities' rows, or the first release's sounds. */
-export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy", "struck" /* --- heavy-rules --- blows of real materials; it plays as signature until its set is in (flSoundResolve.ts) */] as const;
+export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy", "struck" /* --- struck --- blows of real materials, no announcer (flStruck.ts) */] as const;
 export type FlSoundOption = (typeof FL_SOUND_OPTIONS)[number];
 export function isFlSoundOption(value: unknown): value is FlSoundOption {
   return typeof value === "string" && (FL_SOUND_OPTIONS as readonly string[]).includes(value);
@@ -3363,7 +3363,10 @@ export class FightLeagueMode implements GameMode {
       f.hp = f.maxHp;
       f.speed = row.stats.speed * f.hcSpeed;
       f.attack = row.stats.attackSpeed * f.hcAttack;
+      if (v.rules === "heavy") f.attack *= FL2_ATTACK_K; // --- heavy-rules --- (half as many swings and shots)
       f.damage = row.stats.damage * f.hcDamage;
+      // --- heavy-rules --- its own factor, and in a duel its pair's (a match of one against one, a series of them included)
+      if (v.rules === "heavy") f.damage *= flRules2Damage(row.id) * (v.match === "1v1" ? flRules2PairK(row.id, rows[1 - i].id, s.hp) : 1);
       f.cast = row.stats.castSpeed * f.hcCast;
       if (boss) {
         f.maxHp = sh.bossMaxHp;
@@ -3376,6 +3379,7 @@ export class FightLeagueMode implements GameMode {
       }
       f.startFrac = f.maxHp > 0 ? f.hp / f.maxHp : 1;
       f.lowestHpFrac = f.startFrac;
+      if (v.rules === "heavy") this.setForm(f, fl2StepAt(f.startFrac)); // --- heavy-rules --- (a boss that comes in hurt has the weapon of its health)
       // --- fl-overhaul --- as big as typed while it fits the arena; its weight; its weapon's intent band
       f.r = Math.min(r0 * row.stats.size * f.sizeScale, fit);
       f.baseR = f.r;
@@ -3498,7 +3502,7 @@ export class FightLeagueMode implements GameMode {
     st.chances = odds.chances;
     // a boss's numbers are no rating's: its chance is an estimate
     st.est = odds.est || v.show.kind === "boss";
-    st.oddsShown = v.settings.odds && !handicapped;
+    st.oddsShown = v.settings.odds && !handicapped && v.rules !== "heavy"; // --- heavy-rules --- (the ratings are the classic rules': no win chance of theirs is a fact here)
     st.handicapped = handicapped;
   }
 
@@ -4049,7 +4053,7 @@ export class FightLeagueMode implements GameMode {
     const t = this.tgtS;
     if (!this.targetOf(f, t)) return false;
     const gap = Math.hypot(t.x - f.x, t.y - f.y) - f.r - t.r;
-    if (gap < 0.2 * f.r || gap > (s.reach + 3) * f.r) return false;
+    if (gap < 0.2 * f.r || gap > (s.reach * f.reachK + 3) * f.r) return false;
     if (Math.hypot(ball.vx, ball.vy) > 1.5 * f.cruise) return false;
     const speed = (f.row.stats.size >= 1.1 ? FL_LUNGE_SPEED_BIG : FL_LUNGE_SPEED) * f.cruise;
     const lead = gap / Math.max(1, 1.6 * f.cruise);
@@ -4165,8 +4169,14 @@ export class FightLeagueMode implements GameMode {
     this.pushEvent(EV_IMMUNE, now, target.x, target.y - target.r, 0, target.slot, "#fde047");
   }
 
-  /** --- fl-overhaul --- A choke's hold of `target` by `by` for `dur` s (through applyHardCc): damage at its start, over it or at its end. */
-  private applyHold(ctx: ModeContext, by: FlFighter, target: FlFighter, dur: number, damage: number, at: "start" | "over" | "end", now: number) {
+  /** --- heavy-rules --- How long a freeze or a hold of `sec` s lasts: under the heavy rules FL2_CONTROL_K of it, so nobody watches a fighter stand still for long. */
+  private controlSec(sec: number): number {
+    return this.view.rules === "heavy" ? sec * FL2_CONTROL_K : sec;
+  }
+
+  /** --- fl-overhaul --- A choke's hold of `target` by `by` for `sec` s (through applyHardCc): damage at its start, over it or at its end. */
+  private applyHold(ctx: ModeContext, by: FlFighter, target: FlFighter, sec: number, damage: number, at: "start" | "over" | "end", now: number) {
+    const dur = this.controlSec(sec); // --- heavy-rules ---
     if (!target.alive || !by.alive || !this.applyHardCc(target, now + 1000 * dur, now)) return;
     target.heldBy = by.slot;
     target.heldUntil = now + 1000 * dur;
@@ -4592,7 +4602,7 @@ export class FightLeagueMode implements GameMode {
     w.sweepTarget = -1;
     if (f.targetSlot >= 0) {
       const t = this.view.fighters[f.targetSlot];
-      const reach = f.r + (w.spec.reach + 0.5) * f.r + t.r;
+      const reach = f.r + (w.spec.reach * f.reachK + 0.5) * f.r + t.r; // (--- heavy-rules --- `reachK`: 1 under the classic rules, here and below)
       if ((t.x - f.x) ** 2 + (t.y - f.y) ** 2 <= reach * reach) {
         centre = Math.atan2(t.y - f.y, t.x - f.x);
         w.sweepTarget = t.slot;
@@ -4732,7 +4742,7 @@ export class FightLeagueMode implements GameMode {
     const gap = hasTarget ? this.gapR(f, t.x, t.y, t.r) : Infinity;
     for (const w of f.weapons) {
       const s = w.spec;
-      const reach = s.reach * this.reachOf(f.team);
+      const reach = s.reach * f.reachK * this.reachOf(f.team); // (--- heavy-rules --- the weapon as long and as wide as its form: `reachK`, `sizeK`)
       switch (s.kind) {
         case "sword": {
           // Along the velocity (turning to it), or sweeping its 120° arc; a foe in reach starts a sweep on the weapon's cadence.
@@ -4751,7 +4761,7 @@ export class FightLeagueMode implements GameMode {
           if (armed && w.sweepT <= 0 && hasTarget && gap <= reach + 0.4 && ready) this.startSweep(f, w, now);
           if (!armed) break;
           const blades = s.style === "double" ? 2 : 1;
-          for (let k = 0; k < blades; k++) bladeShape(f.x, f.y, f.r, w.angle + k * Math.PI, reach, s.size, w.shapes[k]);
+          for (let k = 0; k < blades; k++) bladeShape(f.x, f.y, f.r, w.angle + k * Math.PI, reach, s.size * f.sizeK, w.shapes[k]);
           // --- fl-overhaul --- a sweep hits each foe once; the resting blade stabs only on the weapon's cadence (a stab spends it)
           if (w.sweepT > 0) this.meleeContact(ctx, f, w, blades, 1.25, now, true);
           else if (ready && this.meleeContact(ctx, f, w, blades, 1, now, false)) w.lastSweepEnd = now;
@@ -4773,13 +4783,14 @@ export class FightLeagueMode implements GameMode {
             }
           }
           if (w.thrown >= 0 || !armed) break;
-          headShape(f.x, f.y, f.r, w.angle, reach, s.size, w.shapes[0]);
+          headShape(f.x, f.y, f.r, w.angle, reach, s.size * f.sizeK, w.shapes[0]);
           if (hasTarget) this.orbitPass(f, w, Math.atan2(t.y - f.y, t.x - f.x)); // --- fl-overhaul --- (Stage 4) the head passing its target swings
           let factor = 1;
           if (s.kind === "chain") {
             // Damage by momentum: the head's speed against the foe's, over the head's own speed at attack speed 1.
             const headSpeed = (TWO_PI / period) * (f.r + reach * f.r);
-            const nominal = (TWO_PI / s.cooldown) * (f.r + s.reach * f.r);
+            // --- heavy-rules --- (its own speed at the heavy rules' rate and length: a chain is no lighter for swinging half as often)
+            const nominal = this.view.rules === "heavy" ? ((FL2_ATTACK_K * TWO_PI) / s.cooldown) * (f.r + s.reach * f.reachK * f.r) : (TWO_PI / s.cooldown) * (f.r + s.reach * f.r);
             factor = Math.max(0.6, Math.min(1.8, headSpeed / Math.max(1, nominal)));
           }
           this.meleeContact(ctx, f, w, 1, factor, now, false);
@@ -4831,7 +4842,7 @@ export class FightLeagueMode implements GameMode {
           if (!armed) break;
           // Orbiting blades cut on contact.
           const blades = Math.min(w.loaded, w.shapes.length);
-          for (let k = 0; k < blades; k++) headShape(f.x, f.y, f.r, w.orbit + (TWO_PI * k) / s.count, s.reach - 1, s.size, w.shapes[k]);
+          for (let k = 0; k < blades; k++) headShape(f.x, f.y, f.r, w.orbit + (TWO_PI * k) / s.count, s.reach * f.reachK - 1, s.size * f.sizeK, w.shapes[k]);
           this.meleeContact(ctx, f, w, blades, 0.6, now, false);
           w.cd -= dt * atk;
           if (w.cd <= 0 && w.loaded > 0 && hasTarget) {
@@ -4946,7 +4957,7 @@ export class FightLeagueMode implements GameMode {
         w.cd = s.cooldown;
       }
       if (!armed) return;
-      bladeShape(f.x, f.y, f.r, w.angle, reach, s.size, w.shapes[0]);
+      bladeShape(f.x, f.y, f.r, w.angle, reach, s.size * f.sizeK, w.shapes[0]);
       this.meleeContact(ctx, f, w, 1, 1, now, true);
       return;
     }
@@ -4991,8 +5002,8 @@ export class FightLeagueMode implements GameMode {
     const ty = f.y + uy * tipD;
     const lx = f.x + ux * (f.r + 0.6 * e * reach * f.r);
     const ly = f.y + uy * (f.r + 0.6 * e * reach * f.r);
-    const tipR = s.size * f.r;
-    const lashHalf = 0.1 * f.r;
+    const tipR = s.size * f.r * f.sizeK; // (--- heavy-rules --- `sizeK`)
+    const lashHalf = 0.1 * f.r * f.sizeK;
     for (const o of this.view.fighters) {
       if (!o.alive || o.team === f.team || o.hp <= 0) continue;
       let factor = 0;
@@ -5048,7 +5059,7 @@ export class FightLeagueMode implements GameMode {
     }
     if (w.punchT < 0 || w.punchHit || !armed) return;
     const ext = claws ? Math.min(1, w.punchT / 0.06) : punchExtension(w.punchT);
-    fistShape(f.x, f.y, f.r, w.punchAngle, reach, s.size, ext, tmpShape);
+    fistShape(f.x, f.y, f.r, w.punchAngle, reach, s.size * f.sizeK, ext, tmpShape);
     if (this.meleeOnce(ctx, f, w, tmpShape, now)) w.punchHit = true;
   }
 
@@ -5204,6 +5215,7 @@ export class FightLeagueMode implements GameMode {
   private impactOf(q: FlMeleeHit, now: number): number {
     const a = this.view.fighters[q.attacker];
     let x = q.damage * a.damage;
+    if (this.view.rules === "heavy") x *= FL2_STEPS[a.form - 1].weapon; // --- heavy-rules --- (a grown weapon beats a small one)
     if (now < a.dmgMulUntil) x *= a.dmgMul;
     if (a.giantLeft > 0) x *= Math.max(1, a.giantMult, a.giantFrac > 0 ? 4 : 1);
     return x;
@@ -5278,7 +5290,7 @@ export class FightLeagueMode implements GameMode {
   /** A breath cone: every foe inside burns (a tick per window: at most three a breath). */
   private stepCone(ctx: ModeContext, f: FlFighter, w: FlWeaponState, now: number) {
     const s = w.spec;
-    const range = f.r + s.reach * this.reachOf(f.team) * f.r;
+    const range = f.r + s.reach * f.reachK * this.reachOf(f.team) * f.r; // (--- heavy-rules --- `reachK`)
     const half = 0.5 * s.spread * DEG;
     for (const o of this.view.fighters) {
       if (!o.alive || o.team === f.team || o.hp <= 0) continue;
@@ -5303,7 +5315,7 @@ export class FightLeagueMode implements GameMode {
     b.born = now;
     b.until = now + FL_BEAM_MS;
     b.angle = Math.atan2(w.glintY - f.y, w.glintX - f.x);
-    b.width = Math.max(1.5, s.size * f.r);
+    b.width = Math.max(1.5, s.size * f.r * f.sizeK); // (--- heavy-rules --- `sizeK`)
     b.damage = s.damage;
     b.ability = false;
     b.weapon = w.index;
@@ -5393,7 +5405,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_SHOT, a, speed, now);
     p.weapon = w.index;
     p.volley = volley;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5438,7 +5450,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_CARD, aim, speed, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5466,7 +5478,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, kind, aim, speed, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(2, (kind === PK_SPEAR ? 0.3 : s.size * 0.9) * f.r);
+    p.r = Math.max(2, (kind === PK_SPEAR ? 0.3 : s.size * 0.9) * f.r * f.sizeK); // (--- heavy-rules --- as big in the air as in the hand: `sizeK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = kind === PK_HAMMER ? "hammer" : kind === PK_SHIELD ? "shield" : "spear";
@@ -5520,7 +5532,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_BOMB, Math.atan2(ly - f.y, lx - f.x), 0, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5763,9 +5775,10 @@ export class FightLeagueMode implements GameMode {
           else o.slowFactor = p.slow;
           o.slowUntil = Math.max(o.slowUntil, now + 1000 * p.slowSec);
         }
-        if (landed && p.freeze > 0 && this.applyHardCc(o, now + 1000 * p.freeze, now)) {
-          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * p.freeze);
-          this.pushEvent(EV_FREEZE, now, o.x, o.y, p.freeze, o.slot, "#bae6fd");
+        const icy = landed && p.freeze > 0 ? this.controlSec(p.freeze) : 0; // (--- heavy-rules --- `controlSec()`)
+        if (icy > 0 && this.applyHardCc(o, now + 1000 * icy, now)) {
+          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * icy);
+          this.pushEvent(EV_FREEZE, now, o.x, o.y, icy, o.slot, "#bae6fd");
         }
         if (landed && p.pull && owner.alive) {
           o.pullBy = owner.slot;
@@ -6058,9 +6071,10 @@ export class FightLeagueMode implements GameMode {
     if (m.hp > 0) return;
     m.active = false;
     this.pushEvent(EV_POP, now, m.x, m.y, 0, m.owner, m.color);
-    if (m.freezeOnTouch > 0 && attacker.alive && this.applyHardCc(attacker, now + 1000 * m.freezeOnTouch, now)) {
-      attacker.frozenUntil = Math.max(attacker.frozenUntil, now + 1000 * m.freezeOnTouch);
-      this.pushEvent(EV_FREEZE, now, attacker.x, attacker.y, m.freezeOnTouch, attacker.slot, "#bae6fd");
+    const icy = m.freezeOnTouch > 0 ? this.controlSec(m.freezeOnTouch) : 0; // (--- heavy-rules --- `controlSec()`)
+    if (icy > 0 && attacker.alive && this.applyHardCc(attacker, now + 1000 * icy, now)) {
+      attacker.frozenUntil = Math.max(attacker.frozenUntil, now + 1000 * icy);
+      this.pushEvent(EV_FREEZE, now, attacker.x, attacker.y, icy, attacker.slot, "#bae6fd");
     }
     // --- fl-overhaul --- (Stage 4) its pop: the owner's decoy, summon or trap
     const owner = this.view.fighters[m.owner];
@@ -6119,6 +6133,11 @@ export class FightLeagueMode implements GameMode {
       }
     }
     let amount = damage * attacker.damage * (opts.scale ?? 1);
+    if (v.rules === "heavy") {
+      // --- heavy-rules --- fewer blows, each a heavier one; the hurt hit harder
+      const grown = FL2_STEPS[attacker.form - 1];
+      amount *= FL2_DAMAGE_K * (weapon >= 0 ? FL2_WEAPON_DAMAGE_K * grown.weapon : FL2_ABILITY_DAMAGE_K * grown.ability);
+    }
     if (now < attacker.dmgMulUntil) amount *= attacker.dmgMul;
     let knock = kb;
     if (now < attacker.dmgMulUntil) knock *= attacker.kbMul;
@@ -6141,13 +6160,16 @@ export class FightLeagueMode implements GameMode {
     if (giant > 0) {
       amount = giantDamage(amount, giant, target.hp, target.maxHp, attacker.giantBelowHalf, attacker.giantFrac);
       knock += giantKb;
-      if (giantFreeze > 0 && this.applyHardCc(target, now + 1000 * giantFreeze, now)) target.frozenUntil = Math.max(target.frozenUntil, now + 1000 * giantFreeze);
+      const icy = giantFreeze > 0 ? this.controlSec(giantFreeze) : 0; // (--- heavy-rules --- `controlSec()`)
+      if (icy > 0 && this.applyHardCc(target, now + 1000 * icy, now)) target.frozenUntil = Math.max(target.frozenUntil, now + 1000 * icy);
       this.pushEvent(EV_SHOCK, now, target.x, target.y, target.r * 2.2, attacker.slot, attacker.row.accent, 0, 0, -1, 2);
     }
     if (!(amount > 0)) return HIT_NONE;
     const before = target.hp;
     target.hp -= amount;
+    this.holdLastSide(target, before); // --- heavy-rules --- (before the rig's backstop: no double KO there)
     this.absorbLethal(target, before);
+    this.growWeapon(target, now); // --- heavy-rules ---
     // --- fl-overhaul --- (Stage 5) the story: how the hit landed (a KO's finisher) – a giant hit is its ability's, a deflected shot a reflection
     target.lastVia = opts.via ?? (giant > 0 ? FL_VIA_ABILITY : proj && proj.via > 0 ? proj.via : weapon >= 0 ? FL_VIA_WEAPON : opts.sndPrim === "trap" ? FL_VIA_TRAP : opts.sndPrim === "summon" ? FL_VIA_SUMMON : opts.sndPrim === "invulnerable" ? FL_VIA_CONTACT : FL_VIA_ABILITY);
     target.lastViaWeapon = weapon;
@@ -6205,7 +6227,9 @@ export class FightLeagueMode implements GameMode {
       const back = amount * target.reflectFrac;
       const had = attacker.hp;
       attacker.hp -= back;
+      this.holdLastSide(attacker, had); // --- heavy-rules ---
       this.absorbLethal(attacker, had);
+      this.growWeapon(attacker, now); // --- heavy-rules ---
       attacker.lastVia = FL_VIA_REFLECT; // --- fl-overhaul --- (Stage 5) the story's finisher: damage reflected back
       attacker.lastViaWeapon = -1;
       attacker.lastViaBy = target.slot;
@@ -6215,7 +6239,13 @@ export class FightLeagueMode implements GameMode {
       this.pushEvent(EV_DAMAGE, now, attacker.x, attacker.y - attacker.r, back, attacker.slot, target.row.accent, 0, 0, (target.slot & 7) * 8 + 7, 2);
       const away = Math.hypot(attacker.x - target.x, attacker.y - target.y) || 1; // --- heavy-rules ---
       this.noteBlow(attacker, target, (target.slot & 7) * 8 + 7, back, (attacker.x - target.x) / away, (attacker.y - target.y) / away, now);
-      this.snd.offer(FL_CAT_HIT, back, this.cue(target, "impact", { flPrim: "reflect", flPan: this.panAt(attacker.x) })); // --- fl-overhaul --- (Stage 4)
+      const reflected = this.cue(target, "impact", { flPrim: "reflect", flPan: this.panAt(attacker.x) }); // --- fl-overhaul --- (Stage 4)
+      if (v.rules === "heavy") {
+        // --- struck ---
+        this.noteBlowSound(attacker, back, { flPrim: "reflect" });
+        reflected.flShare = back / Math.max(1e-9, attacker.maxHp);
+      }
+      this.snd.offer(FL_CAT_HIT, back, reflected);
     }
     const ball = this.byIndex[target.slot];
     const attackerBall = this.byIndex[attacker.slot];
@@ -6295,6 +6325,41 @@ export class FightLeagueMode implements GameMode {
     ball.vy += dy * push;
     f.vx = ball.vx;
     f.vy = ball.vy;
+  }
+
+  /**
+   * --- heavy-rules --- `f`'s weapon at step `step` (0-2 of FL2_STEPS): its form and the factors every hit test above multiplies
+   * by, which are the ones the painters read. Only the heavy rules ever call it.
+   */
+  private setForm(f: FlFighter, step: 0 | 1 | 2) {
+    const k = FL2_STEPS[step];
+    f.form = (step + 1) as 1 | 2 | 3;
+    f.reachK = k.reach;
+    f.sizeK = FL2_WIDTH_K * k.size;
+    f.shotK = FL2_SHOT_K * k.size;
+  }
+
+  /** --- heavy-rules --- After `f` lost health: at two thirds and at one third of it the weapon steps up, never back (a heal changes nothing). One that just fell keeps the weapon it fell with. */
+  private growWeapon(f: FlFighter, now: number) {
+    if (this.view.rules !== "heavy" || !(f.hp > 0)) return;
+    const step = fl2StepAt(f.hp / Math.max(1e-9, f.maxHp));
+    if (step < f.form) return;
+    this.setForm(f, step);
+    f.formMs = now;
+    // --- struck --- its own cue, on the step the picture starts from (`formMs`)
+    const w = f.weapons[0];
+    this.snd.urgentCue(this.cue(f, "grow", { flVariant: step, flWeapon: w?.spec.kind, flStyle: w && w.spec.style !== "plain" ? w.spec.style : undefined }));
+  }
+
+  /**
+   * --- heavy-rules --- No double KO: after `f`'s health dropped from `before`, the last fighter of its side keeps its last point
+   * when no foe is left standing – the blow that felled the other side came first, and it won. Checked before the rig's backstop,
+   * whose count (`rigAbsorbed`) stays the rig's own.
+   */
+  private holdLastSide(f: FlFighter, before: number) {
+    if (this.view.rules !== "heavy" || f.hp > 0 || !(before > 0) || !this.lastOfTeam(f)) return;
+    for (const o of this.view.fighters) if (o.team !== f.team && o.alive && o.hp > 0) return;
+    f.hp = Math.min(before, FL2_LAST_HP);
   }
 
   /**
@@ -6382,14 +6447,16 @@ export class FightLeagueMode implements GameMode {
           f.contactDamage = e.contact;
         }
         break;
-      case "freezeAll":
+      case "freezeAll": {
+        const icy = this.controlSec(e.dur); // (--- heavy-rules ---)
         for (const o of v.fighters) {
-          if (!o.alive || o.team === f.team || !this.applyHardCc(o, now + 1000 * e.dur, now)) continue;
-          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * e.dur);
-          this.pushEvent(EV_FREEZE, now, o.x, o.y, e.dur, o.slot, "#bae6fd");
+          if (!o.alive || o.team === f.team || !this.applyHardCc(o, now + 1000 * icy, now)) continue;
+          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * icy);
+          this.pushEvent(EV_FREEZE, now, o.x, o.y, icy, o.slot, "#bae6fd");
           this.snd.offer(FL_CAT_HIT, 1, this.cue(f, "impact", { flPrim: "freezeAll", flPan: this.panAt(o.x) })); // --- fl-overhaul --- (Stage 4)
         }
         break;
+      }
       case "choke": {
         if (!foe) break;
         const at = e.at ?? "start";
@@ -6850,7 +6917,7 @@ export class FightLeagueMode implements GameMode {
         for (const o of v.fighters) {
           if (!o.alive || o.team === m.team || o.hp <= 0 || !circlesTouch(m.x, m.y, m.r, o.x, o.y, o.r)) continue;
           m.active = false;
-          this.pushEvent(EV_TRAP, now, m.x, m.y, m.hold, m.owner, m.color);
+          this.pushEvent(EV_TRAP, now, m.x, m.y, this.controlSec(m.hold) /* --- heavy-rules --- */, m.owner, m.color);
           this.hit(ctx, owner, o, m.damage, 0, 0, 0, "blunt", { unblockable: true, ignoreIframes: true, fromX: m.x, fromY: m.y, sndPrim: "trap" });
           if (m.hold > 0 && o.alive && o.hp > 0) this.applyHold(ctx, owner, o, m.hold, 0, "start", now);
           break;
@@ -6921,9 +6988,10 @@ export class FightLeagueMode implements GameMode {
           const d = Math.hypot(o.x - m.x, o.y - m.y) || 1;
           this.hit(ctx, owner, o, m.damage, (o.x - m.x) / d, (o.y - m.y) / d, 0.5, "blunt", { fromX: m.x, fromY: m.y, sndPrim: "summon" });
         } else if (m.freezeOnTouch > 0) {
-          if (this.applyHardCc(o, now + 1000 * m.freezeOnTouch, now)) {
-            o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * m.freezeOnTouch);
-            this.pushEvent(EV_FREEZE, now, o.x, o.y, m.freezeOnTouch, o.slot, "#bae6fd");
+          const icy = this.controlSec(m.freezeOnTouch); // (--- heavy-rules ---)
+          if (this.applyHardCc(o, now + 1000 * icy, now)) {
+            o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * icy);
+            this.pushEvent(EV_FREEZE, now, o.x, o.y, icy, o.slot, "#bae6fd");
           }
           m.active = false;
           this.pushEvent(EV_POP, now, m.x, m.y, 0, m.owner, m.color);
@@ -6983,6 +7051,7 @@ export class FightLeagueMode implements GameMode {
    */
   onPostUpdate(ctx: ModeContext) {
     this.stepPostUpdate(ctx);
+    if (this.view.rules === "heavy") this.blowCues(); // --- struck ---
     // --- fl-overhaul --- (Stage 4) the tick's sound state (low HP, ends, the clock, the hums' lease), then the tick closes
     this.stepSoundState(ctx.getElapsedMs());
     this.snd.endTick();
@@ -7000,6 +7069,7 @@ export class FightLeagueMode implements GameMode {
     const v = this.view;
     if (this.sndEndChord || !v.finished || ctx.getElapsedMs() < flHoldStartMs(v) - 1e-6) return;
     this.sndEndChord = true;
+    if (v.settings.sound === "struck") return; // --- struck --- (two struck notes are the verdict of that set)
     ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "chord", frequency: FL_END_CHORD_HZ, level: 1, melody: false, ringVoice: "extra" });
   }
 
@@ -7442,7 +7512,7 @@ export class FightLeagueMode implements GameMode {
     st.winnerHpFrac = max > 0 ? hp / max : 0;
     st.perfect = perfect;
     st.clutch = !perfect && max > 0 && st.winnerHpFrac <= FL_CLUTCH_FRAC + 1e-9;
-    st.upset = !st.handicapped && (st.chances[winnerTeam] ?? 1) < FL_UNDERDOG - 1e-9;
+    st.upset = v.rules !== "heavy" /* --- heavy-rules --- (as the win chance) */ && !st.handicapped && (st.chances[winnerTeam] ?? 1) < FL_UNDERDOG - 1e-9;
     st.comeback = (st.deficit[winnerTeam] ?? 0) >= FL_COMEBACK_DEFICIT - 1e-9;
     st.tags = flStoryTags(st);
   }
@@ -7692,6 +7762,7 @@ export class FightLeagueMode implements GameMode {
       if (ev.flPan === undefined) ev.flPan = this.panAt(f.x);
       f.sndN++;
       ev.flVar = (f.sndN * 0.6180339887498949) % 1;
+      if (this.view.rules === "heavy") ev.flForm = f.form; // --- struck ---
       if (cue !== "match" && cue !== "announcer" && cue !== "loopStart" && cue !== "loopStop") {
         const v = this.view;
         const now = this.now();
@@ -7747,9 +7818,12 @@ export class FightLeagueMode implements GameMode {
     // adds the 'critical' match sting (the urgent key keeps one of each per attacker per tick)
     const share = blow / Math.max(1e-9, target.maxHp);
     const heavy = share >= FL_HEAVY_FRAC;
+    const ruled = this.view.rules === "heavy"; // --- struck ---
+    if (ruled) this.noteBlowSound(target, amount, this.soundOf(attacker, weapon, legacy, opts));
     if (opts.sndCue === "silent" && !heavy) return;
     const level = Math.min(1, 0.45 + amount / 20);
     const base: Partial<SoundEvent> = { flPan: this.panAt(target.x), flLevel: level, fight: legacy, frequency: fighterPitch(attacker.slot), level };
+    if (ruled) base.flShare = amount / Math.max(1e-9, target.maxHp); // --- struck --- (a part of its blow)
     if (giant || heavy) {
       this.snd.urgentCue(this.cue(attacker, "impact", { ...base, flPrim: "giantHit", flLevel: 1 }));
       if (share >= FL_CRIT_FRAC && target.hp > 0) this.snd.urgentCue(this.cue(attacker, "match", { flRow: "critical" }));
@@ -7773,6 +7847,43 @@ export class FightLeagueMode implements GameMode {
     this.snd.offer(FL_CAT_HIT, amount, ev);
   }
 
+  // --- struck ---
+  /** What struck each of the ring's blows (weapon, style, colour, shape, primitive), by its place in the ring: its largest hit's. */
+  private readonly blowSnd: (Partial<SoundEvent> | null)[] = new Array<Partial<SoundEvent> | null>(FL_BLOW_CAP).fill(null);
+
+  /** What a hit is made of, as `hitCue()` names it: an ability's primitive, a weapon, a kind of its own or a projectile's shape. */
+  private soundOf(attacker: FlFighter, weapon: number, legacy: FlSoundKind, opts: HitOptions): Partial<SoundEvent> {
+    if (opts.sndPrim) return { flPrim: opts.sndPrim };
+    const w = weapon >= 0 ? attacker.weapons[weapon] : undefined;
+    if (w) return { flWeapon: w.spec.kind, flStyle: w.spec.style !== "plain" ? w.spec.style : undefined, flColor: w.spec.color ?? attacker.row.accent };
+    if (opts.sndKind) return { flWeapon: opts.sndKind };
+    return opts.projectile ? { flShape: opts.projectile.shape, flPrim: "volley" } : { flWeapon: KIND_OF_SOUND[legacy] };
+  }
+
+  /** A hit of `amount` on `target` sounds like `what`: this step's blow keeps it when the hit is its largest. */
+  private noteBlowSound(target: FlFighter, amount: number, what: Partial<SoundEvent>) {
+    const b = this.blowOf(target);
+    if (b && b.top === amount) this.blowSnd[this.view.blows.indexOf(b)] = what;
+  }
+
+  /**
+   * The heavy rules' own hit cue, "blow": one for every entry this step wrote into the blows' ring, once its KO is known, so the
+   * sound and the picture are light, heavy or last by the same numbers on the same step. Only the set "struck" has a sound for
+   * it (flStruck.ts); the others play the hits.
+   */
+  private blowCues() {
+    const v = this.view;
+    for (let s = Math.max(0, v.blowSerial - FL_BLOW_CAP); s < v.blowSerial; s++) {
+      const i = s % FL_BLOW_CAP;
+      const b = v.blows[i];
+      if (b.step !== this.stepIndex) continue;
+      const by = v.fighters[b.by];
+      if (by) this.snd.urgentCue(this.cue(by, "blow", { ...this.blowSnd[i], flPan: this.panAt(b.x), flVariant: s, flShare: b.share, flKo: b.ko || undefined }));
+      this.blowSnd[i] = null;
+    }
+  }
+  // --- end struck ---
+
   /** The cast of effect `e`: its fire (a fused shockwave's fuse, a spin), its hold (`flSec`, a key its KO stops) and its end's time. */
   private castCues(f: FlFighter, e: FlEffect, now: number) {
     const idx = Math.max(0, Math.min(3, f.row.ability.effects.indexOf(e)));
@@ -7780,7 +7891,8 @@ export class FightLeagueMode implements GameMode {
       if (e.delay && e.delay > 0) this.snd.urgentCue(this.cue(f, "fuse", { flPrim: e.p, flSec: e.delay }));
       else this.snd.urgentCue(this.cue(f, e.spin ? "spin" : "fire", { flPrim: e.p, fight: "blunt", frequency: 98, level: 0.9 }));
     } else if (e.p !== "blinkStrike") this.snd.urgentCue(this.cue(f, "fire", { flPrim: e.p, flShape: e.p === "volley" ? e.shape : undefined }));
-    const dur = e.p === "pull" ? 0.7 : "dur" in e && typeof e.dur === "number" ? e.dur : 0;
+    const sec = e.p === "pull" ? 0.7 : "dur" in e && typeof e.dur === "number" ? e.dur : 0;
+    const dur = e.p === "freezeAll" || e.p === "choke" ? this.controlSec(sec) : sec; // --- heavy-rules --- (it sounds as long as it holds)
     if (dur > 0 && e.p !== "summon" && e.p !== "decoys" && e.p !== "trap") {
       // a beam's ray and a ring loop for their duration (their KO or the verdict stops them); every other hold sustains
       const loop = e.p === "beam" || e.p === "fireRing";
@@ -7845,6 +7957,11 @@ export class FightLeagueMode implements GameMode {
       return { chord: [...WIN_CHORD], accent: true };
     };
     const ko: Partial<SoundEvent> = { fight: "ko", frequency: 82.41, level: 1 };
+    if (v.rules === "heavy" && (kind === FB_KO || kind === FB_FINAL_KO || kind === FB_DOUBLE_KO)) {
+      // --- struck --- the blow that felled it has a cue of its own (`blowCues()`)
+      const blow = f ? this.blowOf(f) : v.blowSerial > 0 ? v.blows[(v.blowSerial - 1) % FL_BLOW_CAP] : null;
+      if (blow && blow.step === this.stepIndex && blow.ko > 0) ko.flKo = blow.ko === 2 ? 2 : 1;
+    }
     switch (kind) {
       case FB_VS:
         match("vs", null);
@@ -7882,7 +7999,7 @@ export class FightLeagueMode implements GameMode {
         call("draw");
         break;
       case FB_WIN:
-        match("win", f, chord());
+        match("win", f, v.rules === "heavy" && !v.finished ? { ...chord(), flVariant: 1 } : chord()); // (--- struck --- 1: a game of a show that goes on)
         call("wins", 0.3);
         break;
       case FB_PERFECT:

@@ -76,6 +76,7 @@ export function outcomeContextOfSettings(s: SimulatorSettings, page: OutcomeCont
     flShow,
     flSides: s.mode === "fightLeague" ? flSideCount(s.flMatch, [s.flFighterA, s.flFighterB, s.flFighterC, s.flFighterD, s.flFighterE, s.flFighterF]) : 0,
     flDecider: flBestOfGames(s.flBestOf) > 1, // --- fl-overhaul --- (Stage 5)
+    ...(s.mode === "fightLeague" && s.flRules === "heavy" ? { flHeavy: true } : {}), // --- heavy-rules --- (named only when it holds: every other context stays the very object it was)
     dpFan: s.mode === "doublePendulum" && s.dpFan, // --- chaos-fan ---
     colourSortSettles: s.mode === "colourSort" && csSortSettles(s.csRule), // --- colour-sort ---
     bmMarbles: s.mode === "beatMachine" && s.bmVariant === "marbles", // --- beat-machine ---

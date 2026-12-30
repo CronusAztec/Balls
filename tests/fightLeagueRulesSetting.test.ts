@@ -228,16 +228,19 @@ describe("heavy rules: the constants", () => {
     expect([1, 0.67, 2 / 3, 0.5, 0.34, 1 / 3, 0.01, 0].map(fl2StepAt)).toEqual([0, 0, 1, 1, 1, 2, 2, 2]);
   });
 
-  it("have no fighter's own factor yet", () => {
-    expect(Object.keys(FL2_DAMAGE)).toEqual([]);
-    for (const id of ["thor", "gerald", "nobody", "constructor", ""]) expect(flRules2Damage(id), id).toBe(1);
+  it("have a damage factor for every fighter of a division, and 1 for Gerald, a made fighter and any other word", () => {
+    const rows = FL_ROSTER.filter((r) => r.division !== "wildcard").map((r) => r.id);
+    expect(rows.filter((id) => !Object.prototype.hasOwnProperty.call(FL2_DAMAGE, id))).toEqual([]);
+    expect(Object.keys(FL2_DAMAGE).filter((id) => !rows.includes(id))).toEqual([]);
+    for (const [id, k] of Object.entries(FL2_DAMAGE)) expect([id, flRules2Damage(id), k >= 0.35 && k <= 2.8]).toEqual([id, k, true]);
+    for (const id of ["gerald", "my-fighter", "nobody", "constructor", ""]) expect(flRules2Damage(id), id).toBe(1);
   });
 
-  it("give the view its fields: the rules, form 1 and factors of 1 under either rules", () => {
-    for (const [query, rules] of [["", "classic"], ["flRu=heavy", "heavy"]] as const) {
+  it("give the view its fields: the rules, form 1 and the factors of the first form (1 under the classic rules)", () => {
+    for (const [query, rules, size, shot] of [["", "classic", 1, 1], ["flRu=heavy", "heavy", FL2_WIDTH_K, FL2_SHOT_K]] as const) {
       const game = play(query);
       expect(game.view.rules).toBe(rules);
-      for (const f of game.view.fighters) expect([f.form, f.formMs, f.reachK, f.sizeK, f.shotK]).toEqual([1, -Infinity, 1, 1, 1]);
+      for (const f of game.view.fighters) expect([f.form, f.formMs, f.reachK, f.sizeK, f.shotK]).toEqual([1, -Infinity, 1, size, shot]);
     }
   });
 });
@@ -368,7 +371,8 @@ describe("the blows ring", () => {
       for (let i = 0; i < 6; i++) engine.update(STEP, 0);
       const mode = modeOf(engine);
       const [a, b] = view.fighters;
-      const strike = (amount: number) => mode.hit(mode.ctxRef, a, b, amount / a.damage, 1, 0, 0, "blunt", { ignoreIframes: true });
+      const k = a.damage * (view.rules === "heavy" ? FL2_DAMAGE_K * FL2_ABILITY_DAMAGE_K : 1); // (what the rules make of a hit without a weapon)
+      const strike = (amount: number) => mode.hit(mode.ctxRef, a, b, amount / k, 1, 0, 0, "blunt", { ignoreIframes: true });
       const share = (amount: number) => amount / b.maxHp;
       expect([view.blowSerial, view.eventSerial]).toEqual([0, 0]);
       strike(0.176 * b.maxHp);
@@ -598,7 +602,8 @@ describe("the house painters (fightLeague/house*.ts)", () => {
 });
 
 describe("the struck sound set, the start look and the words", () => {
-  it("reads and writes flSnd=struck, and every cue of a fight plays as in the signature set for now", () => {
+  // --- struck --- (its sounds are proven in tests/fightLeagueSound.test.ts)
+  it("reads and writes flSnd=struck, and every cue of a fight resolves in that set alone: a clip, a struck sound or silence", () => {
     expect(FL_SOUND_OPTIONS).toEqual(["signature", "kinds", "legacy", "struck"]);
     expect(FL_SOUND_SETS).toEqual(FL_SOUND_OPTIONS);
     const s = read("mode=fightLeague&flSnd=struck");
@@ -606,16 +611,25 @@ describe("the struck sound set, the start look and the words", () => {
     expect(defaultSettings("fightLeague").flSound).toBe("signature");
     const clips: FlClipLookup = { clip: (id, slot) => (slot === "hit" ? { key: `${id}/${slot}`, durationSec: 1 } : null) } as FlClipLookup;
     const { engine, view } = play("flRu=heavy", 3);
+    const seen = new Set<string>();
     let cues = 0;
     while (view.timeMs < 30_000) {
       engine.update(1000 / 60, 0);
       for (const ev of engine.consumeSoundEvents()) {
-        for (const bank of [NO_FL_CLIPS, clips]) for (const announcer of [true, false]) {
-          expect(resolveFlSound(ev, bank, { set: "struck", announcer, custom: true })).toEqual(resolveFlSound(ev, bank, { set: "signature", announcer, custom: true }));
+        if (!ev.flCue) continue;
+        for (const announcer of [true, false]) {
+          const plain = resolveFlSound(ev, NO_FL_CLIPS, { set: "struck", announcer, custom: true });
+          expect(["struck", "silent"], ev.flCue).toContain(plain?.source);
+          seen.add(plain!.source);
+          const own = resolveFlSound(ev, clips, { set: "struck", announcer, custom: true });
+          expect(own!.source, ev.flCue).toBe(ev.flCue === "blow" ? "clip" : plain!.source);
+          // the switch turns the user's clips off, as in every set
+          expect(resolveFlSound(ev, clips, { set: "struck", announcer, custom: false })).toEqual(plain);
         }
         cues++;
       }
     }
+    expect([...seen].sort()).toEqual(["silent", "struck"]);
     expect(cues).toBeGreaterThan(50);
   });
 
