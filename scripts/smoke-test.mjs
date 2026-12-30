@@ -1466,6 +1466,34 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       Object.entries(guide).every(([locale, g]) => g.tries === 6 && g.queries === 6 && g.gallery.endsWith(`/${locale}/gallery/`) && g.modes.endsWith(`/${locale}/#modes`) && /\/simulator\/\?mode=classic&/.test(g.cta) && g.fits && g.sideways <= 0),
       `(${JSON.stringify(guide)})`,
     );
+    // --- sourced-guide --- each step's link opens its own tool: the studio's panel shows the setting with the focus on it, the
+    // run waits for Start, and the address keeps no word of it; every citation leads to a row of the list of sources
+    const tools = {};
+    for (const step of ["question", "finish", "length", "clean", "openings"]) {
+      await gp.goto(`${BASE}/en/tiktok-ball-videos/`, { waitUntil: "networkidle" });
+      const lost = await gp.evaluate(() => [...document.querySelectorAll("main sup a")].filter((a) => !document.querySelector(`[data-testid="guide-sources"] ${a.getAttribute("href")}`)).length);
+      await gp.locator(`[data-testid="guide-tool-${step}"]`).tap();
+      await gp.waitForURL(/\/simulator\//, { timeout: 30_000 });
+      const want = { question: "Your Own Question", finish: "Clip check", length: "Clip Length", clean: "Publish", openings: "30 fps" }[step];
+      const there = await gp
+        .waitForFunction(
+          (label) => {
+            const at = document.activeElement;
+            const name = at?.getAttribute("aria-label") || (at?.id && document.querySelector(`label[for="${CSS.escape(at.id)}"]`)?.textContent) || at?.textContent || "";
+            return name.trim().startsWith(label) && !!at.closest("#studio-panel-body");
+          },
+          want,
+          { timeout: 30_000 },
+        )
+        .then(() => true, () => false);
+      tools[step] = { there, lost, waits: await gp.evaluate(() => /^Start/.test((document.querySelector(".studio-transport button")?.textContent ?? "").trim())), address: new URL(gp.url()).searchParams.has("open") };
+    }
+    check(
+      "tiktok guide: on a phone each step's link opens its own setting in the studio, the run waits for Start, and every citation leads to a source",
+      Object.values(tools).every((x) => x.there && x.lost === 0 && x.waits && !x.address),
+      `(${JSON.stringify(tools)})`,
+    );
+    // --- end sourced-guide ---
   } finally {
     await phone.close().catch(() => {});
   }

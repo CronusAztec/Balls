@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { IconArrowRight } from "@/components/ui/icons";
 import Accordion from "./Accordion";
 
 /*
@@ -11,20 +13,30 @@ import Accordion from "./Accordion";
  */
 export default function EditorialSections() {
   const t = useTranslations("Editorial");
+  const guide = useTranslations("TikTokBallVideos"); // --- sourced-guide ---
   const tips = ["FindSimulation", "TextHooks", "ClipLength", "Speed"];
   const troubles = ["Export", "Audio", "Speed", "Settings", "Midi"];
   const block = "home-section border-t border-line";
-  const head = (id: string, title: string) => (
+  const head = (id: string, title: string, more?: ReactNode) => (
     <div className="home-side lg:sticky lg:top-24 lg:self-start">
       <h2 id={id} className="type-h2 text-ink">
         {title}
       </h2>
+      {more}
     </div>
   );
   return (
     <div className="site-container" data-testid="studio-guide">
       <section className={block} aria-labelledby="guide-tips">
-        {head("guide-tips", t("tipsTitle"))}
+        {/* --- sourced-guide --- the way from the studio to the guide with the platforms' own words and their dates */}
+        {head(
+          "guide-tips",
+          t("tipsTitle"),
+          <Link href="/tiktok-ball-videos" className="home-side-link" data-testid="studio-guide-sources">
+            {guide("link")}
+            <IconArrowRight size={16} />
+          </Link>,
+        )}
         <ol className="home-main grid grid-cols-1 gap-x-6 md:grid-cols-2">
           {tips.map((tip, i) => (
             <li key={tip} className="flex gap-4 border-t border-line py-5">

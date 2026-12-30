@@ -2881,7 +2881,7 @@
   "Footer": {
     "navLabel": "Footer",
     "about": "About",
-    "tiktok": "TikTok videos",
+    "tiktok": "Ball video guide",
     "disclaimer": "Disclaimer",
     "licences": "Third-party licences",
     "privacy": "Privacy Policy",
@@ -3242,21 +3242,63 @@
   },
   "TikTokBallVideos": {
     "metaTitle": "Make Bouncing Ball Videos for TikTok with {siteName}",
-    "metaDescription": "Make bouncing-ball videos for TikTok with {siteName}. {count} modes, custom physics, free vertical 1080×1920 export, no sign-up. Pro removes the watermark.",
+    "metaDescription": "Six steps to ball videos people finish, each with its tool and its dated sources. {count} modes, free in your browser.",
     "badge": "Guide",
-    "title": "Bouncing ball videos for TikTok",
-    "p1": "Bouncing-ball videos are easy to follow. A ball trapped in rings tries to bounce its way out, and people stay to see if it does. {siteName} is built for exactly these clips, free, with a vertical export. Pro removes the watermark.",
-    "p2": "The tension is built in. The ball speeds up, the gap looks too small, then it slips through and the wall breaks. That fits in a clip of 15 to 60 seconds.",
-    "h2_1": "A simple idea on screen",
-    "p3": "A ball that might escape gives people a reason to watch to the end, and to watch again. Add a melody and every wall hit plays the next note.",
-    "p4": "No dialogue, no face, no setup. A clean visual hook that works even for someone half-scrolling.",
-    "h2_2": "Export in the right format",
-    "p5": "TikTok wants 9:16 vertical, 1080×1920. {siteName} records at that size, so there is no cropping and no editor. Set the length, press record, download.",
-    "p6": "You can also export square, HD or Full HD for Reels, Shorts and other platforms. Recording happens in your browser and nothing is uploaded. Free videos carry a small {siteName} watermark. Pro removes it.",
-    "h2_3": "Start with a simple recipe",
-    "p7": "A clear hook in the first second, a visible counter, and a payoff when the ball escapes. Find Simulation picks a seed for the clip length you want, so you plan instead of guessing.",
-    "p8": "Every mode has its own rhythm, from Classic to Glass Smash. Save your favourite setups as presets and post a new video every day.",
-    "cta": "Make your first TikTok ball video"
+    "title": "How to make ball videos people finish",
+    "p1": "No tool can promise views. This page lists what the platforms and the studies say, with dates, and the tool here for each step.",
+    "p2": "TikTok predicts whether you will like, share, comment on or skip a video.<tiktokFeed></tiktokFeed> YouTube looks at how many people chose to watch a Short and how much of it they saw.<ytShorts></ytShorts> In January 2025 the head of Instagram named watch time, likes and sends.<igSignals></igSignals>",
+    "steps": {
+      "question": {
+        "title": "Ask one question",
+        "p1": "Instagram's advice from February 2025 is a strong hook in the first 3 seconds.<igHook></igHook> In 8,977 headline tests by one publisher, lines that were too vague or too specific got fewer clicks.<headlines></headlines>",
+        "p2": "Write one line that says what to watch for, and leave the answer to the ball.",
+        "tool": "Write your question"
+      },
+      "finish": {
+        "title": "Let people see the end",
+        "p1": "In the viewing histories of 347 TikTok users, 45% of views reached the end and 24% were skipped before a fifth had played.<watched></watched> In a 2023 lab study, curious people kept watching a drawing take shape even when they could skip to the answer.<curiosity></curiosity>",
+        "p2": "Clip check plays your run ahead and says whether it ends inside the clip.",
+        "tool": "Check how a run ends"
+      },
+      "length": {
+        "title": "Pick a length that fits",
+        "p1": "YouTube says a video should be as long as its content needs.<ytFaq></ytFaq> In 2.7 million reels from 2026, length changed reach little under 90 seconds. From three minutes on, reach was about half.<reelsLength></reelsLength>",
+        "p2": "In a count of 916,086 Shorts, 46 seconds or more did better than 21 to 30. On channels under 10,000 subscribers, 10 seconds or less did better too.<shortsLength></shortsLength> Counts like these show what went together, not what caused it.",
+        "tool": "Set the clip length"
+      },
+      "vary": {
+        "title": "Make clips that differ",
+        "p1": "TikTok replaces videos that are too similar to each other in the feed.<tiktokFeed></tiktokFeed> YouTube does not pay channels whose videos feel interchangeable.<ytMoney></ytMoney> Change the mode, the question or the ending, not only the colours.",
+        "p2": "You do not have to post every day. YouTube found no link between growth in views and the time between uploads.<ytFaq></ytFaq>",
+        "tool": "See all {count} modes"
+      },
+      "clean": {
+        "title": "Post your own work",
+        "p1": "Instagram does not recommend accounts that mostly repost other people's work. The rule came for reels in 2024 and for photos and carousels on 30 April 2026. Content you designed yourself counts as original.<igOriginal></igOriginal>",
+        "p2": "Instagram says another app's watermark on a reel may cut its reach.<igFaq></igFaq> Free clips from here carry a small one, and Pro removes it. Five hashtags is the limit on Instagram and in TikTok's app.<igHashtags></igHashtags><ttHashtags></ttHashtags>",
+        "tool": "Open Publish"
+      },
+      "openings": {
+        "title": "Try two openings",
+        "p1": "A trial reel goes to people who do not follow you first, and its numbers come after about a day. Not every Instagram account has it.<igTrial></igTrial>",
+        "p2": "Here you can export the same run twice, each time with another question.",
+        "tool": "Open fast export"
+      }
+    },
+    "unknown": "What nobody knows",
+    "p3": "We found no study of ball physics clips. Nobody has published what a counter, a loop, a colour or a near miss does to their views.",
+    "p4": "No platform publishes how much each signal weighs. We also found no test of a watermark as small as the one {siteName} puts on free clips.",
+    "p5": "Chance is large. On 70,000 YouTube channels, 1% of Shorts drew 63% of all Shorts views.<shortsViews></shortsViews> One clip that does well or badly tells you little.",
+    "cta": "Make your first ball video",
+    "link": "What the platforms say, with sources",
+    "sources": {
+      "title": "Sources",
+      "ref": "Source {n}",
+      "note": "All of them were read on {read}. The titles are in English, as published.",
+      "published": "Published {date}",
+      "updated": "Updated {date}",
+      "undated": "No date on the page, read {read}"
+    }
   },
   "About": {
     "metaTitle": "About {siteName}, the Ball Physics Video Maker",

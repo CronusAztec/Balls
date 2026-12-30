@@ -2881,7 +2881,7 @@
   "Footer": {
     "navLabel": "Stopka",
     "about": "O projekcie",
-    "tiktok": "Filmy na TikToka",
+    "tiktok": "Poradnik o filmach z piłką",
     "disclaimer": "Zastrzeżenia",
     "licences": "Licencje zewnętrzne",
     "privacy": "Polityka prywatności",
@@ -3242,21 +3242,63 @@
   },
   "TikTokBallVideos": {
     "metaTitle": "Filmy z odbijającą się piłką na TikToka – {siteName}",
-    "metaDescription": "Twórz filmy z piłką na TikToka w {siteName}, z {count} trybami i własną fizyką. Pionowy eksport 1080×1920 za darmo, bez konta. Pro usuwa znak wodny.",
+    "metaDescription": "Sześć kroków do filmów z piłką, które ludzie oglądają do końca, każdy z narzędziem i datowanymi źródłami. {count} trybów za darmo w przeglądarce.",
     "badge": "Poradnik",
-    "title": "Filmy z odbijającą się piłką na TikToka",
-    "p1": "Filmy z odbijającą się piłką łatwo się ogląda. Piłka uwięziona w pierścieniach próbuje się wydostać, a ludzie zostają, żeby zobaczyć, czy jej się uda. {siteName} powstał właśnie do takich klipów, za darmo i z pionowym eksportem. Pro usuwa znak wodny.",
-    "p2": "Napięcie jest wbudowane. Piłka przyspiesza, szczelina wydaje się za mała, aż w końcu piłka się prześlizguje i ściana pęka. Mieści się to w klipie na 15–60 sekund.",
-    "h2_1": "Prosty pomysł na ekranie",
-    "p3": "Piłka, która może uciec, daje powód, żeby obejrzeć klip do końca i obejrzeć go jeszcze raz. Dodaj melodię, a każde uderzenie w ścianę zagra kolejną nutę.",
-    "p4": "Bez dialogów, bez twarzy, bez przygotowań. Czysty wizualny haczyk, który działa nawet na kogoś, kto przewija w pół oka.",
-    "h2_2": "Eksportuj we właściwym formacie",
-    "p5": "TikTok chce pionu 9:16, czyli 1080×1920. {siteName} nagrywa w tym rozmiarze, więc nie ma kadrowania ani edytora. Ustaw długość, nagraj, pobierz.",
-    "p6": "Możesz też eksportować kwadrat, HD albo Full HD na Reels, Shorts i inne platformy. Nagrywanie odbywa się w przeglądarce i nic nie jest wysyłane. Darmowe filmy mają mały znak wodny {siteName}. Pro go usuwa.",
-    "h2_3": "Zacznij od prostego przepisu",
-    "p7": "Wyraźny haczyk w pierwszej sekundzie, widoczny licznik i finał, gdy piłka ucieka. Znajdź symulację dobiera ziarno do wybranej długości klipu, więc planujesz zamiast zgadywać.",
-    "p8": "Każdy tryb ma swój rytm, od Klasycznego po Rozbijanie szkła. Zapisz ulubione konfiguracje jako presety i publikuj nowy film codziennie.",
-    "cta": "Nagraj swój pierwszy film z piłką na TikToka"
+    "title": "Jak robić filmy z piłką, które ludzie oglądają do końca",
+    "p1": "Żadne narzędzie nie obieca wyświetleń. Ta strona zbiera to, co mówią platformy i badania, razem z datami. Przy każdym kroku jest narzędzie, które go wykona.",
+    "p2": "TikTok przewiduje, czy polubisz film, udostępnisz go, skomentujesz czy pominiesz.<tiktokFeed></tiktokFeed> YouTube sprawdza, ile osób zdecydowało się obejrzeć Shorta i jaką jego część zobaczyły.<ytShorts></ytShorts> Szef Instagrama wymienił w styczniu 2025 czas oglądania, polubienia i przesyłanie dalej.<igSignals></igSignals>",
+    "steps": {
+      "question": {
+        "title": "Zadaj jedno pytanie",
+        "p1": "Instagram radził w lutym 2025, żeby mocny haczyk był w pierwszych 3 sekundach.<igHook></igHook> W 8977 testach nagłówków jednego wydawcy zbyt ogólne i zbyt szczegółowe zdania zbierały mniej kliknięć.<headlines></headlines>",
+        "p2": "Napisz jedno zdanie o tym, na co patrzeć, a odpowiedź zostaw piłce.",
+        "tool": "Napisz swoje pytanie"
+      },
+      "finish": {
+        "title": "Pokaż zakończenie",
+        "p1": "W historii oglądania 347 użytkowników TikToka 45% odtworzeń dotarło do końca, a 24% przerwano przed upływem jednej piątej filmu.<watched></watched> W badaniu z 2023 roku zaciekawieni ludzie dalej patrzyli, jak powstaje rysunek, choć mogli od razu poznać odpowiedź.<curiosity></curiosity>",
+        "p2": "Sprawdzenie klipu odtwarza przebieg z wyprzedzeniem i mówi, czy kończy się on w klipie.",
+        "tool": "Sprawdź zakończenie przebiegu"
+      },
+      "length": {
+        "title": "Dobierz długość do treści",
+        "p1": "YouTube radzi, żeby film trwał tyle, ile wymaga jego treść.<ytFaq></ytFaq> W 2,7 mln rolek z 2026 roku długość do 90 sekund niewiele zmieniała zasięg. Od trzech minut spadał on mniej więcej o połowę.<reelsLength></reelsLength>",
+        "p2": "Wśród 916 086 Shortów te od 46 sekund radziły sobie lepiej niż te od 21 do 30. Na kanałach poniżej 10 000 subskrybentów lepiej wypadały też filmy do 10 sekund.<shortsLength></shortsLength> Takie zestawienia pokazują związek, nie przyczynę.",
+        "tool": "Ustaw długość klipu"
+      },
+      "vary": {
+        "title": "Rób klipy, które się różnią",
+        "p1": "TikTok podmienia w kanale filmy zbyt podobne do siebie.<tiktokFeed></tiktokFeed> YouTube nie płaci kanałom, których filmy wydają się wymienne.<ytMoney></ytMoney> Zmień tryb, pytanie albo zakończenie, a nie tylko kolory.",
+        "p2": "Nie musisz publikować codziennie. YouTube nie znalazł związku między wzrostem wyświetleń a odstępem między filmami.<ytFaq></ytFaq>",
+        "tool": "Zobacz wszystkie tryby ({count})"
+      },
+      "clean": {
+        "title": "Publikuj własne klipy",
+        "p1": "Instagram nie poleca kont, które głównie wrzucają cudze treści. Zasada objęła rolki w 2024 roku, a zdjęcia i karuzele 30 kwietnia 2026. To, co sam zaprojektujesz, liczy się jako oryginalne.<igOriginal></igOriginal>",
+        "p2": "Według Instagrama znak wodny innej aplikacji może zmniejszać zasięg rolki.<igFaq></igFaq> Darmowe klipy stąd też mają mały znak, a Pro go usuwa. Limit na Instagramie i w aplikacji TikToka to pięć hashtagów.<igHashtags></igHashtags><ttHashtags></ttHashtags>",
+        "tool": "Otwórz sekcję Publikuj"
+      },
+      "openings": {
+        "title": "Wypróbuj dwa początki",
+        "p1": "Rolka próbna trafia najpierw do osób, które cię nie obserwują, a wyniki widać mniej więcej po dobie. Nie każde konto na Instagramie ma tę opcję.<igTrial></igTrial>",
+        "p2": "Tutaj możesz wyeksportować ten sam przebieg dwa razy, za każdym razem z innym pytaniem.",
+        "tool": "Otwórz szybki eksport"
+      }
+    },
+    "unknown": "Czego nikt nie wie",
+    "p3": "Nie znaleźliśmy badania o klipach z fizyką piłek. Nikt nie opublikował, jak na ich wyświetlenia wpływa licznik, pętla, kolor albo minięcie o włos.",
+    "p4": "Żadna platforma nie podaje, ile waży każdy sygnał. Nie znaleźliśmy też testu tak małego znaku wodnego, jaki {siteName} dodaje do darmowych klipów.",
+    "p5": "Dużo zależy od przypadku. Na 70 000 kanałów YouTube 1% Shortów zebrał 63% wszystkich wyświetleń Shortów.<shortsViews></shortsViews> Jeden udany albo nieudany klip niewiele mówi.",
+    "cta": "Zrób swój pierwszy film z piłką",
+    "link": "Co mówią platformy, ze źródłami",
+    "sources": {
+      "title": "Źródła",
+      "ref": "Źródło {n}",
+      "note": "Wszystkie przeczytano {read}. Tytuły zostają po angielsku, tak jak w oryginale.",
+      "published": "Opublikowano {date}",
+      "updated": "Zaktualizowano {date}",
+      "undated": "Bez daty, przeczytano {read}"
+    }
   },
   "About": {
     "metaTitle": "O {siteName}, kreatorze filmów z fizyką piłki",

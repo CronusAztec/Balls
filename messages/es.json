@@ -2881,7 +2881,7 @@
   "Footer": {
     "navLabel": "Pie de página",
     "about": "Acerca de",
-    "tiktok": "Vídeos para TikTok",
+    "tiktok": "Guía de vídeos de pelotas",
     "disclaimer": "Aviso legal",
     "licences": "Licencias de terceros",
     "privacy": "Política de privacidad",
@@ -3242,21 +3242,63 @@
   },
   "TikTokBallVideos": {
     "metaTitle": "Vídeos de pelotas rebotando para TikTok – {siteName}",
-    "metaDescription": "Crea vídeos de pelotas para TikTok con {siteName}. {count} modos, física a tu medida y exportación vertical 1080×1920 gratis. Pro quita la marca de agua.",
+    "metaDescription": "Seis pasos para hacer vídeos de pelotas que la gente ve enteros, con su herramienta y fuentes fechadas. {count} modos, gratis en tu navegador.",
     "badge": "Guía",
-    "title": "Vídeos de pelotas rebotando para TikTok",
-    "p1": "Los vídeos de pelotas rebotando son fáciles de seguir. Una pelota atrapada entre anillos intenta salir a rebotes y la gente se queda a ver si lo logra. {siteName} está hecho justo para estos clips, gratis y con exportación vertical. Pro quita la marca de agua.",
-    "p2": "La tensión viene de serie. La pelota acelera, el hueco parece demasiado pequeño y, de repente, se cuela y la pared se rompe. Todo cabe en un clip de 15 a 60 segundos.",
-    "h2_1": "Una idea simple en pantalla",
-    "p3": "Una pelota que quizá escape da a la gente un motivo para ver el clip hasta el final y volver a verlo. Añade una melodía y cada golpe contra la pared toca la siguiente nota.",
-    "p4": "Sin diálogo, sin caras, sin preparación. Un gancho visual limpio que funciona incluso con quien desliza sin prestar atención.",
-    "h2_2": "Exporta en el formato correcto",
-    "p5": "TikTok pide vertical 9:16, 1080×1920. {siteName} graba a ese tamaño, así que no hay recortes ni editor. Fija la duración, graba y descarga.",
-    "p6": "También puedes exportar en cuadrado, HD o Full HD para Reels, Shorts y otras plataformas. La grabación ocurre en tu navegador y no se sube nada. Los vídeos gratuitos llevan una pequeña marca de agua de {siteName}. Pro la quita.",
-    "h2_3": "Empieza con una receta sencilla",
-    "p7": "Un gancho claro en el primer segundo, un contador visible y una recompensa cuando la pelota escapa. Buscar simulación elige una semilla para la duración que quieras, así que planificas en lugar de adivinar.",
-    "p8": "Cada modo tiene su ritmo, de Clásico a Rompecristales. Guarda tus configuraciones favoritas como presets y publica un vídeo nuevo cada día.",
-    "cta": "Crea tu primer vídeo de pelotas para TikTok"
+    "title": "Cómo hacer vídeos de pelotas que la gente ve hasta el final",
+    "p1": "Ninguna herramienta puede prometer visualizaciones. Esta página reúne lo que dicen las plataformas y los estudios, con fechas, y la herramienta de aquí para cada paso.",
+    "p2": "TikTok predice si un vídeo te va a gustar o si lo vas a compartir, comentar o saltar.<tiktokFeed></tiktokFeed> YouTube mira cuánta gente eligió ver un Short y qué parte vio.<ytShorts></ytShorts> En enero de 2025 el director de Instagram citó el tiempo de visualización, los me gusta y los envíos.<igSignals></igSignals>",
+    "steps": {
+      "question": {
+        "title": "Haz una sola pregunta",
+        "p1": "Instagram aconsejó en febrero de 2025 un buen gancho en los 3 primeros segundos.<igHook></igHook> En 8977 pruebas de titulares de un mismo medio, las frases demasiado vagas o demasiado concretas recibieron menos clics.<headlines></headlines>",
+        "p2": "Escribe una frase que diga qué hay que mirar y deja la respuesta a la pelota.",
+        "tool": "Escribe tu pregunta"
+      },
+      "finish": {
+        "title": "Deja ver el final",
+        "p1": "En el historial de 347 usuarios de TikTok, el 45% de las visualizaciones llegó al final y el 24% se saltó antes de la quinta parte.<watched></watched> En un estudio de 2023, la gente con curiosidad siguió mirando cómo se formaba un dibujo aunque podía ver ya la respuesta.<curiosity></curiosity>",
+        "p2": "La revisión del clip reproduce la partida por adelantado y dice si termina dentro del clip.",
+        "tool": "Revisa cómo termina una partida"
+      },
+      "length": {
+        "title": "Elige una duración que encaje",
+        "p1": "YouTube dice que un vídeo debe durar lo que pida su contenido.<ytFaq></ytFaq> En 2,7 millones de reels de 2026, la duración apenas cambió el alcance por debajo de 90 segundos. Desde los tres minutos, el alcance fue más o menos la mitad.<reelsLength></reelsLength>",
+        "p2": "Entre 916 086 Shorts, los de 46 segundos o más fueron mejor que los de 21 a 30. En canales de menos de 10 000 suscriptores, también los de 10 segundos o menos.<shortsLength></shortsLength> Estos recuentos muestran qué coincide, no qué lo causa.",
+        "tool": "Fija la duración del clip"
+      },
+      "vary": {
+        "title": "Haz clips distintos",
+        "p1": "TikTok sustituye los vídeos demasiado parecidos entre sí.<tiktokFeed></tiktokFeed> YouTube no paga a los canales cuyos vídeos parecen intercambiables.<ytMoney></ytMoney> Cambia el modo, la pregunta o el final, no solo los colores.",
+        "p2": "No hace falta publicar cada día. YouTube no encontró relación entre el aumento de visualizaciones y el tiempo entre vídeos.<ytFaq></ytFaq>",
+        "tool": "Ver los {count} modos"
+      },
+      "clean": {
+        "title": "Publica tus propios clips",
+        "p1": "Instagram no recomienda las cuentas que sobre todo vuelven a subir contenido ajeno. La norma llegó a los reels en 2024 y a las fotos y los carruseles el 30 de abril de 2026. Lo que diseñas tú cuenta como original.<igOriginal></igOriginal>",
+        "p2": "Según Instagram, la marca de agua de otra app puede reducir el alcance de un reel.<igFaq></igFaq> Los clips gratuitos de aquí llevan una pequeña, y Pro la quita. El límite en Instagram y en la app de TikTok es de cinco hashtags.<igHashtags></igHashtags><ttHashtags></ttHashtags>",
+        "tool": "Abrir Publicar"
+      },
+      "openings": {
+        "title": "Prueba dos comienzos",
+        "p1": "Un reel de prueba llega primero a gente que no te sigue, y sus datos aparecen al cabo de un día. No todas las cuentas de Instagram lo tienen.<igTrial></igTrial>",
+        "p2": "Aquí puedes exportar la misma partida dos veces, cada vez con otra pregunta.",
+        "tool": "Abrir la exportación rápida"
+      }
+    },
+    "unknown": "Lo que nadie sabe",
+    "p3": "No encontramos ningún estudio sobre clips de física de pelotas. Nadie ha publicado cómo cambia sus visualizaciones un contador, un bucle, un color o una escapada por los pelos.",
+    "p4": "Ninguna plataforma publica cuánto pesa cada señal. Tampoco encontramos pruebas con una marca de agua tan pequeña como la que {siteName} pone en los clips gratuitos.",
+    "p5": "El azar pesa mucho. En 70 000 canales de YouTube, el 1% de los Shorts reunió el 63% de todas las visualizaciones de Shorts.<shortsViews></shortsViews> Un solo clip que va bien o mal dice poco.",
+    "cta": "Crea tu primer vídeo de pelotas",
+    "link": "Qué dicen las plataformas, con fuentes",
+    "sources": {
+      "title": "Fuentes",
+      "ref": "Fuente {n}",
+      "note": "Todas se leyeron el {read}. Los títulos están en inglés, como se publicaron.",
+      "published": "Publicado el {date}",
+      "updated": "Actualizado el {date}",
+      "undated": "Sin fecha, leída el {read}"
+    }
   },
   "About": {
     "metaTitle": "Acerca de {siteName}, creador de vídeos de pelotas",
