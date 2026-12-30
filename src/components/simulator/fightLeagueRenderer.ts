@@ -275,9 +275,8 @@ export class FightLeagueLayer {
   hitstops = 0;
   private heavySerial = 0;
   private cueGeneration = -1;
-  // --- heavy-rules --- the blow serial `blowCue()` has read up to, and when the last blow it stopped the camera on landed (NaN: none this run)
+  // --- heavy-rules --- the blow serial `blowCue()` has read up to
   private stopBlow = 0;
-  private stopT = NaN;
   private readonly cue: FlCameraCue = { dipMs: FL_HITSTOP_MS, factor: FL_HITSTOP_FACTOR, rampInMs: 0, lethal: false };
   /** --- fl-heavy --- The newest lethal EV_HEAVY's time this frame (NaN: none, not noir, or Impact Frames off): the ink flip's event. */
   private lethalT = NaN;
@@ -351,7 +350,6 @@ export class FightLeagueLayer {
       this.heavySerial = 0;
       this.hitstops = 0;
       this.stopBlow = 0;
-      this.stopT = NaN;
     }
     if (view.rules === "heavy") return this.blowCue(view, reducedMotion || !slowMotion || view.settings.impact === false, sinceMs);
     if (view.eventSerial < this.heavySerial) this.heavySerial = view.eventSerial;
@@ -380,16 +378,14 @@ export class FightLeagueLayer {
     const to = view.blowSerial;
     if (to < this.stopBlow) this.stopBlow = to; // (a rewind)
     let dip = 0;
-    let lastT = NaN;
+    let last = false;
     for (let s = Math.max(this.stopBlow, to - FL_BLOW_CAP); s < to; s++) {
       const b = view.blows[s % FL_BLOW_CAP];
-      if (b.ko === 2) lastT = b.t;
+      if (b.ko === 2) last = true;
       dip = Math.max(dip, b.ko === 2 ? FL2_STOP_MS.last : b.share >= FL2_HEAVY - SHARE_EPS ? FL2_STOP_MS.heavy : b.share >= FL2_MEDIUM - SHARE_EPS ? FL2_STOP_MS.medium : 0);
     }
     this.stopBlow = to;
-    const last = lastT === lastT;
     if (!(dip > 0) || off || (!last && sinceMs < FL2_STOP_MS.gap)) return null;
-    if (last) this.stopT = lastT;
     this.hitstops++;
     this.cue.dipMs = dip;
     this.cue.factor = FL_HITSTOP_FACTOR;
@@ -555,7 +551,13 @@ export class FightLeagueLayer {
         }
       }
     }
-    if (view.rules === "heavy" && this.stopT <= now && this.stopT >= view.show.matchStartMs) this.lastBlowT = this.stopT; // --- heavy-rules --- (the very blow the camera stopped on)
+    // --- heavy-rules --- (the heavy rules' stop answers to the blows, not to the heavy hits' events: the match's last one)
+    if (view.rules === "heavy" && view.matchOver && impactOn) {
+      for (let s = Math.max(0, view.blowSerial - FL_BLOW_CAP); s < view.blowSerial; s++) {
+        const b = view.blows[s % FL_BLOW_CAP];
+        if (b.ko === 2 && b.t <= now && b.t >= view.show.matchStartMs) this.lastBlowT = b.t;
+      }
+    }
     if (fin) {
       fr.zoomK = Math.min(1.2, this.fx.zoomAt(view, now) * punch);
       fr.zoomX = view.finale.x;

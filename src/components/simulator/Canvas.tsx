@@ -2107,7 +2107,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         flRender.reducedMotion = flReduced;
         flRender.cameraShake = cam.settings.screenShake > 0;
         flRender.debug = flDebug;
-        flRender.koStopMs = flKoStopMs; // --- fl-heavy ---
+        flRender.koStopMs = flView.rules === "heavy" && !cam.slowMotion ? Infinity : flKoStopMs; // --- fl-heavy --- (--- heavy-rules --- no stop ran with Slow motion off: not an earlier run's clock)
         flRender.heavyStopMs = flHeavyStopMs;
         flRender.labels = (labelsRef.current ?? DEFAULT_LABELS).fightLeague ?? DEFAULT_FIGHT_LEAGUE_LABELS;
         // --- heavy-rules --- the frame the house look is laid out for: the clip's while one is made, else the stage's, which has the
