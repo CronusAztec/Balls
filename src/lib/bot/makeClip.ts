@@ -5,6 +5,7 @@ import { startSettings } from "@/lib/studioLooks"; // --- make-clip-start ---
 import { availableOutcomes, effectiveOutcome, type FinderOutcomeKind } from "@/lib/simulation/outcomes"; // --- make-clip-start ---
 import { outcomeContextOfSettings } from "@/lib/simulation/outcomeContext"; // --- make-clip-start ---
 import { PF_FINDER_TRIES } from "@/lib/simulation/perfectFitFinder"; // --- make-clip-start --- (A-g4 review: Perfect Fit's next tilings)
+import { CONTEST_MODES } from "@/lib/simulation/contest"; // --- contested-runs ---
 import { hashString } from "./planner";
 import type { BotPlatform } from "./playbook";
 import { isLabGame, labTemplateId, readyTemplates, templateById, templatePlayOf, type LabGameId, type TemplateInfo } from "./templates"; // (--- make-clip-lab --- the Mode Lab game's own template)
@@ -24,6 +25,8 @@ import { isLabGame, labTemplateId, readyTemplates, templateById, templatePlayOf,
  *    Before, such a mode got another mode's clip (lines, paint, race …) or a clip cut before its finale (target, portal …).
  *    (A-g4 review) The press takes off what the start look has not (the melody, Paint's picture, whose run never ends), and a
  *    press that finds nothing or is stopped puts the page back as it was (useViralBot.ts makeStartClip), as a template's does.
+ *    (--- contested-runs ---) On Land Claim, Territory and Race that Find goes on for a moment past its first run of the length,
+ *    for one whose winner is not settled early (`MakeClipFind.contested`).
  * (--- make-clip-lab --- round four M3.3) On Mode Lab a press keeps the game on the page: its own template, or a start clip of it.
  * "Another" is the next turn: the mode's next template and a new plan seed, or a new Find on the start look (a new seed;
  * Perfect Fit's next solution seeds). A fixed loop has no other clip, so its button never says "Another clip" (`makeClipAsIs`).
@@ -114,6 +117,12 @@ export interface MakeClipFind {
    * the same on every press from seed 1, so each "Another clip" starts after the last one's: the next best tiling.
    */
   seedBase?: number;
+  /**
+   * --- contested-runs --- The run's winner is not settled early (Land Claim, Territory and Race: lib/simulation/contest.ts): the
+   * search goes on for up to `CONTEST_BUDGET_MS` past its first run of the length. The press alone asks for it, never the Find
+   * button. Absent: the first run of the length.
+   */
+  contested?: boolean;
 }
 
 /**
@@ -132,6 +141,7 @@ export function makeClipFind(settings: SimulatorSettings, turn = 0): MakeClipFin
     toleranceSec: MAKE_CLIP_TOLERANCE_SEC,
     ...(outcome && outcome !== "duration" ? { outcome } : {}),
     ...(outcome === "most-on-floor" && at > 0 ? { seedBase: 1 + at * PF_FINDER_TRIES } : {}), // (A-g4 review) Perfect Fit's next tilings
+    ...(outcome === "duration" && CONTEST_MODES.has(settings.mode) ? { contested: true } : {}), // --- contested-runs ---
   };
 }
 // --- end make-clip-start ---

@@ -1509,7 +1509,11 @@ one planner. Everything is client-side or runs on your own machine / runner – 
   not (the melody, and Paint's picture, whose run never ends), and one that finds nothing or is stopped puts the page back as it
   was: its settings, melody, picture and pinned seed (A-g4 review). The Wave Tank's and Beat Machines' start looks are fixed
   loops and play as they are. Before, a mode without a template got another mode's clip, and one whose templates cut early got
-  a clip without its finale. The page then plays the clip. The next press is "Another clip" (the mode's next template and a new
+  a clip without its finale. (--- contested-runs ---) In Land Claim, Territory and Race the press goes on past its first run of
+  the length for up to 0.8 s and takes the one whose winner took the lead for good latest, or the first where that comes at three
+  quarters of the way to the result (`src/lib/simulation/contest.ts`, `FinderRequest.contest`); on 60 fixed seed bases that moment
+  went from a median of 0.56 to 0.84 of the run in Land Claim. Find Simulation, the planner and the toolbox never ask for it, so
+  their seeds are what they were. The page then plays the clip. The next press is "Another clip" (the mode's next template and a new
   plan seed, a new Find, or Perfect Fit's next 24 solution seeds); a fixed loop has no other clip, so its button keeps "Make me a
   clip" and its note says it plays the loop. It makes nothing while the page records, renders a batch or a fast export, races
   in split screen or plays a daily challenge, and the clip is no part of the Bot section's stored plan. Free clips keep the
@@ -1605,8 +1609,11 @@ one planner. Everything is client-side or runs on your own machine / runner – 
   like a found simulation), **Re-roll** and **Copy caption**; **Render all** hands the plan to the batch renderer
   (`useBatchRender`'s `runJobs()` – a small hook: jobs with their own settings, seed, name and a `prepare()` that loads the
   melody) and downloads `jumpingballslive-bot-<date>.zip` with the videos (`<episode>-<recipe>-<seed>.mp4|webm`), a caption
-  `.txt` each, `manifest.json` and `posting-schedule.md` (`output.ts`). The last plan is kept in localStorage (`store.ts`,
-  `jumpingballslive_viral_bot`). Plans are timed for the canvas size they were made in: after a resize the block asks to plan again.
+  `.txt` each, `manifest.json` and `posting-schedule.md` (`output.ts`). (--- honest-notes ---) A line under the clips says the
+  posting times are a starting point nobody measured, as each clip's own note in the files does; a plan of several clips of one
+  template (`oneTemplateRepeated`) also says what clips too alike can cost a channel on YouTube, and to mix in other templates or
+  modes. The last plan is kept in localStorage (`store.ts`, `jumpingballslive_viral_bot`). Plans are timed for the canvas size they
+  were made in: after a resize the block asks to plan again.
   --- bot-templates --- (AI studio step 7) Two more controls. **Template** lists the ready viral templates
   (`src/lib/bot/templates.ts`) of the chosen series as "{Mode name} · {Format name}", grouped by format – the battle family's
   only under All series and Battle, where the bot already offers them, and on a platform only the templates that plan a length

@@ -195,6 +195,18 @@ export function buildManifest(plans: readonly ClipPlan[], copy: BotCopy, meta: {
   };
 }
 
+// --- honest-notes ---
+/**
+ * Whether a plan is several clips of one template: every clip carries the same recipe id, a chosen template's or, in a rotation
+ * whose series has one recipe of the length asked for, that recipe's. One clip repeats nothing. The Bot section then says that
+ * videos too alike can cost a channel its monetisation on YouTube, and to mix in other templates or modes: a template varies its own
+ * endings and questions already, where it can, and the planner has no control for the question.
+ */
+export function oneTemplateRepeated(clips: readonly Pick<ClipPlan, "recipe">[]): boolean {
+  return clips.length > 1 && clips.every((c) => c.recipe === clips[0].recipe);
+}
+// --- end honest-notes ---
+
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 
 /**

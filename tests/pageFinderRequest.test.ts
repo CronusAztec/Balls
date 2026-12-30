@@ -14,6 +14,9 @@ import { needsCrownedRun } from "@/lib/simulation/finder"; // --- page-finder-se
 import { barSeconds } from "@/lib/simulation/outcomes"; // --- page-finder-search ---
 import { FL_CLIP_BUCKETS, FL_CLIP_STORIES, planFlClip } from "@/lib/physics/modes/fightLeagueClip"; // --- page-finder-search ---
 import { FL_SHOW_KINDS } from "@/lib/physics/modes/fightLeagueShow"; // --- page-finder-search ---
+import { makeClipFind } from "@/lib/bot/makeClip"; // --- contested-runs ---
+import { finderRequestOfSettings } from "@/lib/bot/finderRequest"; // --- contested-runs ---
+import { CONTEST_BUDGET_MS } from "@/lib/simulation/contest"; // --- contested-runs ---
 
 /*
  * --- page-finder-request --- (round two A2a, code-1) The page's Find Simulation request (lib/simulation/pageFinderRequest.ts)
@@ -220,6 +223,17 @@ describe("what a press searches: the Find button, Make me a clip's start clip an
     const made = pageFinderSearch({ ...PANEL, outcome: "winner" }, null, { targetSec: 12, toleranceSec: 1, outcome: "most-on-floor", seedBase: 7 });
     expect(made).toEqual({ targetSec: 12, toleranceSec: 1, outcome: { kind: "most-on-floor", clipSec: 12, atSec: 10, team: 1, count: 2 }, solutionSeedBase: 7 });
     expect(pageFinderSearch({ ...PANEL, outcome: "winner" }, null, { targetSec: 12, toleranceSec: 1 })).toEqual({ targetSec: 12, toleranceSec: 1 });
+  });
+
+  // --- contested-runs --- the press's wish reaches the request, and no other search has one: not the Find button's on the same look
+  it("asks for a contested run on Make me a clip's own press alone (Land Claim, Territory, Race)", () => {
+    for (const mode of ["landClaim", "territory", "race"] as const) {
+      const s = startSettings(mode);
+      const pressed = pageFinderRequest(s, { ...plainPage(s), ...pageFinderSearch(PANEL, null, makeClipFind(s)) });
+      expect(pressed.contest, mode).toEqual({ budgetMs: CONTEST_BUDGET_MS });
+      expect("contest" in pageFinderRequest(s, { ...plainPage(s), ...pageFinderSearch(PANEL, null, null) }), mode).toBe(false);
+      expect("contest" in finderRequestOfSettings(s, WORLDS[0], 60), mode).toBe(false);
+    }
   });
 
   // --- page-finder-search --- (round two Z-g1 review) the tests above prove pageFinderSearch; this pins that the page asks it:
