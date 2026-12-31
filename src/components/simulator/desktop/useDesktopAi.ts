@@ -12,6 +12,7 @@ import { customFighterTask, fighterFromAnswer } from "@/lib/desktop/ai/customFig
 import { customModeFrom, customModeTask, type CustomModeResult, type CustomModeSpec } from "@/lib/desktop/ai/customMode";
 import { MAX_CUSTOM_FIGHTERS, buildCustomFighter } from "@/lib/physics/modes/fightLeagueCustom";
 import { balanceCustomFighter } from "@/lib/simulation/flBalance";
+import { clipStartSettings } from "@/lib/clipPacing"; // --- heavy-rules ---
 import { FL_BY_ID, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import type { CustomContentApi } from "./useCustomContent";
 import { IDEAS_RESEARCH_CHARS, PlanStore, copyTask, ideasTask, makeVideosTask, settingsTask, type CopyResult, type IdeasResult, type MakeVideosResult, type SettingsResult } from "@/lib/desktop/ai/studio";
@@ -290,7 +291,10 @@ export function useDesktopAi(bridge: DesktopApi | null, pageRef: MutableRefObjec
             if (!built.ok) throw new Error(built.errors.join("; "));
             // test fights against built-in fighters set its damage, attack speed and cast speed (simulation/flBalance.ts)
             setLog((l) => [...l, { kind: "progress", text: "Balancing…" }]);
+            // (--- heavy-rules --- under the rules it will play: the page's fight's, or those of the start look another mode opens it in)
+            const fight = pageRef.current.settings;
             const balanced = await balanceCustomFighter(built.spec, {
+              rules: fight.mode === "fightLeague" ? fight.flRules : clipStartSettings("fightLeague").flRules,
               signal: controller.signal,
               onProgress: (done, total) => setLog((l) => (l.length && l[l.length - 1].kind === "progress" ? [...l.slice(0, -1), { kind: "progress", text: `Balancing… ${done}/${total}` }] : [...l, { kind: "progress", text: `Balancing… ${done}/${total}` }])),
             });

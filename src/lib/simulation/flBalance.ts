@@ -1,8 +1,9 @@
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { defaultSettings } from "@/lib/settings";
+import { clipStartSettings } from "@/lib/clipPacing"; // --- heavy-rules ---
 import { createEngineForSettings, type ModeSettings } from "@/lib/simulation/finder";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { fightLeagueSettingsOf, resolveFightLeagueSettings, type FightLeagueSettings } from "@/lib/physics/modes/fightLeague";
+import { fightLeagueSettingsOf, resolveFightLeagueSettings, type FightLeagueSettings, type FlRules } from "@/lib/physics/modes/fightLeague";
 import { buildCustomFighter, type CustomFighterSpec } from "@/lib/physics/modes/fightLeagueCustom";
 import { FL_BY_ID, addTemporaryFighter } from "@/lib/physics/modes/fightLeagueRoster";
 
@@ -14,7 +15,8 @@ import { FL_BY_ID, addTemporaryFighter } from "@/lib/physics/modes/fightLeagueRo
  * repeatable). A win counts 1, a draw or a double KO a half. The damage stat is bisected until the fighter wins about as often
  * as an average built-in one (the built-ins win 6 %–83 % of such duels, 40 % in the middle); a fighter that is still too
  * strong at the lowest damage also gets less cast speed and health, and one that is still hopeless at the highest is left as
- * the player's weak-but-fun creation.
+ * the player's weak-but-fun creation. (--- heavy-rules ---) The duels are played under the rules asked for (`rules`: the page's),
+ * the heavy ones at the start look's health and ball size, since a fighter can win far more often under one set than the other.
  */
 
 /** The panel: twelve built-in fighters from eight divisions (Marvel, DC, Nintendo, Shonen, Fighting games, Star Wars, Game legends, Sandbox). */
@@ -29,17 +31,17 @@ const WORLD = { width: 800, height: 450 };
 const STEP = 1000 / 60;
 const MAX_MS = 200_000;
 
-function engineFor(fl: Partial<FightLeagueSettings>, seed: number): PhysicsEngine {
-  const s = defaultSettings("fightLeague");
+function engineFor(fl: Partial<FightLeagueSettings>, seed: number, rules: FlRules): PhysicsEngine {
+  const s = rules === "heavy" ? { ...defaultSettings("fightLeague"), ...clipStartSettings("fightLeague") } : defaultSettings("fightLeague"); // --- heavy-rules ---
   const config = physicsConfigOfSettings(s, WORLD);
   const modeSettings: ModeSettings = { ...modeSettingsOfSettings(s), fightLeague: resolveFightLeagueSettings({ ...fightLeagueSettingsOf(s), ...fl }) };
   return createEngineForSettings(config, "fightLeague", modeSettings, seed);
 }
 
 /** 1 if `id` won the duel against `opponent`, 0 if it lost, ½ for a draw (it plays slot A for odd seeds' pairs, slot B for the others). */
-export function duelScore(id: string, opponent: string, seed: number, asSlotA: boolean): number {
+export function duelScore(id: string, opponent: string, seed: number, asSlotA: boolean, rules: FlRules = "classic"): number {
   const fighters = asSlotA ? [id, opponent, "random", "random"] : [opponent, id, "random", "random"];
-  const engine = engineFor({ fighters, match: "1v1", timeCap: 60 }, seed);
+  const engine = engineFor({ fighters, match: "1v1", timeCap: 60 }, seed, rules);
   const v = engine.getFightLeagueView();
   while (engine.getElapsedMs() < MAX_MS && !engine.isSimulationFinished()) {
     engine.update(STEP, 0);
@@ -50,13 +52,13 @@ export function duelScore(id: string, opponent: string, seed: number, asSlotA: b
 }
 
 /** The fighter's win rate over the panel and the seeds (the row must be findable by id: `withTemporaryFighter`). */
-export function panelWinRate(id: string, panel: readonly string[] = BALANCE_PANEL, seeds: readonly number[] = BALANCE_SEEDS): number {
+export function panelWinRate(id: string, panel: readonly string[] = BALANCE_PANEL, seeds: readonly number[] = BALANCE_SEEDS, rules: FlRules = "classic"): number {
   let score = 0;
   let games = 0;
   for (const opponent of panel) {
     if (!FL_BY_ID.has(opponent) || opponent === id) continue;
     for (const [i, seed] of seeds.entries()) {
-      score += duelScore(id, opponent, seed, i < seeds.length / 2);
+      score += duelScore(id, opponent, seed, i < seeds.length / 2, rules);
       games++;
     }
   }
@@ -64,14 +66,14 @@ export function panelWinRate(id: string, panel: readonly string[] = BALANCE_PANE
 }
 
 /** `panelWinRate`, giving the page a turn (`yieldNow`) every few duels so it stays responsive; `signal` aborts with Error("cancelled"). */
-async function panelWinRateAsync(id: string, yieldNow: () => Promise<void>, signal?: AbortSignal): Promise<number> {
+async function panelWinRateAsync(id: string, yieldNow: () => Promise<void>, rules: FlRules, signal?: AbortSignal): Promise<number> {
   let score = 0;
   let games = 0;
   for (const opponent of BALANCE_PANEL) {
     if (!FL_BY_ID.has(opponent) || opponent === id) continue;
     for (const [i, seed] of BALANCE_SEEDS.entries()) {
       if (signal?.aborted) throw new Error("cancelled");
-      score += duelScore(id, opponent, seed, i < BALANCE_SEEDS.length / 2);
+      score += duelScore(id, opponent, seed, i < BALANCE_SEEDS.length / 2, rules);
       games++;
       if (games % 3 === 0) await yieldNow();
     }
@@ -89,6 +91,8 @@ export interface BalanceResult {
 }
 
 export interface BalanceOptions {
+  /** --- heavy-rules --- The rules the test fights are played under (default: classic). */
+  rules?: FlRules;
   signal?: AbortSignal;
   /** Called with (evaluations done, evaluations at most) after each one. */
   onProgress?: (done: number, total: number) => void;
@@ -120,6 +124,7 @@ export function strengthStats(s: number): { damage: number; attackSpeed: number;
  */
 export async function balanceCustomFighter(spec: CustomFighterSpec, options: BalanceOptions = {}): Promise<BalanceResult> {
   const yieldNow = options.yieldNow ?? (() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  const rules = options.rules ?? "classic"; // --- heavy-rules ---
   let evals = 0;
   const other = (id: string | undefined) => new Set([...FL_BY_ID.keys()].filter((k) => k !== id));
 
@@ -131,7 +136,7 @@ export async function balanceCustomFighter(spec: CustomFighterSpec, options: Bal
     const remove = addTemporaryFighter(built.row);
     let rate: number;
     try {
-      rate = await panelWinRateAsync(built.row.id, yieldNow, options.signal);
+      rate = await panelWinRateAsync(built.row.id, yieldNow, rules, options.signal);
     } finally {
       remove();
     }
@@ -145,7 +150,7 @@ export async function balanceCustomFighter(spec: CustomFighterSpec, options: Bal
   if (original.ok) {
     const remove = addTemporaryFighter(original.row);
     try {
-      before = await panelWinRateAsync(original.row.id, yieldNow, options.signal);
+      before = await panelWinRateAsync(original.row.id, yieldNow, rules, options.signal);
     } finally {
       remove();
     }

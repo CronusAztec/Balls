@@ -411,6 +411,21 @@ describe("the balancer", () => {
     expect({ ...b, stats: { ...b.stats, damage: 0, attackSpeed: 0, castSpeed: 0 }, ability: { ...b.ability, charge: 0 } }).toEqual({ ...a, stats: { ...a.stats, damage: 0, attackSpeed: 0, castSpeed: 0 }, ability: { ...a.ability, charge: 0 } });
   }, 180_000);
 
+  // --- heavy-rules --- the page fights under the heavy rules by default, so that is where a new fighter has to be fair
+  it("measures and tunes under the heavy rules when the fight is played there, and under the classic ones otherwise", async () => {
+    const spec: CustomFighterSpec = { ...BASE, id: "my-tester" };
+    const { row } = built(spec);
+    const rate = (rules?: "classic" | "heavy") => withTemporaryFighter(row, () => panelWinRate(row.id, undefined, undefined, rules));
+    const classic = rate();
+    expect(rate("classic")).toBe(classic);
+    const result = await balanceCustomFighter(spec, { rules: "heavy", yieldNow: async () => {} });
+    expect(result.before).toBeCloseTo(rate("heavy"), 9);
+    expect(result.before).not.toBe(classic);
+    expect(result.after).toBeGreaterThanOrEqual(BALANCE_WINDOW[0] - 0.05);
+    expect(result.after).toBeLessThanOrEqual(BALANCE_WINDOW[1] + 0.05);
+    expect(FL_BY_ID.has("my-tester")).toBe(false);
+  }, 180_000);
+
   it("can be stopped, and leaves the roster as it found it", async () => {
     const controller = new AbortController();
     let calls = 0;
