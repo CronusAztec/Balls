@@ -288,8 +288,7 @@ export class FlShowsPainter {
   /** The win chance under the names: a bar of the sides' shares (accent segments), the percentages, the caption, UNDERDOG. */
   private drawOdds(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, L: FightLeagueLabels, A: Rect, S: number, alpha: number) {
     const st = view.story;
-    const shown = view.settings.odds !== false && !st.handicapped && st.chances.length >= 2;
-    if (!shown || alpha <= 0) return;
+    if (!st.oddsShown || st.chances.length < 2 || alpha <= 0) return;
     const SL = showLabels(L);
     const n = st.chances.length;
     const w = 0.62 * A.w;

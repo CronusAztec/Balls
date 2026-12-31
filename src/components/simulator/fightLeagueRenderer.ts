@@ -1409,7 +1409,7 @@ export class FightLeagueDataset {
     let bossHp = sh.bossHp;
     for (const f of view.fighters) if (f.boss) bossHp = Math.max(0, f.alive ? f.hp : 0);
     set("flBossHp", sh.kind === "boss" ? String(Math.round(10 * bossHp) / 10) : "");
-    const oddsOn = view.settings.odds !== false && !st.handicapped && st.chances.length >= 2;
+    const oddsOn = st.oddsShown && st.chances.length >= 2; // (what the mode shows: none with a handicap, none under the heavy rules)
     set("flOdds", oddsOn ? st.chances.map((c) => String(Math.round(100 * c))).join(",") : "");
     set("flHcTags", layer.shows.hcTags); // (the BUFFED / NERFED tags the VS card drew this run)
     const flags: string[] = [];
