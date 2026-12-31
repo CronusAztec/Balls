@@ -819,12 +819,12 @@ const HELD: Readonly<Record<HouseHeld, (k: number, f: number) => Shape[]>> = {
     return [...o, [drop(x, k, f >= 2 ? 1.16 : 1), T_FIRE], [drop(x, k, 0.56), T_EMBER]];
   },
   lens(k, f) {
-    // (its prongs stand on the lens itself and lean out over it: at the plate a horn cut them off)
-    const fin = [1.52, -0.36 * k, 1.5 + 0.16 * k, -0.86 * k, 1.5 + 0.92 * k, -0.82 * k, 1.5 + 0.44 * k, -0.24 * k];
-    const o: Shape[] = f >= 3 ? pair(fin) : f === 2 ? [[P(...fin), T_LIT]] : [];
-    const h = Math.min(0.5 * k, 0.58); // (its mount stays under the crest)
-    o.push([`M1.4,${-0.46 * k}H1.5Q${1.5 + 0.62 * k},${-0.4 * k} ${1.5 + 0.62 * k},0Q${1.5 + 0.62 * k},${0.4 * k} 1.5,${0.46 * k}H1.4Z`, T_LIGHT], [disc(1.5 + 0.28 * k, 0, 0.16 * k), T_BONE]);
-    o.push(...halves([0.86, 0, 0.86, -0.28, 1.3, -h, 1.3, 0]), [box(1.28, -h, 0.22, 2 * h), T_DARK]);
+    // (the light itself: a wedge that opens forward out of a dark slit, cut off straight, with a bone core; the later forms add a ray above it, then below)
+    const e = 1.5 + 0.62 * k;
+    const ray = [1.3, -0.2 * k, 1.5 + 0.8 * k, -0.86 * k, 1.5 + 0.92 * k, -0.62 * k];
+    const o: Shape[] = f >= 3 ? pair(ray, T_LIGHT, T_LIGHT) : f === 2 ? [[P(...ray), T_LIGHT]] : [];
+    o.push([P(1.16, -0.15 * k, e, -0.44 * k, e, 0.44 * k, 1.16, 0.15 * k), T_LIGHT], [P(1.16, -0.05 * k, e, -0.17 * k, e, 0.17 * k, 1.16, 0.05 * k), T_BONE]);
+    o.push([box(1.04, -0.3 * k, 0.17, 0.6 * k), T_DARK]);
     return o;
   },
   coil(k, f) {
@@ -840,19 +840,21 @@ const HELD: Readonly<Record<HouseHeld, (k: number, f: number) => Shape[]>> = {
     o.push([disc(e + 0.2 * k, 0, 0.3 * k), T_LIGHT], [disc(e + 0.2 * k, 0, 0.13 * k), T_BONE]);
     return o;
   },
-  spool(k, f) {
-    const R = [0.4, 0.52, 0.6][f - 1];
-    const x = 1.36 + R;
-    const l = f >= 3 ? 0.82 : 0.45;
-    return [
-      [box(x, -0.06, R + l - 0.2, 0.12), T_BONE],
-      ...halves([x + R + l - 0.3, 0, x + R + l - 0.34, -0.15, x + R + l, 0]),
-      ...cuff(1.42, 0.36),
-      [disc(x, 0, R), T_FAR],
-      [`M${x - R},0A${R},${R} 0 0 1 ${x + R},0Z`, T_LIT],
-      [disc(x, 0, 0.68 * R), T_DARK],
-      [disc(x, 0, 0.42 * R), T_SECOND],
-    ];
+  spool(_k, f) {
+    // (a band on the wrist, a short line and the web it ends in: three threads that open forward, tied across)
+    const e = [2.61, 2.85, 3.38][f - 1];
+    const l = [0.8, 0.96, 1.34][f - 1];
+    const w = [0.46, 0.6, 0.76][f - 1];
+    const x = e - l;
+    const o: Shape[] = [[P(x, 0, e - 0.12, -w, e, 0, e - 0.12, w), T_DARK]];
+    const side = (at: number) => [x + at * (l - 0.12), at * w];
+    for (const at of f >= 3 ? [0.42, 0.7, 1] : [0.55, 1]) {
+      const [sx, sy] = side(at);
+      const mid = x + at * l;
+      o.push([`M${sx},${-sy}Q${mid - 0.16},${-0.45 * sy} ${mid - 0.04},0Q${mid - 0.16},${0.45 * sy} ${sx},${sy}`, T_BONE, 0.08]);
+    }
+    o.push([`M${x},0L${e - 0.12},${-w}`, T_BONE, 0.09], [`M${x},0L${e - 0.12},${w}`, T_BONE, 0.09], [box(1.4, -0.045, e - 1.44, 0.09), T_BONE]);
+    return [...o, ...cuff(1.42, 0.36), [box(1.24, -0.42, 0.2, 0.84), T_SECOND]];
   },
   ice(k, f) {
     const shard = (y: number, l: number, t: number, w: number): Shape[] => [[P(1.1, y - 0.9 * w, 1 + l, t, 1.1, y + w), T_FAR], [P(1.1, y - w, 1 + l, t, 1.1, y), T_LIT]];
