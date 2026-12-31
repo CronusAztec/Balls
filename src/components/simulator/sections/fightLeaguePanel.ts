@@ -226,9 +226,9 @@ export const FL_LENGTHS = [10, 15, 20, 30, 45, 60] as const;
 /** The settings the house look does not draw (lib/clipLook.ts): hidden while it is on, kept in the link. */
 export const FL_HOUSE_HIDDEN_KEYS: readonly string[] = ["flStage", "flArenaStyle", "flShake", "flPlates", "flOdds"];
 
-/** Whether a setting does nothing as the page stands: the house look does not draw it, the heavy rules have no slow finale, the struck sounds no announcer. */
+/** Whether a setting does nothing as the page stands: the house look does not draw it, the heavy rules have no slow finale and no card between two matches, the struck sounds no announcer. */
 export function flKeyIdle(key: string, { house, rules, sound }: { house: boolean; rules?: FlRules; sound?: FlSoundOption }): boolean {
-  if (key === "flSlowMo") return rules === "heavy";
+  if (key === "flSlowMo" || key === "flCardSec") return rules === "heavy";
   if (key === "flAnnouncer") return sound === "struck";
   return house && FL_HOUSE_HIDDEN_KEYS.includes(key);
 }

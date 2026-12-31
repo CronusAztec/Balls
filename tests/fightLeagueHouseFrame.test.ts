@@ -22,7 +22,7 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import { FL_BLOW_CAP, flWinnerShownMs, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_HITSTOP_FACTOR } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
-import { FL_INTERLUDE_FINALE_MS } from "@/lib/physics/modes/fightLeagueShow";
+import { FL2_INTERLUDE_MS, FL2_NEXT_MS } from "@/lib/physics/modes/fightLeagueRules2";
 import { beginHead, drawHead, emptyHead, endHead, handHookParts, handVerdict, headLayout, headPlace, headStage, headSubLines, type HeadFrame } from "@/lib/recording/headBlock";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
@@ -1062,22 +1062,28 @@ describe("a series, a bracket and a boss run", () => {
     expect([...seen].sort()).toEqual(["boss", "bracket", "series"]);
   });
 
-  it("goes from bout to bout without a wait where the link has no card (flCard 0), the arena cleared, the boss healed", { timeout: 60_000 }, () => {
-    for (const format of ["flM=boss&flBw=3", "flM=bracket&flBr=4"]) {
-      const engine = engineOf(`${HEAVY}&${format}&flHp=40&flCard=0`);
+  it("goes from bout to bout in 1.3 s with no card, whatever the link's (flCard), the arena cleared, the boss healed", { timeout: 60_000 }, () => {
+    for (const format of ["flM=boss&flBw=3", "flM=bracket&flBr=4", "flM=boss&flBw=3&flCard=0", "flM=bracket&flBr=4&flCard=9"]) {
+      const engine = engineOf(`${HEAVY}&${format}&flHp=40`);
       const view = engine.getFightLeagueView();
       let bouts = 0;
       while (!view.finished && view.timeMs < 200_000) {
         run(engine, 120, () => view.matchOver);
         if (view.finished) break;
         const [over, serial, hp] = [view.finishMs, view.matchSerial, view.show.bossHp];
-        let cleared = 0;
+        let [cleared, health] = [0, hp];
         while (view.matchSerial === serial) {
           cleared = flHouseCleared(view);
+          if (cleared === 0) expect(view.timeMs - over, format).toBeLessThan(1150); // (the arena clears as the halves have gone)
+          if (view.show.kind === "boss") {
+            expect(view.fighters[0].hp, format).toBeGreaterThanOrEqual(health - 1e-6); // (its bar fills, it never jumps back)
+            health = view.fighters[0].hp;
+          }
           run(engine, 1 / 60);
         }
+        if (view.show.kind === "boss") expect(health, format).toBeCloseTo(view.show.bossHp, 6);
         expect(cleared, format).toBeGreaterThan(0.85);
-        expect(view.show.matchStartMs - over, format).toBeLessThanOrEqual(FL_INTERLUDE_FINALE_MS + STEP + 1e-6);
+        expect(view.show.matchStartMs - over, format).toBeLessThanOrEqual(FL2_INTERLUDE_MS + FL2_NEXT_MS + 2 * STEP + 1e-6);
         if (view.show.kind === "boss") expect(view.show.bossHp).toBeGreaterThan(hp);
         bouts++;
       }

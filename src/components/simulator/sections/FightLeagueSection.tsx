@@ -113,7 +113,7 @@ function FighterCells({ t, settings: s, update }: Pick<FightLeagueSectionProps, 
 }
 
 /** --- fight-panel --- A setting in one line: its name left, its value right (a native list, so a phone shows its own). */
-function PanelRow({ id, label, tip, value, options, onChange, busy = false }: { id: string; label: string; tip: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void; busy?: boolean }) {
+function PanelRow({ id, label, tip, value, options, onChange, busy = false, fixed = false }: { id: string; label: string; tip: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void; busy?: boolean; fixed?: boolean }) {
   return (
     <div className="relative flex min-h-11 items-center justify-between gap-3 border-b border-line last:border-b-0">
       <span className="flex shrink-0 items-center">
@@ -122,7 +122,7 @@ function PanelRow({ id, label, tip, value, options, onChange, busy = false }: { 
         </label>
         <Tooltip text={tip} />
       </span>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-busy={busy || undefined} className="h-11 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pr-6 text-right text-md text-ink [text-align-last:right]" data-testid={id}>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-busy={busy || undefined} disabled={fixed} className="h-11 min-w-0 flex-1 cursor-pointer appearance-none disabled:cursor-default bg-transparent pr-6 text-right text-md text-ink [text-align-last:right]" data-testid={id}>
         {options.map(([v, word]) => (
           <option key={v} value={v}>
             {word}
@@ -173,7 +173,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
   const idle = (key: string) => flKeyIdle(key, { house, rules: s.flRules, sound: s.flSound }); // (a switch the rules or the sounds leave no part in: its value stays)
   const length = useFightLength(s, update, recording);
   const measured = length.sec === null ? null : Math.round(length.sec);
-  const lengths = measured === null ? [null, ...FL_LENGTHS] : [...new Set([measured, ...FL_LENGTHS])].sort((a, b) => a - b);
+  const lengths = measured !== null && length.fixed ? [measured] : measured === null ? [null, ...FL_LENGTHS] : [...new Set([measured, ...FL_LENGTHS])].sort((a, b) => a - b);
   return (
     <div className="space-y-4 pt-2" data-testid="fight-league-section">
       <Searchable search={search} matches={matches} labelKey="flFighters">
@@ -197,6 +197,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
             onChange={(v) => length.paceTo(Number(v))}
             options={lengths.map((sec) => [String(sec ?? ""), sec === null ? "…" : t("flAboutSec", { sec })])}
             busy={length.busy}
+            fixed={length.fixed}
           />
         </Searchable>
         <Searchable search={search} matches={matches} labelKey="flArena">

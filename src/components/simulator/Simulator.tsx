@@ -4477,7 +4477,7 @@ export default function Simulator() {
         window.setTimeout(() => {
           const kind = flShowKind({ match: settings.flMatch, bestOf: settings.flBestOf });
           const base = (kind === "single" || request.bucket === "own") /* --- fight-panel --- */ ? measureFlKoSec(settings, { width: engine.config.width, height: engine.config.height }) : null;
-          const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec, rules: settings.flRules }), rules: settings.flRules /* --- heavy-rules --- */ });
+          const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec, hp: settings.flHp, rules: settings.flRules }), rules: settings.flRules /* --- heavy-rules --- */ });
           if (plan.hp !== settings.flHp) update({ flHp: plan.hp });
           setFlClipPending({ plan, key: fightLengthKey({ ...settings, flHp: plan.hp }) });
         }, 0);

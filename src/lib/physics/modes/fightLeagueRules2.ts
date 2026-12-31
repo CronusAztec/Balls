@@ -66,13 +66,24 @@ export const FL2_LAST_HP = 1;
 export const FL2_LAUNCH_MS = 500;
 /** After the last blow no shot in the air is waited for (classic: FL_KO_GRACE_MS, 250): the verdict comes in the blow's step, so every time of the finish counts from it. */
 export const FL2_KO_GRACE_MS = 0;
-/** Between two games of a series: the next one starts this long after the last blow, with no card (classic: 800 ms of finale and the card's `flCard`). */
+/** Between two matches of a show there is no card (classic: 800 ms of finale and the card's `flCard`): the next game of a series starts this long after the last blow. */
 export const FL2_INTERLUDE_MS = 700;
+/** A bracket's next bout and a boss run's next challenger come this much later still: the fallen one has gone into the ground by then, and the boss heals in the first part of it. */
+export const FL2_NEXT_MS = 600;
+export const FL2_HEAL_MS = 360;
 /**
  * The verdict's hold, on the screen's and the export's clock from the last blow (classic: FL_WIN_HOLD_SEC, 3 s, after the slow
  * finale). The export adds END_STOP_DELAY_MS, so a clip ends 2.0 s after the last blow.
  */
 export const FL2_WIN_HOLD_MS = 1500;
+
+/**
+ * How long a fight of a show lasts, in seconds a point of health, for the panel's estimate: two fighters against each other, and one
+ * match of a boss run. Measured on brackets of 8 to 64 and boss runs of 5 to 40, 20 to 280 health. A boss falls to about its ninth
+ * challenger, so a longer run is no longer.
+ */
+export const FL2_FIGHT_SEC = { pair: 0.115, boss: 0.055 } as const;
+export const FL2_BOSS_BOUTS = 9;
 
 /* ------------------------------------------------------------------ how a blow reads (the picture's and the sound's thresholds) */
 

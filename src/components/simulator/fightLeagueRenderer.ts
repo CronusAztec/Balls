@@ -972,7 +972,7 @@ export class FightLeagueLayer {
         this.cards.verdictTitle = this.shows.championTitle; // --- run-verdict ---
         this.cards.shown.add("champion");
       } else this.cards.drawVerdict(ctx, fr, view, L, lay, ox, oy, this.bodies, this.weapons, kind, this.shows);
-    } else if (view.matchOver && !view.finished && show.phase === "card") this.shows.drawInterlude(ctx, fr, view, L, lay, ox, oy);
+    } else if (view.matchOver && !view.finished && show.phase === "card" && view.rules !== "heavy" /* --- heavy-rules --- (no card between two matches) */) this.shows.drawInterlude(ctx, fr, view, L, lay, ox, oy);
     // --- fl-card-badge --- (round two, B7b) the end card drawn this frame covers the whole arena (cards.ts `drawVerdict`, shows.ts
     // `drawChampion`): its rect for the watermark's HUD report
     if (this.cards.bannerShown) {

@@ -24,7 +24,7 @@ import {
   type FlConference,
 } from "./fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the finale's time warp (pure visual maths; the rules never read it)
-import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAST_HP, FL2_LAUNCH_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt, flRules2Damage, flRules2PairK } from "./fightLeagueRules2"; // --- heavy-rules ---
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_HEAL_MS, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAST_HP, FL2_LAUNCH_MS, FL2_NEXT_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt, flRules2Damage, flRules2PairK } from "./fightLeagueRules2"; // --- heavy-rules ---
 import { FL_COMBO_MS, FL_DAMAGE_MERGE_MS, FL_FINALE_BANNER_MS, FL_FINALE_MS, FL_IMPACT_DAMAGE, FL_IMPACT_GAP_MS, flFinaleScale } from "./fightLeagueFx";
 // --- fl-heavy --- (Stop The World) the heavy hits' tiers and the lead turn's thresholds (visual only: EV_HEAVY, EV_TURN and the cues)
 import { FL_CRIT_FRAC, FL_TURN_FRAC, FL_TURN_GAP_MS } from "./fightLeagueFx";
@@ -7243,7 +7243,7 @@ export class FightLeagueMode implements GameMode {
     const sh = v.show;
     if (!over) {
       sh.phase = "finale";
-      sh.phaseUntil = now + (this.shortInterlude() ? FL2_INTERLUDE_MS : FL_INTERLUDE_FINALE_MS); // --- heavy-rules ---
+      sh.phaseUntil = now + (v.rules === "heavy" ? FL2_INTERLUDE_MS : FL_INTERLUDE_FINALE_MS); // --- heavy-rules ---
       sh.interludeMs = now;
       return;
     }
@@ -7428,14 +7428,18 @@ export class FightLeagueMode implements GameMode {
     return false;
   }
 
-  /** --- heavy-rules --- A series under the heavy rules goes from game to game with no card (FL2_INTERLUDE_MS); a bracket's and a boss rush's card stays. */
-  private shortInterlude(): boolean {
-    return this.view.rules === "heavy" && this.view.show.kind === "series";
+  /**
+   * --- heavy-rules --- How long the show waits after the interlude's finale: the card's `cardSec`; under the heavy rules no card
+   * in any look (`flCard` has no part there), a series goes on at once and a bracket's and a boss run's next bout in FL2_NEXT_MS.
+   */
+  private cardMs(): number {
+    if (this.view.rules !== "heavy") return 1000 * Math.max(0, this.settings.cardSec);
+    return this.view.show.kind === "series" ? 0 : FL2_NEXT_MS;
   }
 
   /**
    * The interlude between two matches of a show (once per 60 Hz step after a verdict that does not end it): the finale's
-   * FL_INTERLUDE_FINALE_MS, then the card's `cardSec` (0: none), then the next match – the same pairing (a series' next game, a
+   * FL_INTERLUDE_FINALE_MS, then the card's `cardSec` (0: none; the heavy rules': `cardMs()`), then the next match – the same pairing (a series' next game, a
    * rematch) or the next one (the bracket's next bout, the next wave). Draws no random number until the match's spawn.
    */
   private stepInterlude(ctx: ModeContext, now: number) {
@@ -7443,13 +7447,14 @@ export class FightLeagueMode implements GameMode {
     const sh = v.show;
     if (sh.phase === "finale" && now >= sh.phaseUntil - 1e-6) {
       sh.phase = "card";
-      sh.phaseUntil = now + (this.shortInterlude() ? 0 : 1000 * Math.max(0, this.settings.cardSec)); // --- heavy-rules --- (no card)
+      sh.phaseUntil = now + this.cardMs();
       // a boss rush's boss heals `bossHeal` of its maximum HP in every interlude (shown on the card: the bar fills)
       if (sh.kind === "boss") {
         sh.healFrom = sh.bossHp;
         sh.bossHp = Math.min(sh.bossMaxHp, sh.bossHp + Math.max(0, this.settings.bossHeal) * sh.bossMaxHp);
       }
     }
+    if (sh.phase === "card" && sh.kind === "boss" && !sh.rematchNext && v.rules === "heavy") this.healBoss(now); // --- heavy-rules ---
     if (sh.phase !== "card" || now < sh.phaseUntil - 1e-6) return;
     sh.matchIndex++;
     if (!this.samePair) {
@@ -7462,6 +7467,15 @@ export class FightLeagueMode implements GameMode {
       }
     } else if (sh.kind === "series") sh.bout = sh.games + 1;
     this.startMatch(ctx, now);
+  }
+
+  /** --- heavy-rules --- With no card to show it on, the boss's own health rises to what it heals to (picture only: the next match starts it at `bossHp`). */
+  private healBoss(now: number) {
+    const sh = this.view.show;
+    const boss = this.view.fighters[0];
+    if (!boss?.boss || !boss.alive) return;
+    const p = Math.max(0, Math.min(1, 1 - (sh.phaseUntil - now - (FL2_NEXT_MS - FL2_HEAL_MS)) / FL2_HEAL_MS));
+    boss.hp = sh.healFrom + (sh.bossHp - sh.healFrom) * (1 - (1 - p) ** 3);
   }
 
   /** A boss at FL_BOSS.phase2 of its HP or less: PHASE 2 – its speed and cast speed up for the rest of the rush (a rule: in the step, deterministic). */

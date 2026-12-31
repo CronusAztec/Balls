@@ -142,7 +142,7 @@ export function flHouseVerdictIn(fr: Pick<FlFrame, "now" | "still">, view: Pick<
 export function flHouseCleared(view: Pick<FightLeagueView, "matchOver" | "finished" | "timeMs" | "show" | "settings" | "rules">): number {
   const { show } = view;
   if (!view.matchOver || view.finished) return 0;
-  const card = view.rules === "heavy" && show.kind === "series" ? 0 : view.settings.cardSec; // (fightLeague.ts `shortInterlude()`: no card)
+  const card = view.rules === "heavy" ? (show.kind === "series" ? 0 : 1) : view.settings.cardSec; // (whether the finale is the wait's last part: fightLeague.ts `cardMs()`)
   if (show.phase !== "card" && !(show.phase === "finale" && !(card > 0))) return 0;
   return share(1 - (show.phaseUntil - view.timeMs) / FL_HOUSE_FINISH.clear);
 }

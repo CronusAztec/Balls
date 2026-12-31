@@ -13,7 +13,7 @@ import { HouseWeapons } from "@/components/simulator/fightLeague/houseWeapons";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_FL_HOUSE_LABELS } from "@/components/simulator/fightLeague/house";
 import { FL_SOUND_SETS, NO_FL_CLIPS, resolveFlSound, type FlClipLookup } from "@/lib/audio/flSoundResolve";
-import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
+import { finderRequestOfSettings, modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { clipPacingDefaults, clipPacingFindSec, clipStartSettings } from "@/lib/clipPacing";
 import { endBannersOf } from "@/lib/crew/hudFlags";
 import { PROMPT_HIDDEN, assistantSettings, validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
@@ -52,6 +52,8 @@ import {
 } from "@/lib/physics/modes/fightLeague";
 import { flBannerSchedule } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER } from "@/lib/physics/modes/fightLeagueRoster";
+import { flEstimatedRunSec, flHpForLength } from "@/components/simulator/fightLeague/useFightLength";
+import { flLengthSeeds } from "@/lib/physics/modes/fightLeagueClip";
 import { flShowClipEstimateSec, type FlShowKind } from "@/lib/physics/modes/fightLeagueShow";
 import { flSettingsTableMarkdown, flUrlField } from "@/lib/physics/modes/fightLeagueDocs";
 import {
@@ -69,7 +71,7 @@ import {
 } from "@/lib/physics/modes/fightLeagueRules2";
 import { MODE_IDS } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
-import { createEngineForSettings } from "@/lib/simulation/finder";
+import { createEngineForSettings, simulateSeed } from "@/lib/simulation/finder";
 import { startSettings } from "@/lib/studioLooks";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
@@ -436,7 +438,7 @@ describe("the blows ring", () => {
 });
 
 describe("heavy rules: the lengths the page plans with", () => {
-  const show = (kind: FlShowKind, rules?: "classic" | "heavy", cardSec = 2.5) => flShowClipEstimateSec({ kind, bestOf: kind === "series" ? 3 : 1, bracketSize: 8, bossWaves: 5, cardSec, rules });
+  const show = (kind: FlShowKind, rules?: "classic" | "heavy", cardSec = 2.5, hp = 100) => flShowClipEstimateSec({ kind, bestOf: kind === "series" ? 3 : 1, bracketSize: 8, bossWaves: 5, cardSec, hp, rules });
 
   it("counts a show's launch, interludes and hold by its rules", () => {
     // the classic numbers, as they always were
@@ -445,17 +447,44 @@ describe("heavy rules: the lengths the page plans with", () => {
       expect(show("bracket", rules)).toBeCloseTo(7 * 18.5 + 6 * 3.3 + 4.2, 9);
       expect(show("boss", rules)).toBeCloseTo(5 * 18.5 + 4 * 3.3 + 4.2, 9);
     }
-    // a series has no card and 0.7 s from game to game, a bracket and a boss run keep the finale's time and their card
-    expect(show("series", "heavy")).toBeCloseTo(2.5 * 17.5 + 1.5 * 0.7 + 1.5, 9);
-    expect(show("series", "heavy", 9)).toBe(show("series", "heavy"));
-    expect(show("bracket", "heavy")).toBeCloseTo(7 * 17.5 + 6 * 3.3 + 1.5, 9);
-    expect(show("boss", "heavy")).toBeCloseTo(5 * 17.5 + 4 * 3.3 + 1.5, 9);
+    // no card between two matches, whatever the link's: 0.7 s from game to game of a series, 1.3 s in a bracket and a boss run; a fight
+    // lasts by its health
+    expect(show("series", "heavy")).toBeCloseTo(2.5 * (0.5 + 11.5) + 1.5 * 0.7 + 1.5, 9);
+    for (const kind of ["series", "bracket", "boss"] as const) expect(show(kind, "heavy", 9)).toBe(show(kind, "heavy"));
+    expect(show("bracket", "heavy")).toBeCloseTo(7 * (0.5 + 11.5) + 6 * 1.3 + 1.5, 9);
+    expect(show("boss", "heavy")).toBeCloseTo(5 * (0.5 + 5.5) + 4 * 1.3 + 1.5, 9);
+    expect(show("boss", "heavy", 2.5, 40)).toBeCloseTo(5 * (0.5 + 2.2) + 4 * 1.3 + 1.5, 9);
     expect([show("single"), show("single", "heavy")]).toEqual([0, 0]);
     // the panel and the page hand the rules over
     for (const file of ["Simulator.tsx", "sections/FightLeagueShowsSection.tsx"]) {
       const code = fs.readFileSync(path.join(process.cwd(), "src/components/simulator", file), "utf8");
       expect(/flShowClipEstimateSec\(\{[^}]*rules: \w+\.flRules/.test(code), file).toBe(true);
     }
+  });
+
+  it("says about as long as a bracket of sixteen and a boss run of ten really take", { timeout: 60_000 }, () => {
+    for (const [query, hp] of [["flM=bracket&flBr=16", 40], ["flM=boss&flBw=10&fl1=gerald", 40], ["flM=boss&flBw=10&fl1=gerald", 140]] as const) {
+      const s = read(`mode=fightLeague&flRu=heavy&r=12&flHp=${hp}&${query}`);
+      const request = finderRequestOfSettings(s, { width: 880, height: 495 }, 900);
+      const ends = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((seed) => simulateSeed(seed, request, 900_000) / 1000).sort((a, b) => a - b);
+      const said = flEstimatedRunSec(s) / ends[4];
+      expect(said, `${query} ${hp}: ${ends.join(" ")}`).toBeGreaterThan(0.65);
+      expect(said, `${query} ${hp}: ${ends.join(" ")}`).toBeLessThan(1.6);
+      expect(flEstimatedRunSec(s) + 1.5).toBeCloseTo(flShowClipEstimateSec({ kind: s.flMatch as FlShowKind, bestOf: 1, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: 2.5, hp, rules: "heavy" }), 9); // (the hold is counted once)
+    }
+  });
+
+  it("finds the health for a length on a show of many matches, and offers no length for one too long to play", { timeout: 120_000 }, async () => {
+    vi.stubGlobal("window", { setTimeout });
+    const s = read("mode=fightLeague&flRu=heavy&r=12&flHp=40&flM=bracket&flBr=16");
+    const found = await flHpForLength(s, 60, () => false);
+    expect(found!.hp).toBeLessThan(40);
+    expect(Math.abs(found!.sec - 60)).toBeLessThan(12);
+    expect(await flHpForLength(s, 60, () => true)).toBeNull();
+    const seeds = (query: string) => flLengthSeeds(read(`mode=fightLeague&${query}`)).length;
+    expect([seeds("flM=bracket&flBr=4"), seeds("flM=bracket&flBr=16"), seeds("flM=boss&flBw=40"), seeds("flM=bracket&flBr=64"), seeds("")]).toEqual([3, 3, 3, 0, 8]);
+    expect(await flHpForLength(read("mode=fightLeague&flRu=heavy&flM=bracket&flBr=64"), 60, () => false)).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("keeps the Find length measured on classic fights to classic fights", () => {

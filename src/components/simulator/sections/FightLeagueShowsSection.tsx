@@ -57,7 +57,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
   };
   const num = (field: "flBestOf" | "flBracketSize" | "flBossWaves" | "flBossHp" | "flBossHeal" | "flCardSec" | "flBoutCap" /* --- unlimited-sizes --- */) => (v: number) => update({ [field]: flPanelValue(field, v) } as Partial<SimulatorSettings>);
   // --- fight-panel --- the measured length (the panel's Fight length row) with the finale and the hold; the estimate until it is there
-  const estimate = kind === "single" ? 0 : lengthSec !== null ? lengthSec + flFinaleSecOf(s) + flWinHoldSecOf(s) : flShowClipEstimateSec({ kind, bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, rules: s.flRules /* --- heavy-rules --- */ });
+  const estimate = kind === "single" ? 0 : lengthSec !== null ? lengthSec + flFinaleSecOf(s) + flWinHoldSecOf(s) : flShowClipEstimateSec({ kind, bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, hp: s.flHp, rules: s.flRules /* --- heavy-rules --- */ });
   return (
     <div className="space-y-3" data-testid="fl-shows" data-fl-show-kind={kind}>
       <Searchable search={search} matches={matches} labelKey="flShows">
@@ -118,7 +118,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
           <Slider t={t} search={search} matches={matches} labelKey="flBossHeal" tipKey="flBossHealTip" value={s.flBossHeal} range={RANGES.flBossHeal} onChange={num("flBossHeal")} display={`${Math.round(100 * s.flBossHeal)}%`} />
         </>
       )}
-      {kind !== "single" && <Slider t={t} search={search} matches={matches} labelKey="flCardSec" tipKey="flCardSecTip" value={s.flCardSec} range={RANGES.flCardSec} onChange={num("flCardSec")} display={`${s.flCardSec}s`} />}
+      {kind !== "single" && s.flRules !== "heavy" /* --- heavy-rules --- (no card between two matches) */ && <Slider t={t} search={search} matches={matches} labelKey="flCardSec" tipKey="flCardSecTip" value={s.flCardSec} range={RANGES.flCardSec} onChange={num("flCardSec")} display={`${s.flCardSec}s`} />}
       {/* --- unlimited-sizes --- a bracket's and a boss rush's bout cap (45 s by default, the old FL_BOUT_CAP_SEC; 0 lifts it) */}
       {(kind === "bracket" || kind === "boss") && <Slider t={t} search={search} matches={matches} labelKey="flBoutCap" tipKey="flBoutCapTip" value={s.flBoutCap} range={RANGES.flBoutCap} onChange={num("flBoutCap")} display={s.flBoutCap > 0 ? `${s.flBoutCap}s` : t("flTimeCapOff")} />}
       {kind !== "single" && (

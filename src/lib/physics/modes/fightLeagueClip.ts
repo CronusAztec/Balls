@@ -51,12 +51,27 @@ export const FL_CLIP_OWN_TOLERANCE = { share: 0.15, minSec: 1.5 } as const;
 /** A show of more bouts than this is not measured: the page's estimate stands in. */
 export const FL_CLIP_PACE_BOUTS = 7;
 
+type PaceShow = { flMatch: FlMatch; flBestOf: number; flBracketSize: number; flBossWaves: number };
+/** The most matches a show plays (its rematches left out). */
+function showBouts(s: PaceShow): number {
+  const games = flBestOfGames(s.flBestOf);
+  return s.flMatch === "boss" ? s.flBossWaves : s.flMatch === "bracket" ? s.flBracketSize - 1 + games - 1 : games;
+}
 /** --- fight-panel --- The seeds a matchup's length is measured on: all of them for one match, five for a series, three for a short bracket or boss rush, none for a longer show. */
-export function flClipPaceSeeds(s: { flMatch: FlMatch; flBestOf: number; flBracketSize: number; flBossWaves: number }): readonly number[] {
+export function flClipPaceSeeds(s: PaceShow): readonly number[] {
   const kind = flShowKind({ match: s.flMatch, bestOf: s.flBestOf });
   if (kind === "single") return FL_CLIP_PACE_SEEDS;
-  const bouts = kind === "boss" ? s.flBossWaves : kind === "bracket" ? s.flBracketSize - 1 + flBestOfGames(s.flBestOf) - 1 : flBestOfGames(s.flBestOf);
-  return bouts > FL_CLIP_PACE_BOUTS ? [] : FL_CLIP_PACE_SEEDS.slice(0, kind === "series" ? 5 : 3);
+  return showBouts(s) > FL_CLIP_PACE_BOUTS ? [] : FL_CLIP_PACE_SEEDS.slice(0, kind === "series" ? 5 : 3);
+}
+/**
+ * --- fight-panel --- The panel's Fight length row looks further: a longer show is played on three seeds too (a bracket of sixteen
+ * takes a twentieth of a second a seed, and a boss falls to about its tenth challenger however many wait). Past FL_LENGTH_BOUTS matches of a
+ * bracket or a series there are none: the row has the estimate, and no length to choose.
+ */
+export const FL_LENGTH_BOUTS = 31;
+export function flLengthSeeds(s: PaceShow): readonly number[] {
+  const seeds = flClipPaceSeeds(s);
+  return seeds.length === 0 && (s.flMatch === "boss" || showBouts(s) <= FL_LENGTH_BOUTS) ? FL_CLIP_PACE_SEEDS.slice(0, 3) : seeds;
 }
 /** A measured pace this close to the target keeps the HP as it is (no restart for a nudge). */
 export const FL_CLIP_PACE_SLACK = 0.04;

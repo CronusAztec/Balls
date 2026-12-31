@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { simulateSeed } from "@/lib/simulation/finder";
-import { flClipPaceSeeds, flMedianSec, flPacedHp } from "@/lib/physics/modes/fightLeagueClip";
+import { flLengthSeeds, flMedianSec, flPacedHp } from "@/lib/physics/modes/fightLeagueClip";
 import { flFinaleSecOf, flShowKind, flWinHoldSecOf } from "@/lib/physics/modes/fightLeague";
 import { flShowClipEstimateSec } from "@/lib/physics/modes/fightLeagueShow";
 import { flClipBridge, flOwnClipSec } from "./makeClip";
@@ -12,12 +12,14 @@ import { flClipBridge, flOwnClipSec } from "./makeClip";
 /*
  * --- fight-panel --- How long a fight of the page's matchup lasts, for the panel's Fight length row: the median of a few seeds
  * run headless, one seed a turn while the browser is idle, a moment after the last change (`paused`: not while the page
- * records). A show too long for that (a bracket of sixteen) gives the page's estimate. `paceTo()` finds the health that brings
- * the length to a target, off the run on the stage; its new health then starts another.
+ * records). A show too long for that (a bracket of more than 32) gives the page's estimate, and its length is not for choosing (`fixed`).
+ * `paceTo()` finds the health that brings the length to a target, off the run on the stage; its new health then starts another.
  */
 
 const WORLD = { width: 880, height: 495 };
+/** A run is followed this long: one match, and a show of many. */
 const MAX_SEC = 240;
+const MAX_SHOW_SEC = 900;
 /** How often a target is measured again before its health is taken: the length grows with the health, but not in a straight line. */
 const PACE_ROUNDS = 3;
 
@@ -27,17 +29,47 @@ function whenIdle(run: () => void) {
   else window.setTimeout(run, 0);
 }
 
-/** The median length (s) over the seeds of `flClipPaceSeeds()`, one seed a turn; null once `stale()` says so, or when no seed ends. */
-async function measure(settings: SimulatorSettings, stale: () => boolean): Promise<number | null> {
-  const request = finderRequestOfSettings(settings, WORLD, MAX_SEC);
+/** Everything but one match plays on for MAX_SHOW_SEC. */
+const maxSecOf = (s: SimulatorSettings) => (flShowKind({ match: s.flMatch, bestOf: s.flBestOf }) === "single" ? MAX_SEC : MAX_SHOW_SEC);
+
+/** The median length (s) over the seeds of `flLengthSeeds()`, one seed a turn; null once `stale()` says so, or when no seed ends (`cut`: a run that does not end counts as long as it was followed). */
+async function measure(settings: SimulatorSettings, stale: () => boolean, cut = false): Promise<number | null> {
+  const maxSec = maxSecOf(settings);
+  const request = finderRequestOfSettings(settings, WORLD, maxSec);
   const ends: number[] = [];
-  for (const seed of flClipPaceSeeds(settings)) {
+  for (const seed of flLengthSeeds(settings)) {
     await new Promise<void>((resolve) => whenIdle(resolve));
     if (stale()) return null;
-    const ms = simulateSeed(seed, request, 1000 * MAX_SEC);
-    if (ms < 1000 * MAX_SEC) ends.push(ms / 1000);
+    const ms = simulateSeed(seed, request, 1000 * maxSec);
+    if (cut || ms < 1000 * maxSec) ends.push(ms / 1000);
   }
   return flMedianSec(ends);
+}
+
+/** The estimate of a show too long to measure, as long as its run (the finale and the hold are the clip's: flClipSecFor()). */
+export function flEstimatedRunSec(s: SimulatorSettings): number {
+  const clipSec = flShowClipEstimateSec({ kind: flShowKind({ match: s.flMatch, bestOf: s.flBestOf }), bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, hp: s.flHp, rules: s.flRules });
+  return Math.max(0, clipSec - flFinaleSecOf(s) - flWinHoldSecOf(s));
+}
+
+/**
+ * The health (within PACE_ROUNDS tries) whose measured length is nearest to `targetSec`, and that length; null once `stale()` says
+ * so, or when no length could be measured.
+ */
+export async function flHpForLength(start: SimulatorSettings, targetSec: number, stale: () => boolean): Promise<{ hp: number; sec: number } | null> {
+  let s = start;
+  let best: { hp: number; sec: number } | null = null;
+  for (let round = 0; round <= PACE_ROUNDS; round++) {
+    const sec = await measure(s, stale, true);
+    if (stale()) return null;
+    if (sec === null) break;
+    const off = Math.abs(sec - targetSec);
+    if (sec < maxSecOf(s) && (!best || off < Math.abs(best.sec - targetSec))) best = { hp: s.flHp, sec };
+    const hp = flPacedHp(s.flHp, sec, targetSec, s.flRules);
+    if (off < 0.5 || hp === s.flHp) break;
+    s = { ...s, flHp: hp };
+  }
+  return best;
 }
 
 /** The settings that only change how a fight looks and sounds. */
@@ -64,6 +96,8 @@ export interface FightLength {
   target: number | null;
   /** A measurement is on its way. */
   busy: boolean;
+  /** The show is too long to measure: `sec` is the estimate, and no other length can be asked for. */
+  fixed: boolean;
   /** Writes the health that brings the length to about `targetSec`, and a clip length for it where the page's is too short. The last call wins. */
   paceTo: (targetSec: number) => void;
 }
@@ -82,8 +116,8 @@ export function useFightLength(settings: SimulatorSettings, update: (patch: Part
     let gone = false;
     const id = window.setTimeout(() => {
       const s = latest.current.settings;
-      if (flClipPaceSeeds(s).length === 0) {
-        setMeasured({ key, sec: flShowClipEstimateSec({ kind: flShowKind({ match: s.flMatch, bestOf: s.flBestOf }), bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, rules: s.flRules }) });
+      if (flLengthSeeds(s).length === 0) {
+        setMeasured({ key, sec: flEstimatedRunSec(s) });
         return;
       }
       void measure(s, () => gone).then((sec) => {
@@ -103,19 +137,9 @@ export function useFightLength(settings: SimulatorSettings, update: (patch: Part
       const stale = () => calls.current !== call || latest.current.key !== start.key || (latest.current.paused && !start.paused);
       setTarget(targetSec);
       void (async () => {
-        let s = start.settings;
-        let best = { hp: s.flHp, sec: 0, off: Infinity };
-        for (let round = 0; round <= PACE_ROUNDS; round++) {
-          const sec = await measure(s, stale);
-          if (stale() || sec === null) break;
-          const off = Math.abs(sec - targetSec);
-          if (off < best.off) best = { hp: s.flHp, sec, off };
-          const hp = flPacedHp(s.flHp, sec, targetSec, s.flRules);
-          if (off < 0.5 || hp === s.flHp) break;
-          s = { ...s, flHp: hp };
-        }
+        const best = await flHpForLength(start.settings, targetSec, stale);
         if (calls.current === call) setTarget(null);
-        if (stale() || best.off === Infinity) return;
+        if (!best) return;
         const now = latest.current.settings;
         const next = { ...now, flHp: best.hp };
         setMeasured({ key: fightLengthKey(next), sec: best.sec }); // (as measured above: the row says it at once)
@@ -126,5 +150,5 @@ export function useFightLength(settings: SimulatorSettings, update: (patch: Part
     },
     [update],
   );
-  return { sec: measured?.sec ?? null, target, busy: measured?.key !== key || target !== null, paceTo };
+  return { sec: measured?.sec ?? null, target, busy: measured?.key !== key || target !== null, fixed: flLengthSeeds(settings).length === 0, paceTo };
 }
