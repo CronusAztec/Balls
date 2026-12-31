@@ -15,6 +15,7 @@ import { DEFAULT_FL_HOUSE_LABELS } from "@/components/simulator/fightLeague/hous
 import { FL_SOUND_SETS, NO_FL_CLIPS, resolveFlSound, type FlClipLookup } from "@/lib/audio/flSoundResolve";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { clipPacingDefaults, clipPacingFindSec, clipStartSettings } from "@/lib/clipPacing";
+import { endBannersOf } from "@/lib/crew/hudFlags";
 import { PROMPT_HIDDEN, assistantSettings, validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
 import {
   DEFAULT_FIGHT_LEAGUE_SETTINGS,
@@ -647,6 +648,12 @@ describe("the struck sound set, the start look and the words", () => {
     expect(settingsFromSearchParams(link)).toEqual(start);
     // a bare link stays the fight it was
     expect(settingsFromSearchParams(new URLSearchParams("mode=fightLeague"))).toEqual(base);
+  });
+
+  it("tells the crew what the end of a fight shows: the line over the health left in the house look, the old card elsewhere", () => {
+    const words = (settings: SimulatorSettings) => endBannersOf(settings).map((b) => b.words);
+    expect(words(startSettings("fightLeague"))).toEqual(["a line naming the one left standing, with the health left as a big number"]);
+    expect(words(defaultSettings("fightLeague"))).toEqual(["KO!, then the champion's banner and card"]);
   });
 
   it("hands the head its words with the names' places still in, in every language", () => {

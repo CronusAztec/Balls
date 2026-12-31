@@ -5157,9 +5157,9 @@
         "1": "Pick a ready-made smash, from one ball and a paddle to a new ball for every brick."
       },
       "fightLeague": {
-        "1": "Pick a ready-made matchup, and it sets the fighters and the kind of match.",
-        "2": "Choose a one-on-one duel, a team fight or a bracket that runs until one champion is left.",
-        "3": "Choose each slot's fighter from the divisions, or leave a slot to chance."
+        "1": "Choose who fights whom, or leave a side to chance.",
+        "2": "Under the heavy rules a hurt fighter's weapon grows and hits harder, so the loser can still turn it.",
+        "3": "Choose about how many seconds the fight lasts, and the health follows."
       },
       "battle": {
         "1": "How many squares fight, each on its own team and sized to fill the arena.",

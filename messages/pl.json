@@ -5157,9 +5157,9 @@
         "1": "Wybierz gotowe rozbijanie, od jednej piłki z paletką po nową piłkę za każdą cegłę."
       },
       "fightLeague": {
-        "1": "Wybierz gotowy pojedynek, a on ustawi zawodników i rodzaj meczu.",
-        "2": "Wybierz pojedynek jeden na jeden, walkę drużyn albo drabinkę, która trwa, aż zostanie jeden mistrz.",
-        "3": "Wybierz zawodnika do każdego slotu spośród dywizji albo zostaw slot losowi."
+        "1": "Wybierz, kto z kim walczy, albo zostaw jedną stronę losowi.",
+        "2": "Na ciężkich zasadach broń rannego rośnie i bije mocniej, więc przegrywający może jeszcze odwrócić walkę.",
+        "3": "Wybierz, ile mniej więcej sekund ma trwać walka, a zdrowie się dopasuje."
       },
       "battle": {
         "1": "Ile kwadratów walczy, każdy jako osobna drużyna, w rozmiarze dobranym do areny.",

@@ -5157,9 +5157,9 @@
         "1": "Elige una demolición lista, desde una bola con pala hasta una bola nueva por cada ladrillo."
       },
       "fightLeague": {
-        "1": "Elige un enfrentamiento listo, con sus luchadores y su tipo de combate.",
-        "2": "Elige un duelo uno contra uno, una pelea por equipos o un cuadro que sigue hasta que queda un campeón.",
-        "3": "Elige el luchador de cada hueco entre las divisiones, o deja uno al azar."
+        "1": "Elige quién pelea contra quién, o deja un lado al azar.",
+        "2": "Con las reglas pesadas, el arma del herido crece y pega más fuerte: quien va perdiendo aún puede darle la vuelta.",
+        "3": "Elige cuántos segundos dura más o menos la pelea, y la vida se ajusta."
       },
       "battle": {
         "1": "Cuántos cuadrados luchan, cada uno en su equipo y con el tamaño justo para llenar la arena.",

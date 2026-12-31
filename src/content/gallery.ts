@@ -566,19 +566,19 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Casi dos mil orbes rebotan cada uno en su sitio. Las olas salen de una esquina hasta que todos aterrizan a la vez.",
     },
   },
-  // --- gallery-every-mode --- seed 2: the run ends at 17 s of its 25 s clip in the 800 × 450 world (17 s in a phone's 450 × 450)
+  // --- gallery-every-mode --- (--- heavy-rules ---) the start look's fight in the round arena, in the house look. Seed 19: Thor is 33
+  // points of health behind until 10.8 s, then lands two blows of 23 %; the last one at 11.7 s of the 25 s clip in both worlds
   {
     id: "thunder-duel",
     mode: "fightLeague",
-    // (E2 review: the lilac stage and its neon floor, the drawing only, never the fight: the noir stage's picture was 94% black)
-    query: "mode=fightLeague&glow=1&dur=25&flSt=lilac&flAs=neon&seed=2",
-    previewAt: 9.5,
-    camera: { y: 0.45, zoom: 1.3 },
+    query: "mode=fightLeague&r=12&rwalls=0&cc=%23e9e7e0&bc=%23ff5a36&bc2=%236b93ff&lc=%23e9e7e0&dur=25&theme=plate&bg1=%230b0b0d&bg2=%230b0b0d&trc=%23ff5a36%2C%23ff5a36&flA=circle&flSnd=struck&flRu=heavy&flOd=0&flHp=140&hk=1&seed=19",
+    previewAt: 11.2,
+    camera: { y: 0.475, zoom: 1.14 },
     name: { en: "Thunder Duel", pl: "Pojedynek gromów", es: "Duelo del trueno" },
     description: {
-      en: "Thor and Loki duel as balls on a lilac stage, each with his own weapon. The clip ends on the knockout.",
-      pl: "Thor i Loki walczą jako piłki na liliowej scenie, każdy własną bronią. Klip kończy się nokautem.",
-      es: "Thor y Loki se enfrentan como bolas en un escenario lila, cada uno con su arma. El clip termina con el KO.",
+      en: "Thor and Loki duel as balls in a round arena. The more a fighter is hurt, the bigger his weapon grows.",
+      pl: "Thor i Loki walczą jako piłki na okrągłej arenie. Im bardziej ranny wojownik, tym większa jego broń.",
+      es: "Thor y Loki se enfrentan como bolas en una arena redonda. Cuanto más herido está uno, más crece su arma.",
     },
   },
   // --- gallery-every-mode --- seed 1: the run ends at 8.2 s of its 12 s clip in the 800 × 450 world (8 s in a phone's 450 × 450)

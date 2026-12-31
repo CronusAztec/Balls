@@ -575,7 +575,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // Capture the Flag's Challenge looks and the Countdown card
     "fightLeague/start": 14.5, // --- heavy-rules --- (0; 26) the heavy duel at 140 health (the classic link base's 17 before)
     "fightLeague/card": 14.5, // (0; 26) the start look's run under the card's glow
-    "fightLeague/thunder-duel": 17, // (0; 22) its 25 s clip, stage and arena style are the picture's
+    "fightLeague/thunder-duel": 12.5, // --- heavy-rules --- (0; 24) the heavy duel in the round arena, over sooner than in the square one
     "songRing/start": 21, // (0; 22)
     "songRing/aurora-song": 21, // (0; 22)
     "sandPlate/start": 17.8, // eight notes of 2 s and the hold: 17.8 s on every seed (30 s: "always lasts exactly 17.8s")

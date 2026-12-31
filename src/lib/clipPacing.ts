@@ -479,6 +479,11 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
       run: { flRules: "heavy", flFighterA: "thor", flFighterB: "loki", flMatch: "1v1", flBestOf: 1, flHp: 140, ballRadius: 12, flTimeCap: 90, flArena: "square", flSeek: 1.1, flSuddenDeath: true, flSpeedA: 1, flSpeedB: 1, flDamageA: 1, flDamageB: 1, flAttackA: 1, flAttackB: 1, flCastA: 1, flCastB: 1 },
       sec: 14.5,
     }, // (26 of 80; 30 s: 0) KO at 9.2–17.1 s, median 13.5 s
+    {
+      look: "thunder-duel",
+      run: { flRules: "heavy", flFighterA: "thor", flFighterB: "loki", flMatch: "1v1", flBestOf: 1, flHp: 140, ballRadius: 12, flTimeCap: 90, flArena: "circle", flSeek: 1.1, flSuddenDeath: true, flSpeedA: 1, flSpeedB: 1, flDamageA: 1, flDamageB: 1, flAttackA: 1, flAttackB: 1, flCastA: 1, flCastB: 1 },
+      sec: 12.5,
+    }, // (24 of 80; 30 s: 0) the round arena: KO at 9.3–14.2 s, median 11.9 s
   ],
   // Song Ring's link base (its start look, card and Aurora Song): the tune, the lap, the speed, the balls and the help (the live
   // notes are its sound alone)
