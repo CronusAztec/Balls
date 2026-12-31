@@ -172,7 +172,9 @@ describe("the one predicate: does this run want the house look?", () => {
       const said = `${route.kind} ${route.mode} ${route.look}`;
       expect(isHouseLook(route.settings), said).toBe(settingsToSearchParams(route.settings).get("theme") === HOUSE_THEME_ID);
       if (route.kind === "start") expect(isHouseLook(route.settings), said).toBe(true); // (every mode starts in it)
-      if (route.kind === "gallery" || route.kind === "lab-game") expect(isHouseLook(route.settings), said).toBe(false); // (saved looks keep their own)
+      // (saved looks keep their own; --- heavy-rules --- the one gallery look made of the start look's fight is in its look too)
+      const ofStart = route.kind === "gallery" && route.mode === "fightLeague" && route.look === "thunder-duel";
+      if (route.kind === "gallery" || route.kind === "lab-game") expect(isHouseLook(route.settings), said).toBe(ofStart);
     }
     // every other theme's link
     for (const theme of THEMES) {

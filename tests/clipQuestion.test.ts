@@ -58,7 +58,8 @@ describe("where the question is on", () => {
       delete saved.clipHook; // (a preset or a project file saved in the house look before the question)
       expect(presetToSettings(saved as Partial<SimulatorSettings>).clipHook, mode).toBe(false);
     }
-    for (const look of GALLERY) expect(read(look.query).clipHook, look.id).toBe(false);
+    // (--- heavy-rules --- the one gallery look made since, of the start look's own fight, asks as that does)
+    for (const look of GALLERY) expect(read(look.query).clipHook, look.id).toBe(look.mode === "fightLeague" && look.id === "thunder-duel");
   });
 
   it("changes no run: the engine's request for the start look is the same with it and without it", () => {
