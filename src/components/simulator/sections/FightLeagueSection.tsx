@@ -10,7 +10,7 @@ import { FL_ARENAS, FL_MATCHES, FL_RULES, FL_RANDOM, flPanelValue, type FlArena,
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, customFightersVersion, fightersOf, subscribeCustomFighters } from "@/lib/physics/modes/fightLeagueRoster";
 // --- fl-overhaul --- (Stage 2) the fighter picker, its random tokens and the list view behind a toggle
 import FighterPicker from "./FighterPicker";
-import { FL_LENGTHS, flMatchPatch, flPresetRowPatch, flRulesPatch, flSides, flSwapPatch } from "./fightLeaguePanel"; // --- fight-panel ---
+import { FL_LENGTHS, flKeyIdle, flMatchPatch, flPresetRowPatch, flRulesPatch, flSides, flSwapPatch } from "./fightLeaguePanel"; // --- fight-panel ---
 import { useFightLength } from "../fightLeague/useFightLength";
 import FightLeagueClipRow, { FIGHT_LEAGUE_CLIP_KEYS } from "./FightLeagueClipRow";
 import { isHouseLook } from "@/lib/clipLook";
@@ -170,6 +170,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
   // --- fight-panel --- the fight's measured length among the ones to choose, and what the house look leaves out
   const [more, setMore] = useState(false);
   const house = isHouseLook(s);
+  const idle = (key: string) => flKeyIdle(key, { house, rules: s.flRules, sound: s.flSound }); // (a switch the rules or the sounds leave no part in: its value stays)
   const length = useFightLength(s, update, recording);
   const measured = length.sec === null ? null : Math.round(length.sec);
   const lengths = measured === null ? [null, ...FL_LENGTHS] : [...new Set([measured, ...FL_LENGTHS])].sort((a, b) => a - b);
@@ -178,7 +179,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       <Searchable search={search} matches={matches} labelKey="flFighters">
         <FighterCells t={t} settings={s} update={update} />
       </Searchable>
-      <FightLeagueClipRow t={t} search={search} matches={matches} settings={s} update={update} off={clipOff} />
+      <FightLeagueClipRow t={t} search={search} matches={matches} settings={s} update={update} off={clipOff || length.target !== null} />
       <Searchable search={search} matches={matches} labelKey="flFormat">
         <FormatButtons t={t} settings={s} update={update} />
       </Searchable>
@@ -192,7 +193,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
             id="fl-length"
             label={t("flFightLength")}
             tip={t("flFightLengthTip")}
-            value={length.sec === null ? "" : String(Math.round(length.sec))}
+            value={String(length.target ?? measured ?? "")}
             onChange={(v) => length.paceTo(Number(v))}
             options={lengths.map((sec) => [String(sec ?? ""), sec === null ? "…" : t("flAboutSec", { sec })])}
             busy={length.busy}
@@ -360,13 +361,15 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
               <Tooltip text={t("flSpectacleTip")} />
             </p>
           </Searchable>
-          <Searchable search={search} matches={matches} labelKey="flSlowMo">
-            {/* --- slow-motion --- (the finale plays only while the master switch is on too: off, the card comes at once, and the
-                note says so: --- review fix --- not "plays in real time", since none of the finale plays) */}
-            <Overridden on={s.flSlowMo && !s.slowMotion} note={<SlowMotionOffNote settings={s} testId="fl-slow-motion-off" messageKey="koOffNote" />}>
-              <Toggle t={t} labelKey="flSlowMo" tipKey="flSlowMoTip" value={s.flSlowMo} onChange={(v) => update({ flSlowMo: v })} caseStyle="title" />
-            </Overridden>
-          </Searchable>
+          {!idle("flSlowMo") && (
+            <Searchable search={search} matches={matches} labelKey="flSlowMo">
+              {/* --- slow-motion --- (the finale plays only while the master switch is on too: off, the card comes at once, and the
+                  note says so: --- review fix --- not "plays in real time", since none of the finale plays) */}
+              <Overridden on={s.flSlowMo && !s.slowMotion} note={<SlowMotionOffNote settings={s} testId="fl-slow-motion-off" messageKey="koOffNote" />}>
+                <Toggle t={t} labelKey="flSlowMo" tipKey="flSlowMoTip" value={s.flSlowMo} onChange={(v) => update({ flSlowMo: v })} caseStyle="title" />
+              </Overridden>
+            </Searchable>
+          )}
           <Searchable search={search} matches={matches} labelKey="flImpact">
             <Toggle t={t} labelKey="flImpact" tipKey="flImpactTip" value={s.flImpact} onChange={(v) => update({ flImpact: v })} caseStyle="title" />
           </Searchable>
@@ -435,9 +438,11 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
               <Tooltip text={t("flSoundGroupTip")} />
             </p>
           </Searchable>
-          <Searchable search={search} matches={matches} labelKey="flAnnouncer">
-            <Toggle t={t} labelKey="flAnnouncer" tipKey="flAnnouncerTip" value={s.flAnnouncer} onChange={(v) => update({ flAnnouncer: v })} caseStyle="title" />
-          </Searchable>
+          {!idle("flAnnouncer") && (
+            <Searchable search={search} matches={matches} labelKey="flAnnouncer">
+              <Toggle t={t} labelKey="flAnnouncer" tipKey="flAnnouncerTip" value={s.flAnnouncer} onChange={(v) => update({ flAnnouncer: v })} caseStyle="title" />
+            </Searchable>
+          )}
           <Searchable search={search} matches={matches} labelKey="flCustomSounds">
             <Toggle t={t} labelKey="flCustomSounds" tipKey="flCustomSoundsTip" value={s.flCustomSounds} onChange={(v) => update({ flCustomSounds: v })} caseStyle="title" />
           </Searchable>

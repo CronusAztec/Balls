@@ -4,6 +4,8 @@
  *  - **The speed readout** (bottom left of the square the recorder crops to, so exports have it): the fastest ball's
  *    speed in px/s, shown short (12.3K, 4.5M, 1e21) while a Bounciness grows the rebounds or any value is past its
  *    slider – the number the owner wants to watch climb "so fast it can break the web app".
+ *    A fight in the house look shows none (--- fight-panel ---): its Fight length row writes health past the slider by itself,
+ *    and a fight is not about speed.
  *  - **Numbers overflowed ×n**: a ball's numbers ran past the float range (±1.8e308) and it was put back at the centre –
  *    the run did break, and says so.
  *  - `data-uncap-*` attributes mirror them for tools and the smoke test: `uncapSpeed` (px/s, the fastest ball),
@@ -40,7 +42,18 @@ export interface UncapInfo {
   rescued: number;
   /** Whether the readouts show (a Bounciness is on or any value is past its slider). */
   show: boolean;
+  /** --- fight-panel --- The overflow line alone, no speed. */
+  noSpeed?: boolean;
 }
+
+/** --- fight-panel --- Sets what shows of a run past its sliders (`on`), whose `rescued` is noted already: both lines, or in a fight of the house look (`fight`) the overflow alone. */
+export function showUncap(info: UncapInfo, on: boolean, fight: boolean): void {
+  info.noSpeed = fight;
+  info.show = on && (!fight || info.rescued > 0);
+}
+
+/** --- fight-panel --- How many lines show, for the watermark badge's way round them (liveMarkHud.ts). */
+export const uncapLines = (info: UncapInfo): number => (info.show ? (info.rescued > 0 ? 1 : 0) + (info.noSpeed ? 0 : 1) : 0);
 
 /**
  * Rings drawn at most per frame: past it every k-th ring is drawn (and the outermost) – thousands of rings packed tighter
@@ -72,7 +85,7 @@ export function drawUncapHud(ctx: CanvasRenderingContext2D, info: UncapInfo, lab
   if (!info.show) return;
   const badges: { text: string; color: string }[] = [];
   if (info.rescued > 0) badges.push({ text: labels.overflow(formatCompact(info.rescued)), color: OVERFLOW_COLOR });
-  badges.push({ text: labels.speed(localDecimals(formatCompact(Math.round(info.speed)), headOpen()?.locale) /* --- plate-redesign --- (the frame's decimal mark) */), color: CLIP.bone });
+  if (!info.noSpeed) badges.push({ text: labels.speed(localDecimals(formatCompact(Math.round(info.speed)), headOpen()?.locale) /* --- plate-redesign --- (the frame's decimal mark) */), color: CLIP.bone });
   ctx.save();
   const fs = Math.max(11, 0.032 * side);
   const pad = 0.025 * side;

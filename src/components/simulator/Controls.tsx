@@ -135,7 +135,7 @@ import { StageModeContext, StageNotesContext } from "./studio/StageStrip"; // --
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
 import { modePaletteWords } from "@/lib/modeSearch"; // --- mode-search --- the palette finds a mode by the words the picker does, its shelf's among them
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
-import { MODE_BLOCK_KEYS, houseHides, searchKeyShown, sectionKeyShown, settingMatches, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
+import { MODE_BLOCK_KEYS, fightHides, searchKeyShown, sectionKeyShown, settingMatches, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
 // --- panel-basics --- the starter block, the named rows of the Recording group, the undo history, the last address
 import FoldRow from "./studio/FoldRow";
 import LooksRow from "./studio/LooksRow"; // --- studio-looks ---
@@ -414,7 +414,7 @@ const foldRowOf = (key: string): FoldRowId | null => (Object.keys(FOLD_ROWS) as 
  */
 export function paletteKeyGroups(p: PanelShown, sectionIds: readonly ControlSection[], project: boolean): { section: StudioSection; keys: readonly string[] }[] {
   const multipliers = showsMultipliersSection(p.mode, p.glassGates);
-  const groups: { section: StudioSection; keys: readonly string[] }[] = [{ section: "mode", keys: (MODE_BLOCK_KEYS[p.mode] ?? []).filter((key) => !houseHides(key, p)) /* --- fight-panel --- */ }];
+  const groups: { section: StudioSection; keys: readonly string[] }[] = [{ section: "mode", keys: (MODE_BLOCK_KEYS[p.mode] ?? []).filter((key) => !fightHides(key, p)) /* --- fight-panel --- */ }];
   for (const id of sectionIds) groups.push({ section: id, keys: SECTION_KEYS[id].filter((key) => sectionKeyShown(key, p, multipliers)) });
   if (project) groups.push({ section: "presets", keys: PROJECT_KEYS });
   return groups;
@@ -1907,6 +1907,8 @@ export default function Controls(props: ControlsProps) {
     bot: !!props.bot,
     clipCheck: !!props.clipCheck, // --- clip-check ---
     houseLook: isHouseLook(s), // --- plate-redesign --- (the clip's question in the place of the loop HUD)
+    flRules: s.flRules, // --- fight-panel ---
+    flSound: s.flSound,
   };
   const paletteState = JSON.stringify(paletteShown);
   const paletteEntries = useMemo<PaletteEntry[]>(() => {

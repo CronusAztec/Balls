@@ -13,7 +13,7 @@ import { flDeal } from "./fightLeaguePanel";
 /*
  * --- fight-panel --- The Fight League block's two presses, side by side: "Surprise me" deals fighters for the format on the
  * page, and "Make me a clip", the block's one solid button, finds a good run of the fight as it stands and sets the clip to the
- * whole of it. It asks the page through `flClipBridge` (fightLeague/makeClip.ts), changes no other setting and writes no title or
+ * whole of it (the page takes both back once it plays another run). It asks the page through `flClipBridge` (fightLeague/makeClip.ts), changes no other setting and writes no title or
  * caption. Its state is on the row for the smoke suite (data-fl-clip-state, data-fl-clip-plan, data-fl-clip-sec).
  */
 
@@ -26,16 +26,17 @@ interface Props {
   matches: Matcher;
   settings: SimulatorSettings;
   update: (patch: Partial<SimulatorSettings>) => void;
-  /** The page records, plays a batch or a race: no clip can be made now. */
+  /** The page records, plays a batch or a race, or the fight's length is being changed: no clip can be made now. */
   off: boolean;
 }
 
 export default function FightLeagueClipRow({ t, search, matches, settings: s, update, off }: Props) {
   const status = useSyncExternalStore(flClipBridge.subscribe, flClipBridge.getStatus, flClipBridge.getServerStatus);
   const busy = status.state === "measuring" || status.state === "searching";
-  // the found clip is this fight's only while the fight is the one it was found for
-  const made = status.state === "found" && status.key === fightLengthKey(s);
-  const line = made && status.recordingSec !== null ? t("flClipFound", { sec: status.recordingSec }) : status.state === "missed" ? t("flClipMissed") : "";
+  const made = status.clip !== null;
+  // nothing found: said of the fight that was searched, until the page holds another one
+  const missed = status.state === "missed" && status.key === fightLengthKey(s);
+  const line = missed ? t("flClipMissed") : status.clip && !busy ? t("flClipFound", { sec: status.clip.recordingSec }) : "";
   return (
     <div className="space-y-2" data-testid="fl-clip-block" data-fl-clip-state={status.state} data-fl-clip-plan={status.plan ? flClipPlanAttr(status.plan) : ""} data-fl-clip-ko={status.koFraction !== null ? status.koFraction.toFixed(3) : ""} data-fl-clip-sec={status.recordingSec ?? ""}>
       <div className="flex flex-wrap gap-2">

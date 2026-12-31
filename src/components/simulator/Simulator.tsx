@@ -202,7 +202,7 @@ import { flShowKind } from "@/lib/physics/modes/fightLeague"; // (Stage 5) the s
 // --- fl-overhaul --- (Stage 6) Make a clip
 import { flClipKoFraction, flClipRecordingSec, planFlClip, type FlClipPlan } from "@/lib/physics/modes/fightLeagueClip";
 import { flShowClipEstimateSec } from "@/lib/physics/modes/fightLeagueShow";
-import { flClipBridge, measureFlKoSec } from "./fightLeague/makeClip";
+import { flClipBridge, flClipGone, flOwnClipSec, measureFlKoSec } from "./fightLeague/makeClip";
 import { fightLengthKey } from "./fightLeague/useFightLength"; // --- fight-panel ---
 // --- end fl-overhaul ---
 import { LC_HUD_BAND, landClaimClipSec, landClaimSettingsOf } from "@/lib/physics/modes/landClaim"; // --- land-claim --- (--- low-findings-2 --- LC_HUD_BAND: the loop HUD stacks under it)
@@ -4274,7 +4274,7 @@ export default function Simulator() {
     // clip's start clip (--- make-clip-start ---), or Make a clip's plan with its answer (--- fl-overhaul --- Stage 6), in one pure place
     const search = pageFinderSearch({ outcome: finderOutcome, targetSec: findDuration, toleranceSec: findTolerance, escapeAtSec: findEscapeAt, team: findWinnerTeam, count: findCount, bpm: settings.bpm }, flClip, made);
     // --- fl-overhaul --- (Stage 6) Make a clip searches its own plan through this same search and its strip
-    if (flClip) flClipBridge.setStatus({ state: "searching", plan: flClip });
+    if (flClip) flClipBridge.setStatus({ state: "searching", plan: flClip, key: fightLengthKey(settings) /* --- fight-panel --- */ });
     // --- end fl-overhaul ---
     setSearchOutcome(flClip ? (flClip.outcome?.kind ?? "duration") : made ? (made.outcome ?? "duration") : (finderOutcome ?? "duration"));
     // --- settled-world --- (1.21.1) a phone turned on its side during the search changes the world under it: the search starts
@@ -4308,7 +4308,7 @@ export default function Simulator() {
       finderAbortRef.current = null;
       setIsSearching(false);
     }
-    if (flClip && (controller.signal.aborted || !result.found)) flClipBridge.setStatus({ state: controller.signal.aborted ? "idle" : "missed", plan: flClip }); // --- fl-overhaul --- (Stage 6)
+    if (flClip && (controller.signal.aborted || !result.found)) flClipBridge.setStatus({ state: controller.signal.aborted ? "idle" : "missed", plan: flClip, key: fightLengthKey(settings) /* --- fight-panel --- */ }); // --- fl-overhaul --- (Stage 6)
     if (controller.signal.aborted) return null;
     setSearchResult(result);
     if (result.found) {
@@ -4398,7 +4398,9 @@ export default function Simulator() {
       if (flClip && settings.mode === "fightLeague") {
         const recordingSec = flClipRecordingSec(flClip, result.duration, flFinaleSecOf(settings), flWinHoldSecOf(settings));
         update({ recordingDuration: recordingSec });
-        flClipBridge.setStatus({ state: "found", plan: flClip, recordingSec, koFraction: flClipKoFraction(flClip, result.duration, recordingSec), seed: result.seed, key: fightLengthKey(settings) });
+        const ownSec = flOwnClipSec(flClipBridge.getStatus().clip, settings.recordingDuration);
+        flClipBridge.setStatus({ state: "found", plan: flClip, recordingSec, koFraction: flClipKoFraction(flClip, result.duration, recordingSec), clip: { seed: result.seed, key: fightLengthKey(settings), recordingSec, ownSec } });
+        setPinnedSeed(engine.getPinnedSeed()); // (read at once: the clip is on the page while its seed is)
       }
       // --- end fl-overhaul ---
     }
@@ -4465,7 +4467,7 @@ export default function Simulator() {
   // --- fl-overhaul --- (Stage 6) Make me a clip: the Fight League block asks (a length and a story); the page measures the matchup's
   // pace (FL_CLIP_PACE_SEEDS headless runs), plans the clip, paces the HP to it when needed (a restart: the search waits for the
   // new settings) and searches it with runFinderWith()
-  const [flClipPending, setFlClipPending] = useState<FlClipPlan | null>(null);
+  const [flClipPending, setFlClipPending] = useState<{ plan: FlClipPlan; key: string } | null>(null);
   useEffect(
     () =>
       flClipBridge.onRequest((request) => {
@@ -4477,17 +4479,31 @@ export default function Simulator() {
           const base = (kind === "single" || request.bucket === "own") /* --- fight-panel --- */ ? measureFlKoSec(settings, { width: engine.config.width, height: engine.config.height }) : null;
           const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec, rules: settings.flRules }), rules: settings.flRules /* --- heavy-rules --- */ });
           if (plan.hp !== settings.flHp) update({ flHp: plan.hp });
-          setFlClipPending(plan);
+          setFlClipPending({ plan, key: fightLengthKey({ ...settings, flHp: plan.hp }) });
         }, 0);
       }),
     [isSearching, isRecording, settings, update],
   );
   useEffect(() => {
-    if (!flClipPending || settings.flHp !== flClipPending.hp) return;
-    const plan = flClipPending;
+    if (!flClipPending) return;
     setFlClipPending(null);
-    void runFinderWith(plan);
-  }, [flClipPending, settings.flHp, runFinderWith]);
+    // --- fight-panel --- (another fight since the press: its clip is no longer wanted)
+    if (fightLengthKey(settings) !== flClipPending.key) flClipBridge.setStatus({ state: "idle" });
+    else void runFinderWith(flClipPending.plan);
+  }, [flClipPending, settings, runFinderWith]);
+  // --- fight-panel --- A search for another fight than the page's ends; a made clip goes once the page plays another run, and the
+  // clip length it set goes with it (a search that pinned a run of its own has set its own length)
+  useEffect(() => {
+    const { state, key, clip } = flClipBridge.getStatus();
+    if (state !== "searching" && !clip) return;
+    const fight = fightLengthKey(settings);
+    if (state === "searching" && key !== fight) finderAbortRef.current?.abort();
+    const pinned = engineRef.current?.getPinnedSeed() ?? null;
+    if (!clip || !flClipGone(clip, pinned, fight)) return;
+    flClipBridge.setStatus({ ...(state === "found" ? { state: "idle", plan: null } : { state, key }), clip: null });
+    const own = flOwnClipSec(clip, settings.recordingDuration);
+    if ((pinned === null || pinned === clip.seed) && settings.mode === "fightLeague" && own !== settings.recordingDuration) update({ recordingDuration: own });
+  }, [pinnedSeed, settings, update]);
   // --- end fl-overhaul ---
 
   const cancelFinder = useCallback(() => {
@@ -4591,6 +4607,7 @@ export default function Simulator() {
   /** --- run-end --- New run: the pinned seed goes (with the found run's promise) and another run plays with the same settings. */
   const newRun = useCallback(() => {
     engineRef.current?.setSeed(null);
+    setPinnedSeed(null); // --- fight-panel --- (read at once: a made clip goes with its run)
     setSearchResult(null);
     restartRun(false);
   }, [restartRun]);

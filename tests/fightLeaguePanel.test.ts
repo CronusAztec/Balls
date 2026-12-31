@@ -9,17 +9,21 @@ import pl from "../messages/pl.json";
 import es from "../messages/es.json";
 import type { Translate } from "@/components/simulator/ControlPrimitives";
 import FightLeagueSection from "@/components/simulator/sections/FightLeagueSection";
-import { FL_FORMATS, FL_GROUPS, FL_GROUP_IDS, FL_GROUP_LABELS, FL_HOUSE_HIDDEN_KEYS, FL_MATCHUPS, FL_UNGROUPED, FL_WEAPON_WORDS, flCardName, flDeal, flFormatOf, flFormatPatch, flGroupFighters, flGroupOfValue, flGroupRandoms, flHoldsMatchup, flMatchPatch, flMatchupPatch, flPresetRowPatch, flRulesPatch, flSwapPatch, flWeaponWords } from "@/components/simulator/sections/fightLeaguePanel";
-import { isFlSlotValue, flRandomToken } from "@/lib/physics/modes/fightLeague";
+import { FL_FORMATS, FL_GROUPS, FL_GROUP_IDS, FL_GROUP_LABELS, FL_HOUSE_HIDDEN_KEYS, FL_MATCHUPS, FL_LENGTHS, FL_UNGROUPED, FL_WEAPON_WORDS, flCardName, flDeal, flFormatOf, flFormatPatch, flGroupFighters, flGroupOfValue, flGroupRandoms, flHoldsMatchup, flMatchPatch, flMatchupPatch, flPresetRowPatch, flRulesPatch, flSwapPatch, flWeaponWords } from "@/components/simulator/sections/fightLeaguePanel";
+import { isFlSlotValue, flRandomToken, type FlMatch } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { searchKeyShown, sectionKeyShown, type PanelShown } from "@/components/simulator/panelKeys";
 import { FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flFold, searchFighters } from "@/lib/physics/modes/fightLeagueSearch";
-import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
+import { defaultSettings, uncappedEngaged, type SimulatorSettings } from "@/lib/settings";
+import { flClipBridge, flClipGone, flOwnClipSec, type FlMadeClip } from "@/components/simulator/fightLeague/makeClip";
+import { fightLengthKey, flClipSecFor } from "@/components/simulator/fightLeague/useFightLength";
+import { showUncap, uncapLines, type UncapInfo } from "@/components/simulator/uncapRenderer";
+import { clipStartSettings } from "@/lib/clipPacing";
 
 /*
  * --- fight-panel --- The Fight League panel: its fighters (the groups of the picker, the words for the weapons, the search in
- * the panel's own language, the swap), its formats and its matchups. The pictures are drawn by `drawFighterStill()` (tests/houseBodies.test.ts).
+ * the panel's own language, the swap), its formats and its matchups. The pictures are drawn by `drawFighterStill()` (tests/fightLeagueHouseFighters.test.ts).
  */
 
 // The components are compiled with the classic JSX transform here (tsconfig keeps JSX for Next): React must be global.
@@ -205,7 +209,38 @@ describe("Surprise me", () => {
         }
       }
     }
-    expect(flFormatOf({ ...fight(), ...flDeal(fight({ flMatch: "boss" }), dice(3)) })).toBe("duel");
+  });
+
+  it("keeps a match without a button as it is, with its health, and fills its slots from one division", () => {
+    const slots: [FlMatch, number][] = [["ffa3", 3], ["3v3", 6], ["bracket", 6], ["boss", 6]];
+    for (const [flMatch, count] of slots) {
+      const s = fight({ flRules: "heavy", flMatch, flFighterA: "gerald", flHp: 44, flBracketSize: 8, flBossWaves: 7 });
+      const roll = dice(3);
+      for (let i = 0; i < 40; i++) {
+        const after = { ...s, ...flDeal(s, roll) };
+        expect(after, flMatch).toMatchObject({ flMatch, flHp: 44, flBracketSize: 8, flBossWaves: 7, ballRadius: s.ballRadius });
+        const all = [after.flFighterA, after.flFighterB, after.flFighterC, after.flFighterD, after.flFighterE, after.flFighterF].slice(0, count);
+        // the boss stays, against new challengers
+        const ids = flMatch === "boss" ? all.slice(1) : all;
+        if (flMatch === "boss") expect(all[0]).toBe("gerald");
+        const divisions = [...new Set(ids.map((id) => row(id).division))];
+        expect([new Set(ids).size, divisions.length], ids.join()).toEqual([ids.length, 1]);
+        if (flMatch === "bracket" || flMatch === "boss") expect(after.flEntrants).toBe(flRandomToken(divisions[0]));
+      }
+    }
+  });
+
+  it("keeps the length of a series, as a matchup does", () => {
+    const five = fight({ flRules: "heavy", flMatch: "1v1", flBestOf: 5, flHp: 66 });
+    const roll = dice(5);
+    for (let i = 0; i < 40; i++) {
+      const after = { ...five, ...flDeal(five, roll) };
+      expect(after).toMatchObject({ flMatch: "1v1", flBestOf: 5, flHp: 66 });
+      expect(Object.keys(FL2_SERIES_PAIRS)).toContain(`${after.flFighterA}|${after.flFighterB}`);
+    }
+    expect({ ...five, ...flMatchupPatch(["vader", "luke"], five) }).toMatchObject({ flFighterA: "vader", flBestOf: 5, flHp: 66 });
+    const teams = fight({ flRules: "classic", flMatch: "2v2", flBestOf: 3 });
+    expect({ ...teams, ...flDeal(teams, roll) }).toMatchObject({ flMatch: "2v2", flBestOf: 3 });
   });
 });
 
@@ -236,9 +271,72 @@ describe("the rows and More fight settings", () => {
     expect([sectionKeyShown("ballColor", shown(true), false), sectionKeyShown("ballColor", shown(false), false)]).toEqual([false, true]);
   });
 
+  it("leave out KO Slow Motion under the heavy rules and the announcer with the struck sounds, where neither does anything", () => {
+    const has = (patch: Partial<SimulatorSettings>) => {
+      const html = panel(fight(patch));
+      return [html.includes(">KO Slow Motion<"), html.includes(">Announcer<")];
+    };
+    expect(has({ flRules: "classic", flSound: "signature" })).toEqual([true, true]);
+    expect(has({ flRules: "heavy", flSound: "signature" })).toEqual([false, true]);
+    expect(has({ flRules: "classic", flSound: "struck" })).toEqual([true, false]);
+    const found = (key: string, flRules: "classic" | "heavy", flSound: "struck" | "signature") => searchKeyShown(key, { mode: "fightLeague", flRules, flSound } as PanelShown, false);
+    expect([found("flSlowMo", "heavy", "signature"), found("flSlowMo", "classic", "struck"), found("flAnnouncer", "heavy", "struck"), found("flAnnouncer", "heavy", "signature")]).toEqual([false, true, false, true]);
+  });
+
   it("have one solid button, the clip's", () => {
     const solid = panel(fight()).match(/<button[^>]*bg-accent[^>]*>/g) ?? [];
     expect(solid).toHaveLength(1);
     expect(solid[0]).toContain('data-testid="fl-make-clip"');
+  });
+});
+
+describe("the fight's length and the made clip", () => {
+  const start = (): SimulatorSettings => ({ ...defaultSettings("fightLeague"), ...clipStartSettings("fightLeague") });
+
+  it("never print a speed over the start look, however long a fight is chosen", () => {
+    for (const sec of FL_LENGTHS) {
+      const s = { ...start(), flHp: Math.round((start().flHp * sec) / 10) };
+      const info: UncapInfo = { speed: 219, bounce: 1, rescued: 0, show: false };
+      showUncap(info, uncappedEngaged(s), true);
+      expect([sec, info.show, uncapLines(info)]).toEqual([sec, false, 0]);
+    }
+    // (the longest one is past the slider: outside the house look, and in every other mode, both lines are as they were)
+    expect(uncappedEngaged({ ...start(), flHp: 473 })).toBe(true);
+    const info: UncapInfo = { speed: 219, bounce: 1, rescued: 0, show: false };
+    showUncap(info, true, false);
+    expect([info.show, info.noSpeed, uncapLines(info)]).toEqual([true, false, 1]);
+    info.rescued = 2;
+    expect(uncapLines(info)).toBe(2);
+    showUncap(info, true, true);
+    expect([info.show, uncapLines(info)]).toEqual([true, 1]);
+  });
+
+  it("belong to one fight: its picture, its sound and the clip length are no part of it", () => {
+    const s = start();
+    const key = fightLengthKey(s);
+    for (const patch of [{ flHp: 141 }, { flFighterB: "hulk" }, { flBestOf: 3 }, { flRules: "classic" }, { ballRadius: 13 }] as Partial<SimulatorSettings>[]) expect(fightLengthKey({ ...s, ...patch }), JSON.stringify(patch)).not.toBe(key);
+    expect(fightLengthKey({ ...s, recordingDuration: 9, flDmgNumbers: false, flHud: false, flTags: "on", flShake: 2, flSound: "kinds", flAnnouncer: false })).toBe(key);
+  });
+
+  it("go with the run: another seed or another fight takes the clip and its length away", () => {
+    const clip: FlMadeClip = { seed: 7, key: "a", recordingSec: 15, ownSec: 60 };
+    expect([flClipGone(clip, 7, "a"), flClipGone(clip, null, "a"), flClipGone(clip, 8, "a"), flClipGone(clip, 7, "b")]).toEqual([false, true, true, true]);
+    // the length the page had, unless somebody has chosen another one since
+    expect([flOwnClipSec(clip, 15), flOwnClipSec(clip, 20), flOwnClipSec(null, 15)]).toEqual([60, 20, 15]);
+    // a clip stays on the page while the next one is searched for, and when none is found
+    flClipBridge.setStatus({ state: "found", clip });
+    flClipBridge.setStatus({ state: "searching", key: "a" });
+    expect(flClipBridge.getStatus()).toMatchObject({ state: "searching", clip, key: "a", recordingSec: null });
+    flClipBridge.setStatus({ state: "missed", key: "a" });
+    expect(flClipBridge.getStatus().clip).toBe(clip);
+    flClipBridge.reset();
+    expect(flClipBridge.getStatus().clip).toBeNull();
+  });
+
+  it("leave the page's clip length alone unless the usual fight would be cut off", () => {
+    const s = start();
+    expect([flClipSecFor(s, 45, 60), flClipSecFor(s, 58, 60)]).toEqual([60, 60]);
+    expect(flClipSecFor(s, 45, 15)).toBeGreaterThanOrEqual(60);
+    expect(flClipSecFor(s, 60, 60)).toBeGreaterThanOrEqual(80);
   });
 });

@@ -1,10 +1,11 @@
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
-import type { FlMatch, FlRules } from "@/lib/physics/modes/fightLeague";
+import type { FlMatch, FlRules, FlSoundOption } from "@/lib/physics/modes/fightLeague";
+import { flRandomToken } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_CONFERENCES, FL_DIVISIONS, FL_ROSTER, fightersOf, weaponOf, type FlConference, type FlDivision, type FlFighterRow, type FlPreset } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL2_SERIES_HP, FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flBestOfGames } from "@/lib/physics/modes/fightLeagueShow";
 import { houseHeldOf, houseSwungOf } from "../fightLeague/houseWeapons";
-import { flPresetPatch } from "./fightLeaguePresetMatch";
+import { flPanelSlots, flPresetPatch } from "./fightLeaguePresetMatch";
 
 /*
  * --- fight-panel --- What the Fight League panel shows, without React (the section, the picker and the tests share it): the
@@ -175,9 +176,9 @@ export const FL_MATCHUPS: readonly (readonly [string, string])[] = [
   ["superman", "batman"], ["hulk", "ironman"], ["spiderman", "venom"],
 ];
 
-/** Two fighters meet: a duel, or the best of three the page holds. */
+/** Two fighters meet: a duel, or the series of two the page holds. */
 export function flMatchupPatch([a, b]: readonly [string, string], s: SimulatorSettings): Partial<SimulatorSettings> {
-  const bestOf = flFormatOf(s) === "series" ? 3 : 1;
+  const bestOf = s.flMatch === "1v1" ? s.flBestOf : 1;
   return flPresetRowPatch({ id: "", label: "", fighters: [a, b], match: "1v1", format: "duel", bestOf }, s);
 }
 
@@ -190,23 +191,25 @@ export function flHoldsMatchup([a, b]: readonly [string, string], s: SimulatorSe
 const SLOW: ReadonlySet<string> = new Set(["captainamerica", "mario"]);
 
 /**
- * "Surprise me": fighters of one division for the format on the page (`random`: the page's own numbers; the patch holds concrete
- * ids, so the run itself stays the seed's). A best of three under the heavy rules deals one of its balanced pairs. A match
- * without a button deals a duel. Never the fighters already on the page.
+ * "Surprise me": fighters of one division for the match on the page, whichever it is (`random`: the page's own numbers; the patch
+ * holds concrete ids, so the run itself stays the seed's). A series of two under the heavy rules deals one of its balanced
+ * pairs. A boss stays, against new challengers; those a bracket or a boss rush draws past the slots are of the same division.
+ * Never the division of the fighter in slot A.
  */
 export function flDeal(s: SimulatorSettings, random: () => number): Partial<SimulatorSettings> {
   const pick = <T,>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
-  const format = flFormatOf(s) ?? "duel";
   const heavy = s.flRules === "heavy";
-  if (format === "series" && heavy) {
+  if (s.flMatch === "1v1" && flBestOfGames(s.flBestOf) > 1 && heavy) {
     const pairs = Object.keys(FL2_SERIES_PAIRS).map((k) => k.split("|") as [string, string]).filter((p) => !flHoldsMatchup(p, s));
-    return { ...flMatchupPatch(pick(pairs), s), ...flFormatPatch("series", s) };
+    return { ...flMatchupPatch(pick(pairs), s), ...(flFormatOf(s) === "series" ? flFormatPatch("series", s) : {}) };
   }
-  const count = format === "team" || format === "ffa" ? 4 : 2;
-  const pools = FL_DIVISIONS.map((d) => fightersOf(d).filter((r) => !r.custom && !(heavy && SLOW.has(r.id))).map((r) => r.id)).filter((ids) => ids.length > count && !ids.includes(s.flFighterA));
-  const pool = [...pick(pools)];
-  const ids = Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
-  return { ...flPresetPatch({ id: "", label: "", fighters: ids, match: FORMAT_MATCH[format].flMatch, format: "duel", bestOf: FORMAT_MATCH[format].flBestOf }, s), ...(flFormatOf(s) === format ? {} : flFormatPatch(format, s)) };
+  const boss = s.flMatch === "boss" ? [s.flFighterA] : [];
+  const count = flPanelSlots(s.flMatch) - boss.length;
+  const pools = FL_DIVISIONS.map((division) => ({ division, ids: fightersOf(division).filter((r) => !r.custom && !(heavy && SLOW.has(r.id))).map((r) => r.id) })).filter(({ ids }) => ids.length > count && !ids.includes(s.flFighterA));
+  const { division, ids } = pick(pools);
+  const pool = [...ids];
+  const dealt = Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  return flPresetPatch({ id: "", label: "", fighters: [...boss, ...dealt], match: s.flMatch, format: "duel", bestOf: s.flBestOf, entrants: flRandomToken(division) }, s);
 }
 
 /** The short name a small card has room for: the part of the full name that the clip's uppercase short name stands for ("LUKE" of Luke Skywalker). */
@@ -222,3 +225,10 @@ export const FL_LENGTHS = [10, 15, 20, 30, 45, 60] as const;
 
 /** The settings the house look does not draw (lib/clipLook.ts): hidden while it is on, kept in the link. */
 export const FL_HOUSE_HIDDEN_KEYS: readonly string[] = ["flStage", "flArenaStyle", "flShake", "flPlates", "flOdds"];
+
+/** Whether a setting does nothing as the page stands: the house look does not draw it, the heavy rules have no slow finale, the struck sounds no announcer. */
+export function flKeyIdle(key: string, { house, rules, sound }: { house: boolean; rules?: FlRules; sound?: FlSoundOption }): boolean {
+  if (key === "flSlowMo") return rules === "heavy";
+  if (key === "flAnnouncer") return sound === "struck";
+  return house && FL_HOUSE_HIDDEN_KEYS.includes(key);
+}

@@ -110,7 +110,7 @@ import { FrameBudget } from "@/lib/simulation/frameBudget";
 import { OfflineRealTime, RealTimeClock, STEP_MS as REAL_TIME_STEP_MS, realWallMs, type RealTimeInput, type RealTimeStepper } from "@/lib/simulation/realTime"; // --- slow-motion --- (the live loop with the switch off; offline, the frames that pay their own time)
 import { EXTRA_BALL_COLORS } from "@/lib/physics/ballStats";
 // --- uncap-all --- the speed readout (the fastest ball, short numbers) and Numbers overflowed
-import { DEFAULT_UNCAP_LABELS, drawUncapHud, fastestSpeed, writeUncapDataset, type UncapInfo, type UncapLabels } from "./uncapRenderer";
+import { DEFAULT_UNCAP_LABELS, drawUncapHud, fastestSpeed, showUncap, uncapLines, writeUncapDataset, type UncapInfo, type UncapLabels } from "./uncapRenderer";
 import { ringDrawStride, ringDrawn } from "./ringLod"; // --- review fix (recording-export) --- rings past the slider drawn at about one per pixel
 // --- odd-maze --- the Maze: the field, the painted trail, the glowing walls, the fog, the halos, the badge, the HUD and the banner
 import { DEFAULT_MAZE_LABELS, MAZE_DATA_KEYS, MazeLayer, writeMazeDataset, type MazeLabels, type MazeRenderOptions } from "./mazeRenderer";
@@ -3688,7 +3688,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       uncapInfo.speed = fastestSpeed(engine.getBalls());
       uncapInfo.bounce = engine.getBounceSpeedMultiplier();
       uncapInfo.rescued = unlimitedView.rescued;
-      uncapInfo.show = unlimitedView.on;
+      showUncap(uncapInfo, unlimitedView.on, house && flView !== null /* --- fight-panel --- */);
       if (orbView) uncapInfo.show = false; // --- orb-grid --- (the orbs have no ball speed to read out: the placeholder ball stands still)
       if (uncapInfo.show) {
         const sq = Math.min(size.width, size.height);
@@ -5065,7 +5065,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (lcView && lcLayer.endBanner.shown) hud.block(lcLayer.endBanner.rect.x, lcLayer.endBanner.rect.y, lcLayer.endBanner.rect.w, lcLayer.endBanner.rect.h);
         if (unlimitedView.on) noteCornerReadouts(hud, liveSquare, true, (unlimitedView.full ? 1 : 0) + (frameBudget.slow ? 1 : 0) + (unlimitedView.crowd > 0 ? 1 : 0), 0);
         else if (realTimeBadge) noteCornerReadouts(hud, liveSquare, true, 1, 0); // --- slow-motion --- (the real-time badge alone)
-        if (uncapInfo.show) noteCornerReadouts(hud, liveSquare, false, uncapInfo.rescued > 0 ? 2 : 1, 0);
+        if (uncapInfo.show) noteCornerReadouts(hud, liveSquare, false, uncapLines(uncapInfo), 0);
         if (journeyView && p.journeyHud) noteJourneyHud(hud, journeyView.field); // (--- templates --- AI studio step 4b: none switched off)
         if (raceView) noteRaceHud(hud, raceView, raceRef.current, titleInset);
         if (multBoard) noteHomeCounter(hud, liveSquare);
