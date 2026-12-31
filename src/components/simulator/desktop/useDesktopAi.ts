@@ -9,7 +9,7 @@ import { bridgeChatModel } from "@/lib/desktop/ai/bridgeModel";
 import { TRENDING_CHARS, selectPlaybookContext, trendingContext } from "@/lib/desktop/ai/playbookContext";
 import { changedKeys, patchFromChanges, validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
 import { customFighterTask, fighterFromAnswer } from "@/lib/desktop/ai/customFighter";
-import { customModeFrom, customModeTask, type CustomModeResult, type CustomModeSpec } from "@/lib/desktop/ai/customMode";
+import { customModeFrom, customModeTask, savedModeBase, type CustomModeResult, type CustomModeSpec } from "@/lib/desktop/ai/customMode";
 import { MAX_CUSTOM_FIGHTERS, buildCustomFighter } from "@/lib/physics/modes/fightLeagueCustom";
 import { balanceCustomFighter } from "@/lib/simulation/flBalance";
 import { clipStartSettings } from "@/lib/clipPacing"; // --- heavy-rules ---
@@ -167,15 +167,16 @@ export function useDesktopAi(bridge: DesktopApi | null, pageRef: MutableRefObjec
   const stop = useCallback(() => abortRef.current?.abort(), []);
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  /** --- custom-content --- Checks a saved patch against the page as it is now and applies it with an Undo (the settings assistant's way); the keys it changed. */
+  /** --- custom-content --- Checks a saved patch against the page as it is now and applies it with an Undo (the settings assistant's way); the keys it changed. `under`: settings that go in with it, below its own. */
   const applyPatch = useCallback(
-    (patch: Record<string, unknown>): string[] => {
+    (patch: Record<string, unknown>, under: Partial<SimulatorSettings> = {}): string[] => {
       const page = pageRef.current;
       const checked = validateSettingsPatch(page.settings, patch);
       if (!checked.ok) throw new Error(checked.errors.join("; "));
       const changed = changedKeys(page.settings, checked.patch);
       setUndo(page.settings);
-      const { mode, ...rest } = checked.patch;
+      const { mode, ...own } = checked.patch;
+      const rest = { ...under, ...own };
       if (mode && mode !== page.settings.mode) {
         page.changeMode(mode);
         setTimeout(() => pageRef.current.update(rest), 0);
@@ -200,13 +201,13 @@ export function useDesktopAi(bridge: DesktopApi | null, pageRef: MutableRefObjec
   const applyMode = useCallback(
     (spec: CustomModeSpec): string | null => {
       try {
-        applyPatch(spec.patch);
+        applyPatch(spec.patch, savedModeBase(spec.patch, pageRef.current.settings)); // --- heavy-rules --- (one saved before them plays its classic fight)
         return null;
       } catch (err) {
         return aiErrorText(err);
       }
     },
-    [applyPatch],
+    [applyPatch, pageRef],
   );
 
   const run = useCallback(

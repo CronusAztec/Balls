@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CUSTOM_ID_PREFIX,
@@ -28,11 +30,13 @@ import {
   subscribeCustomFighters,
 } from "@/lib/physics/modes/fightLeagueRoster";
 import { CUSTOM_FIGHTER_FINAL, customFighterTask, fighterFromAnswer, primitiveCatalog, specFromAnswer, weaponCatalog } from "@/lib/desktop/ai/customFighter";
-import { CUSTOM_MODE_FINAL, customModeFrom, customModeTask, sanitizeCustomModes, MAX_CUSTOM_MODES } from "@/lib/desktop/ai/customMode";
+import { CUSTOM_MODE_FINAL, customModeFrom, customModeTask, sanitizeCustomModes, savedModeBase, MAX_CUSTOM_MODES } from "@/lib/desktop/ai/customMode";
 import { validateJson } from "@/lib/desktop/ai/jsonSchema";
 import { resolveCustomContent } from "@/lib/desktop/custom";
 import { checkIpcArgs, BRIDGE_METHODS, IPC } from "@/lib/desktop/contract";
-import { defaultSettings } from "@/lib/settings";
+import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
+import { clipStartSettings } from "@/lib/clipPacing";
+import { validateSettingsPatch } from "@/lib/desktop/ai/settingsPatch";
 import { probeDuel } from "./flProbes";
 import { BALANCE_PANEL, BALANCE_WINDOW, balanceCustomFighter, panelWinRate, strengthStats } from "@/lib/simulation/flBalance";
 import { addTemporaryFighter, withTemporaryFighter } from "@/lib/physics/modes/fightLeagueRoster";
@@ -337,6 +341,29 @@ describe("the AI side of a mode", () => {
     expect(task.checkFinal?.({ ...good, changes: [{ setting: "mode", value: "warp-drive" }] }).length).toBeGreaterThan(0);
     expect(task.checkFinal?.({ ...good, changes: [{ setting: "mode", value: "classic" }, { setting: "teleport", value: 1 }] }).length).toBeGreaterThan(0);
     expect(customModeFrom({ ...good, name: "" }, current, new Set())).toBeNull();
+  });
+
+  it("a mode saved before the heavy rules keeps its classic fight; a new one keeps the fight it was made on", () => {
+    // as an app before them stored it: no rules in the patch
+    const [saved] = sanitizeCustomModes([{ id: "mymode-storm", name: "Storm Duel", description: "Storm against Wolverine, fast", patch: { mode: "fightLeague", flFighterA: "storm", flHp: 160 }, createdAt: "" }]);
+    const start = { ...defaultSettings("fightLeague"), ...clipStartSettings("fightLeague") } as SimulatorSettings;
+    expect([start.flRules, start.flHp, start.flSound]).toEqual(["heavy", 140, "struck"]);
+    // applied from another mode's page, which opens the fight in the start look, and on a heavy fight
+    for (const page of [defaultSettings("lines"), start]) {
+      const next = { ...start, ...savedModeBase(saved.patch, page), ...saved.patch };
+      expect([next.flRules, next.flHp, next.ballRadius, next.flSound, next.flOdds, next.flFighterA]).toEqual(["classic", 160, 8, "signature", true, "storm"]);
+    }
+    // a page already on a classic fight keeps its own, as it did; a patch that says its rules, or another mode's, gets nothing
+    expect(savedModeBase(saved.patch, defaultSettings("fightLeague"))).toEqual({});
+    expect(savedModeBase({ mode: "fightLeague", flRules: "heavy" }, defaultSettings("lines"))).toEqual({});
+    expect(savedModeBase({ mode: "lines" }, start)).toEqual({});
+    // a new one says the rules it was made under
+    const made = { name: "Storm Duel", description: "Storm against Wolverine, fast", changes: [{ setting: "mode", value: "fightLeague" }, { setting: "flHp", value: 160 }], summary: "s" } as Parameters<typeof customModeFrom>[0];
+    expect(customModeFrom(made, defaultSettings("lines"), new Set())!.patch).toMatchObject({ mode: "fightLeague", flRules: "heavy", flHp: 160, ballRadius: 12, flSound: "struck", flOdds: false });
+    expect(customModeFrom(made, defaultSettings("fightLeague"), new Set())!.patch).toMatchObject({ flRules: "classic", flHp: 160, ballRadius: 8, flSound: "signature", flOdds: true });
+    const spec = customModeFrom(made, defaultSettings("lines"), new Set())!;
+    expect(validateSettingsPatch(defaultSettings("lines"), spec.patch).ok).toBe(true); // (it passes the check that applies it)
+    expect(fs.readFileSync(path.join(process.cwd(), "src/components/simulator/desktop/useDesktopAi.ts"), "utf8")).toContain("applyPatch(spec.patch, savedModeBase(spec.patch, pageRef.current.settings));");
   });
 
   it("cleans a stored list of modes", () => {
