@@ -15,7 +15,9 @@ import { settingsFromSearchParams, defaultSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer } from "@/components/simulator/fightLeagueRenderer";
 import { FlFrame } from "@/components/simulator/fightLeague/frame";
-import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, drawFighterStill, houseHealth } from "@/components/simulator/fightLeague/houseBodies";
+import { HOUSE_BODY_GAP, HOUSE_SQUASH, HouseBodies, drawFighterStill } from "@/components/simulator/fightLeague/houseBodies";
+import { houseHealth } from "@/components/simulator/fightLeague/house";
+import { FAR, LIT, thingOf } from "@/components/simulator/fightLeague/houseThings";
 import { HOUSE_FORM, HOUSE_POSE, HouseWeapons, drawHouseSwings, housePath, houseHeld, houseHeldOf, houseRadius, houseSwung, houseSwungOf, houseTones, houseTurned, litTones, type HouseHeld, type HousePart, type HousePath, type HouseSwung } from "@/components/simulator/fightLeague/houseWeapons";
 import { FlBodiesPainter } from "@/components/simulator/fightLeague/bodies";
 import { FlWeaponsPainter } from "@/components/simulator/fightLeague/weapons";
@@ -232,10 +234,10 @@ function frameOf(view: FightLeagueView): FlFrame {
   return fr;
 }
 /** A painter whose old hand draws nothing: only the look's own drawings are recorded. */
-const weapons = () => new HouseWeapons({ drawWeapons: () => 0, drawShields: () => 0 } as unknown as FlWeaponsPainter);
+const weapons = () => new HouseWeapons();
 
 describe("a fighter's body (houseBodies.ts)", () => {
-  const paint = (r: FlFighterRow, ink = { main: pigment(r.body), second: secondColour(r, pigment(r.body)) }) => record((ctx) => new HouseBodies(null as never).drawBody(ctx, new FlFrame(), r, 0, 0, 100, ink));
+  const paint = (r: FlFighterRow, ink = { main: pigment(r.body), second: secondColour(r, pigment(r.body)) }) => record((ctx) => new HouseBodies().drawBody(ctx, new FlFrame(), r, 0, 0, 100, ink));
 
   it("is a flat disc in the ground's ring, with the row's own mark, and its crest or none on purpose", () => {
     const marks = new Set<string>();
@@ -291,7 +293,7 @@ describe("a fighter's body (houseBodies.ts)", () => {
     f.maxHp = 200;
     f.hp = 173;
     const fr = frameOf(view);
-    const at = (numbers: boolean) => record((ctx) => new HouseBodies(null as never).drawHealth(ctx, fr, view, f, numbers)).drawn;
+    const at = (numbers: boolean) => record((ctx) => new HouseBodies().drawHealth(ctx, fr, view, f, numbers)).drawn;
     expect(at(true).map((d) => [d.kind, d.text, d.color])).toEqual([["text", "87", CLIP.ground]]);
     expect(at(false)).toEqual([]);
   });
@@ -306,7 +308,7 @@ describe("a fighter's body (houseBodies.ts)", () => {
     const fr = frameOf(view);
     const size = (now: number) => {
       fr.now = now;
-      const disc = fills(record((ctx) => new HouseBodies(null as never).drawFighter(ctx, fr, view, f)).drawn)[0].points;
+      const disc = fills(record((ctx) => new HouseBodies().drawFighter(ctx, fr, view, f)).drawn)[0].points;
       const span = (i: number) => (Math.max(...disc.map((p) => p[i])) - Math.min(...disc.map((p) => p[i]))) / (2 * f.r * (1 + HOUSE_BODY_GAP));
       return [span(0), span(1)];
     };
@@ -354,7 +356,7 @@ describe("a fighter's body (houseBodies.ts)", () => {
       }
       f.trailHead = 0;
       f.trailCount = cap;
-      return record((ctx) => new HouseBodies(null as never).drawTrails(ctx, fr, view)).drawn;
+      return record((ctx) => new HouseBodies().drawTrails(ctx, fr, view)).drawn;
     };
     expect(way(0.1)).toEqual([]);
     const [tail, ...more] = way(0.25);
@@ -693,6 +695,21 @@ describe("a fighter's swung weapon (houseWeapons.ts)", () => {
       const [a, b, c] = [print(1), print(2), print(3)];
       expect(Math.min(cells(a, b), cells(b, c), cells(a, c)), kind).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  // --- heavy-rules --- (the final review: the mallet flew in other colours than it was swung in)
+  it("is the same head in the hand and in the air: a hammer's, a mallet's and a pan's outline and tones, at every form", () => {
+    const box = (at: number[][]) => [Math.min, Math.max].flatMap((f) => [f(...at.map((q) => q[0])), f(...at.map((q) => q[1]))]);
+    const own = (p: { kind: string; at: readonly number[] }) => (p.kind === "poly" ? p.at.flatMap((v, i) => (i % 2 ? [] : [[v, p.at[i + 1]]])) : [[p.at[0] - p.at[2], p.at[1] - p.at[2]], [p.at[0] + p.at[2], p.at[1] + (p.kind === "half" ? 0 : p.at[2])]]);
+    // (0.715: the size a head is drawn for)
+    for (const kind of ["hammer", "mallet", "pan"] as const)
+      for (const form of [1, 2, 3])
+        for (const [inHand, inAir] of [[[0], [LIT]], [[0, 1], [LIT, FAR]]]) { // (the lit half, then both)
+          const swung = houseSwung(kind, form, 4, 0.715).filter((p) => inHand.includes(p.tone)).flatMap((p) => points(p)).map(([x, y]) => [x - 4, y]);
+          const thrown = thingOf(kind, form).parts.filter((p) => inAir.includes(p.tone)).flatMap(own);
+          const [a, b] = [box(swung), box(thrown)];
+          a.forEach((v, i) => expect(Math.abs(v - b[i]), `${kind} ${form} ${inAir} ${i}: ${v} ${b[i]}`).toBeLessThan(0.08));
+        }
   });
 
   it("has a blade's named forms: two barbs behind the point, then a notch in the tip and a stud in the guard", () => {

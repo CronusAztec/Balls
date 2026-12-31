@@ -2,7 +2,7 @@
  * --- heavy-rules --- The fighters' weapons in the house look (the theme "plate"): every kind in two flat tones and three forms.
  * Drawn in place of weapons.ts while `fr.house` is on, under either rules.
  *
- * Owner: lane `fighters`. The swung, thrust and worn weapons (`houseSwung()`) are as long as the rules reach; the held ones
+ * The swung, thrust and worn weapons (`houseSwung()`) are as long as the rules reach; the held ones
  * (`houseHeld()`) hit with what they shoot, so their size is the form's alone. What orbits or lies in the hand to be thrown is the
  * shot itself (`fr.shot()`).
  *
@@ -25,8 +25,8 @@
  *   houseFinish.ts writes it), else the weapon's own. The pose is made for `f.weapons[0]`; a fighter's other weapons stand aside of
  *   it (`angleOf()`), so that each is seen, and come to their own angle by the opening's last frame;
  * - its colours: `fr.inks[f.slot]` and `fr.grey[f.slot]`, as houseBodies.ts;
- * - a thing it holds that it will throw (a card, a dagger, a bomb): `fr.shot()`, so that the shot in the air (houseProjectiles.ts,
- *   lane `hits`) is the same object.
+ * - a thing it holds that it will throw (a card, a dagger, a bomb): `fr.shot()`, so that the shot in the air (houseProjectiles.ts)
+ *   is the same object.
  * No clock, no random number, nothing allocated a frame.
  *
  * With a forced winner the hit test's own balancing lengthens a melee weapon and a breath for the chosen side and shortens them for
@@ -37,13 +37,13 @@
 import type { FightLeagueView, FlFighter, FlWeaponState } from "@/lib/physics/modes/fightLeague";
 import { EV_TRANSFORM, FL_BLOW_CAP, punchExtension, whipExtension } from "@/lib/physics/modes/fightLeague";
 import { FL_MAX_SLOTS } from "@/lib/physics/modes/fightLeagueFx";
-import { weaponOf, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { weaponOf, type FlFighterRow, type FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL2_LAUNCH_MS } from "@/lib/physics/modes/fightLeagueRules2";
 import { CLIP } from "@/lib/clipLook";
 import type { FlFrame } from "./frame";
 import { colourGap, mixColour, type FlHouseInk } from "./houseColour";
+import { AMBER, BONE, DARK, FAR, GROUND, LIT, MAIN, SECOND, SIDE, thingOf } from "./houseThings";
 import { TWO_PI, hash } from "./sprites";
-import type { FlWeaponsPainter } from "./weapons";
 
 // --- the drawing kit: flat parts in the fighter's own radii (1 = its radius, the ball's middle at 0, the weapon along +x)
 
@@ -1281,11 +1281,6 @@ const FLAME_MS = 110;
 export class HouseWeapons {
   private readonly kits: (Kit | undefined)[] = [];
 
-  /** (The old painter is still the renderer's to begin; nothing here asks it any more.) */
-  constructor(old: FlWeaponsPainter) {
-    void old;
-  }
-
   /** Once a drawn frame, before anything else (the old painter has begun its own). A drawing is kept until its form, its length or its size changes. */
   begin(fr: FlFrame, view: FightLeagueView): void {
     keptOf(fr).turns.step(fr, view);
@@ -1591,25 +1586,11 @@ function drawTaut(ctx: CanvasRenderingContext2D, x: number, y: number, hx: numbe
 
 // --- a weapon of the studio's still pictures (`drawFighterStill()`, houseBodies.ts), at its first form, with no match
 
-/** What the shots' painter draws in a match, for a still: a blade and a bomb of houseProjectiles.ts at their first form, in ball radii along +x. */
-const THROWN: Readonly<Record<string, () => Shape[]>> = {
-  dagger: () => [[box(-0.5, -0.075, 0.4, 0.15), T_SECOND], ...halves([-0.12, 0, -0.12, -0.17, 0.5, -0.12, 0.74, 0]), [P(-0.2, -0.28, -0.06, -0.22, -0.06, 0.22, -0.2, 0.28), T_SECOND], [disc(-0.54, 0, 0.1), T_SECOND]],
-  card: () => [[box(-0.29, -0.42, 0.58, 0.84), T_BONE], [P(0, -0.24, 0.16, 0, 0, 0.24, -0.16, 0), T_SECOND]],
-  batarang: () => [[P(0.418, 0, 0.038, -0.152, -0.19, -0.57, -0.095, -0.114, -0.228, 0), T_LIT], [P(0.418, 0, 0.038, 0.152, -0.19, 0.57, -0.095, 0.114, -0.228, 0), T_FAR]],
-  shuriken: () => {
-    const o: Shape[] = [];
-    const at = (a: number, r: number) => [Math.cos(a) * r, Math.sin(a) * r];
-    for (let i = 0; i < 4; i++) {
-      const a = (i * TWO_PI) / 4;
-      o.push([P(0, 0, ...at(a - 0.42, 0.21), ...at(a + 0.1, 0.5)), T_LIT], [P(0, 0, ...at(a + 0.1, 0.5), ...at(a + 0.55, 0.21)), T_FAR]);
-    }
-    return [...o, [disc(0, 0, 0.09), T_GROUND]];
-  },
-  grenade: () => [...FUSE(-0.62), [box(-0.15, -0.62, 0.3, 0.26), T_SECOND], [disc(0, 0, 0.46), T_FAR], ["M-0.46,0A0.46,0.46 0 0 1 0.46,0Z", T_LIT], [box(-0.46, -0.06, 0.92, 0.12), T_SECOND]],
-  dynamite: () => [...FUSE(-0.5), [box(-0.33, -0.5, 0.21, 1), T_SECOND], [box(-0.105, -0.5, 0.21, 1), T_SECOND], [box(0.12, -0.5, 0.21, 1), T_SECOND], [box(-0.36, -0.26, 0.72, 0.12), T_BONE], [box(-0.36, 0.14, 0.72, 0.12), T_BONE]],
-  flask: () => [[box(-0.12, -0.56, 0.24, 0.4), T_BONE], [box(-0.17, -0.62, 0.34, 0.12), T_SECOND], [P(-0.12, -0.2, 0.12, -0.2, 0.48, 0.38, 0.4, 0.5, -0.4, 0.5, -0.48, 0.38), T_BONE], [P(-0.24, 0.08, 0.24, 0.08, 0.39, 0.34, 0.33, 0.42, -0.33, 0.42, -0.39, 0.34), T_BODY]],
-};
-const FUSE = (y: number): Shape[] => [[P(-0.03, y, 0.02, y - 0.16, 0.12, y - 0.24, 0.16, y - 0.18, 0.08, y - 0.13, 0.04, y), T_BONE], [P(0.13, y - 0.32, 0.25, y - 0.21, 0.13, y - 0.1, 0.05, y - 0.21), T_EMBER]];
+/** The tone of an object of houseThings.ts here; the rest (its grip, its tail) no thing of a still has. */
+const THING_TONE: Readonly<Record<number, number>> = { [LIT]: T_LIT, [FAR]: T_FAR, [SIDE]: T_FAR, [BONE]: T_BONE, [MAIN]: T_BODY, [SECOND]: T_SECOND, [DARK]: T_DARK, [GROUND]: T_GROUND, [AMBER]: T_EMBER };
+/** What the shots' painter draws in a match, for a still: the same parts at the first form, in ball radii along +x. */
+const thrownShapes = (shape: FlShape): Shape[] =>
+  thingOf(shape, 1).parts.map(({ kind, tone, at }) => [kind === "poly" ? P(...at) : kind === "half" ? `M${at[0] - at[2]},${at[1]}A${at[2]},${at[2]} 0 0 1 ${at[0] + at[2]},${at[1]}Z` : disc(at[0], at[1], at[2]), THING_TONE[tone]]);
 /** A still's aim: up to the right; what orbits stands at three places round it. */
 export const STILL_AIM = -0.62;
 const STILL_ORBIT = 0.8;
@@ -1633,7 +1614,7 @@ export function drawStillWeapon(ctx: CanvasRenderingContext2D, row: Pick<FlFight
     ctx.restore();
   };
   if (s.kind === "cards" || s.kind === "bomb") {
-    const list = parts((THROWN[s.shape] ?? THROWN.dagger)());
+    const list = parts(thrownShapes(s.shape));
     if (s.kind === "bomb") piece(list, STILL_AIM, 1.62, -STILL_AIM);
     else for (let i = -1; i <= 1; i++) piece(list, STILL_AIM + i * STILL_ORBIT, 1.75, s.shape === "dagger" ? 0 : Math.PI / 2);
     return;

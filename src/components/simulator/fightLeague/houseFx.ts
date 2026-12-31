@@ -3,16 +3,15 @@
  * behind a body struck hard, the chips, the one damage number, the wall that bends, the signs of an ability. Drawn in place of
  * fx.ts while `fr.house` is on, under either rules.
  *
- * Owner: lane `hits`. Everything here is this painter's own; today's (fx.ts) is asked for nothing any more, and the
- * constructor's first argument goes with the renderer's next change. The stops are not here (the page's camera:
- * `FightLeagueLayer.cameraCue()`, lane `frame`), the last blow's cut and halves neither (houseFinish.ts).
+ * Everything here is this painter's own; fx.ts is asked for nothing. The stops are not here (the page's camera:
+ * `FightLeagueLayer.cameraCue()`), the last blow's cut and halves neither (houseFinish.ts).
  *
  * What a method gets:
  * - `ctx` in world px under the view's zoom, clipped to the arena (as houseBodies.ts). A method leaves the context as it found it;
  * - the blows: the ring `view.blows` (`view.blowSerial`, `FlBlow` of fightLeague.ts), under either rules: one entry a victim and
  *   step, with its size (`share` of the victim's full health: FL2_MEDIUM, FL2_HEAVY of fightLeagueRules2.ts), its striker, its
  *   place and direction, its time and whether it was the last (`ko` 2). The number, the chips, the wedges and the cracks read it, and
- *   so does the heavy rules' stop (`cameraCue()`, lane `frame`). Never EV_DAMAGE, which is the old looks' number: hits by one
+ *   so does the heavy rules' stop (`cameraCue()`). Never EV_DAMAGE, which is the old looks' number: hits by one
  *   attacker within 150 ms grow it in place, its `t` and `value` with them, and its serial tells of none of it. The ring is longer
  *   than a heavy duel; a painter that shows a blow longer than that notes it as it comes;
  * - what else happens: the event ring `view.events` (`view.eventSerial`; EV_CAST, EV_HEAL, EV_BLINK, EV_SLAM …) with its times `e.t`;
@@ -25,7 +24,7 @@
  * - `fr.still` (reduced motion): chips and wedges show as long but stand still, no wall bends.
  *
  * The abilities (section 5.7 of the design) are this painter's and houseProjectiles.ts', but for what is a weapon or a body itself:
- * the weapon of a giant hit and of a disarmed fighter is houseWeapons.ts', a transform's growth houseBodies.ts' (lane `fighters`).
+ * the weapon of a giant hit and of a disarmed fighter is houseWeapons.ts', a transform's growth houseBodies.ts'.
  *
  * Order in a frame: `drawFloor()` first of all, `drawSigns()` over the bodies and under the shots, `drawChips()` over the shots,
  * `drawNumbers()` last, over the health numbers. `wallPath()` is the outline of the arena's frame, asked for by the renderer.
@@ -57,7 +56,6 @@ import {
 import { FL2_HEAVY, FL2_MEDIUM } from "@/lib/physics/modes/fightLeagueRules2";
 import { clipFont } from "../clipType";
 import type { FightLeagueLabels, FlFrame } from "./frame";
-import type { FlFxPainter } from "./fx";
 import { HOUSE_BODY_GAP, type HouseBodies } from "./houseBodies";
 import type { FlHouseInk } from "./houseColour";
 import { FL_HOUSE_FINISH, FL_HOUSE_STILL } from "./houseFinish";
@@ -1226,13 +1224,8 @@ export class HouseFx {
   /** The word under the arena: its cast, the room it was measured for, its size and width. */
   private readonly word = { serial: -1, room: 0, max: 0, px: 0, w: 0, font: "" };
 
-  constructor(
-    old: FlFxPainter,
-    /** The look's bodies: `drawBody()` draws a copy. */
-    private readonly bodies: HouseBodies,
-  ) {
-    void old;
-  }
+  /** `bodies`: the look's own, whose `drawBody()` draws a copy. */
+  constructor(private readonly bodies: HouseBodies) {}
 
   /** Once a drawn frame, before anything else (the old painter has begun its own): a new run or match starts the painter's memory over (`view.generation`, `view.matchSerial`). */
   begin(fr: FlFrame, view: FightLeagueView): void {
@@ -1285,8 +1278,8 @@ export class HouseFx {
   }
 
   /**
-   * The signs on a fighter that an ability leaves, over the bodies, in bone, and the only place they are drawn (lane `fighters` leaves
-   * them out of its body; behind every other body): corner brackets round a held one – frozen, choked, trapped or pinned –, two chevrons over a stronger or
+   * The signs on a fighter that an ability leaves, over the bodies, in bone, and the only place they are drawn (houseBodies.ts leaves
+   * them out; behind every other body): corner brackets round a held one – frozen, choked, trapped or pinned –, two chevrons over a stronger or
    * faster striking one, a plus over a healed one, a ring round an invulnerable or reflecting one, a dashed ring round a slowed or
    * a confused one. A disarmed fighter's sign is its faint weapon, a loaded giant hit's its large one (houseWeapons.ts); a burst
    * of speed leaves copies (`drawFloor()`). None once the match is decided, but the brackets of a grip that dealt the last blow, while

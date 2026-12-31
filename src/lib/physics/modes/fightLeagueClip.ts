@@ -10,6 +10,10 @@ import { flLaunchMs, flShowKind } from "./fightLeague";
  * matchup, the format and the health stay, a run about as long as the matchup usually lasts is found that crowns somebody, and
  * the clip is the whole fight. No title and no caption is written.
  *
+ * Everything below about buckets and stories has no button in the app since the panel's clip row became one button: the page asks for
+ * { bucket: "own", story: "any" } alone (FightLeagueClipRow.tsx, Simulator.tsx). The plans stay, as tests/fightLeagueClip.test.ts
+ * proves them; whoever offers a length or a story again finds them here.
+ *
  * A request can also name a length bucket (short 15 s, standard 25 s, long 75 s) and a story (any KO, an upset, a clutch win, a
  * comeback, an ability finish, a cliffhanger; a bracket's champion, the boss falling): the
  * page (Simulator.tsx, `components/simulator/fightLeague/makeClip.ts`) measures how long the current matchup takes to a KO

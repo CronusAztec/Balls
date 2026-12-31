@@ -110,9 +110,14 @@ export const DEFAULT_FL_HOUSE_LABELS: FlHouseLabels = {
 
 /* ------------------------------------------------------------------ the names and the head's words */
 
-/** A fighter's health as every number of the look writes it: a share of its full health out of a hundred, rounded up (houseBodies.ts writes it in the ball); 0 only when it has fallen. */
+/** A standing fighter's health as every number of the look writes it, the ball's too: a share of its full health out of a hundred, rounded up, at least 1. */
+export function houseHealth(f: Pick<FlFighter, "hp" | "maxHp">): number {
+  return Math.max(1, Math.min(100, Math.ceil((100 * f.hp) / Math.max(1e-9, f.maxHp) - 1e-6)));
+}
+
+/** The same for a fighter that may have fallen: 0 then. */
 export function flHouseHp(f: Pick<FlFighter, "hp" | "maxHp" | "alive">): number {
-  return f.alive ? Math.max(1, Math.min(100, Math.ceil((100 * f.hp) / Math.max(1e-9, f.maxHp) - 1e-6))) : 0;
+  return f.alive ? houseHealth(f) : 0;
 }
 
 /** Names up to this long are never shortened, and a duel whose two names are longer than this together shortens both. */

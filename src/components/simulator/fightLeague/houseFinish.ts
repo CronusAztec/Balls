@@ -3,7 +3,7 @@
  * the raised weapons of the opening; the cut across the last blow, the loser's halves, the close-up on the winner and its last
  * swing; between two fights of a show the arena that clears. While `fr.house` is on, under either rules.
  *
- * Owner: lane `frame` (the head's words are its too, in the renderer, not here; when the verdict comes is `flHouseVerdictIn()`).
+ * The head's words are in the renderer, not here; when the verdict comes is `flHouseVerdictIn()`.
  *
  * What it gets:
  * - `ctx` in world px under the view's zoom, clipped to the arena (as houseBodies.ts). A method leaves the context as it found it;

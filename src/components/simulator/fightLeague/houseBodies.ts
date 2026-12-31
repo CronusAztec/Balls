@@ -3,7 +3,7 @@
  * number in it, the squash of a blow, the tail of a fast ball. Drawn in place of bodies.ts while `fr.house` is on, under either
  * rules.
  *
- * Owner: lane `fighters`. Everything on a fighter is flat and says one thing: the disc is its colour, the mark and the crest are the
+ * Everything on a fighter is flat and says one thing: the disc is its colour, the mark and the crest are the
  * row's own (`FlLook`), in its second colour and in two tones, and the number is its health of a hundred. No cape, no face, no shine.
  *
  * What a method gets:
@@ -28,9 +28,8 @@ import type { FightLeagueView, FlFighter } from "@/lib/physics/modes/fightLeague
 import type { FlFighterRow, FlLook } from "@/lib/physics/modes/fightLeagueRoster";
 import { CLIP } from "@/lib/clipLook";
 import { clipFont } from "../clipType";
-import type { FlBodiesPainter } from "./bodies";
 import type { FlFrame } from "./frame";
-import { flHouseName } from "./house";
+import { flHouseName, houseHealth } from "./house";
 import { mixColour, pigment, secondColour, type FlHouseInk } from "./houseColour";
 import { drawHouseSwings, drawStillWeapon, houseInk, housePath, houseRadius, layHousePath, type HousePath } from "./houseWeapons";
 import { TWO_PI } from "./sprites";
@@ -189,11 +188,6 @@ const HUNDRED: readonly string[] = Array.from({ length: 101 }, (_, i) => String(
 const NUMBER_FONT = clipFont(100, 700);
 const TAG_FONT = clipFont(100, 600);
 
-/** A fighter's health as its ball writes it: a share of its full health out of a hundred, rounded up, at least 1 while it stands. */
-export function houseHealth(f: Pick<FlFighter, "hp" | "maxHp">): number {
-  return Math.max(1, Math.min(100, Math.ceil((100 * f.hp) / Math.max(1e-9, f.maxHp) - 1e-6)));
-}
-
 /** The points of a tail: where the ball is drawn, then where it was, newest first. */
 const TAIL_X = new Float64Array(16);
 const TAIL_Y = new Float64Array(16);
@@ -241,11 +235,6 @@ function drawTail(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, r: n
 }
 
 export class HouseBodies {
-  /** (The old painter is still the renderer's to begin; nothing here asks it any more.) */
-  constructor(old: FlBodiesPainter) {
-    void old;
-  }
-
   /** Once a drawn frame, before anything else (the old painter has begun its own). The bodies keep nothing of a run. */
   begin(fr: FlFrame, view: FightLeagueView): void {
     void fr;
@@ -266,7 +255,7 @@ export class HouseBodies {
 
   /**
    * One standing fighter: its disc, mark and crest, squashed by the last blow. Without its health number, and without the signs of
-   * its state (held, slowed, shielded …): those are `HouseFx.drawSigns()`'s alone (lane `hits`).
+   * its state (held, slowed, shielded …): those are `HouseFx.drawSigns()`'s alone.
    */
   drawFighter(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, f: FlFighter): void {
     ctx.save();
@@ -337,7 +326,7 @@ export class HouseBodies {
 const STILL = { x: 0.33, y: 0.63, r: 0.215 } as const;
 
 /**
- * A still picture of a fighter for the studio's panel (lane `studio`): body, mark, crest and weapon at form 1, as the clip draws
+ * A still picture of a fighter for the studio's panel: body, mark, crest and weapon at form 1, as the clip draws
  * them, inside the square from (0, 0) to (`size`, `size`) of `ctx`'s own units, on whatever is under it. No match is needed: the
  * colours are the row's own. Pure: the same row and size give the same picture. Every ball is as large, whatever it carries.
  */

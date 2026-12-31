@@ -213,10 +213,10 @@ export class FightLeagueLayer {
   readonly houseBox: FlRect = { x: 0, y: 0, w: 0, h: 0 };
   // --- heavy-rules --- the look's painters of the fight, the match their colours were chosen for, and the frame's own places and
   // zoom, which `pose()` starts from every time
-  private readonly houseBodies = new HouseBodies(this.bodies);
-  private readonly houseWeapons = new HouseWeapons(this.weapons);
-  private readonly houseShots = new HouseProjectiles(this.projectiles, this.houseBodies);
-  private readonly houseFx = new HouseFx(this.fx, this.houseBodies);
+  private readonly houseBodies = new HouseBodies();
+  private readonly houseWeapons = new HouseWeapons();
+  private readonly houseShots = new HouseProjectiles(this.houseBodies);
+  private readonly houseFx = new HouseFx(this.houseBodies);
   private readonly houseFinish = new HouseFinish(this.houseBodies);
   private inkGeneration = -1;
   private inkSerial = -1;
@@ -629,7 +629,7 @@ export class FightLeagueLayer {
     if (!v || !v.matchOver) fr.endMs = -1;
     else fr.endMs = stopped >= 0 ? stopped : Math.max(0, fr.now - v.finishMs);
     // (and the fallen's own, from the blow itself: the classic verdict may come FL_KO_GRACE_MS after it)
-    this.houseFinish.lastMs = !v || (!v.matchOver && !decided(v)) ? -1 : v.byTime ? fr.endMs : stopped >= 0 ? stopped : Math.max(0, fr.now - v.lastKoMs);
+    this.houseFinish.lastMs = !v || (!v.matchOver && !oneSideLeft(v)) ? -1 : v.byTime ? fr.endMs : stopped >= 0 ? stopped : Math.max(0, fr.now - v.lastKoMs);
     const t = this.lethalT;
     if (!(t <= fr.now)) {
       fr.flip = false;
@@ -1162,7 +1162,7 @@ export class FightLeagueLayer {
 }
 
 /** --- heavy-rules --- Whether at most one side is left standing. */
-function decided(view: FightLeagueView): boolean {
+function oneSideLeft(view: FightLeagueView): boolean {
   let team = -1;
   for (const f of view.fighters) {
     if (!f.alive || f.team === team) continue;

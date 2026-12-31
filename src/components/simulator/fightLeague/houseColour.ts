@@ -3,7 +3,7 @@
  * The bodies, the weapons, the shots, the cracks, the bars, the hook's squares and the cut of the finish all read
  * `fr.inks[slot]`, which the renderer fills through `fillHouseInks()` when a match begins; nobody asks the row again.
  *
- * Owner: lane `fighters`. A fighter wears the roster's own body colour as a flat pigment. Two that stand too near each other are
+ * A fighter wears the roster's own body colour as a flat pigment. Two that stand too near each other are
  * moved apart with the fewest moves, each by its own colours first (a stronger body, the accent, a stronger accent); a pigment of
  * the clip's set comes in only when no set of their own works.
  *
