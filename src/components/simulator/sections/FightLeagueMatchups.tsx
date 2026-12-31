@@ -38,7 +38,7 @@ export function FormatButtons({ t, settings: s, update }: Props) {
       <p className={panelHeading}>{t("flFormat")}</p>
       <div className={cx(segBox, "flex")} role="group" aria-label={t("flFormat")}>
         {FL_FORMATS.map((f) => (
-          <button type="button" key={f} onClick={() => update(flFormatPatch(f, s))} aria-pressed={on === f} className={cx(segCell(on === f), "min-h-11 flex-auto leading-tight sm:max-lg:text-sm")} data-testid={`fl-format-${f}`}>
+          <button type="button" key={f} onClick={() => update(flFormatPatch(f, s))} aria-pressed={on === f} className={cx(segCell(on === f), "min-h-11 min-w-min flex-auto leading-tight sm:max-lg:text-sm")} data-testid={`fl-format-${f}`}>
             {t(`flPresetFormat_${f}`)}
           </button>
         ))}
