@@ -1,6 +1,99 @@
 {
   "releases": [
     {
+      "id": "site-1-24-0",
+      "product": "site",
+      "version": "1.24.0",
+      "date": "2026-12-31",
+      "headline": {
+        "en": "Fight League rebuilt, with a weapon that grows",
+        "pl": "Liga walk od nowa, z bronią, która rośnie",
+        "es": "La Liga de combate, rehecha: el arma crece"
+      },
+      "items": [
+        {
+          "kind": "new",
+          "text": {
+            "en": "Fight League has new Heavy rules. Blows are fewer and harder, and a hurt fighter's weapon grows, so the one behind can still win.",
+            "pl": "Liga walk ma nowe zasady: Ciężkie. Ciosów jest mniej, ale są mocniejsze, a broń rannego rośnie, więc przegrywający wciąż może wygrać.",
+            "es": "La Liga de combate tiene reglas nuevas, las Pesadas. Hay menos golpes y son más fuertes. El arma del herido crece, así que quien va perdiendo aún puede ganar."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "In the theme Plate a fight has a new picture. The clip asks who will win, and a health bar for each side stands above the arena. The last blow cuts the loser in two.",
+            "pl": "W motywie Plansza walka wygląda inaczej. Klip pyta, kto wygra, a nad areną widać pasek zdrowia każdej strony. Ostatni cios przecina przegranego na pół.",
+            "es": "Con el tema Lámina, la pelea tiene otra imagen. El clip pregunta quién gana y sobre la arena hay una barra de vida por bando. El último golpe parte en dos al perdedor."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "In Plate the fighters and their weapons are drawn anew. Two fighters of a similar colour are now told apart.",
+            "pl": "W motywie Plansza zawodnicy i ich broń są narysowani od nowa. Dwóch zawodników o podobnym kolorze łatwo teraz odróżnić.",
+            "es": "Con Lámina, los luchadores y sus armas están dibujados de nuevo. Dos luchadores de color parecido ahora se distinguen."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Struck is a new set of fight sounds. A blade, a hammer and a fist each sound different, and a hard blow sounds heavier. A new fight starts with it.",
+            "pl": "Uderzenia to nowy zestaw dźwięków walki. Ostrze, młot i pięść brzmią inaczej, a mocny cios brzmi ciężej. Nowa walka zaczyna się z tym zestawem.",
+            "es": "Golpes es un nuevo conjunto de sonidos de pelea. Una hoja, un martillo y un puño suenan distinto, y un golpe fuerte suena más pesado. Una pelea nueva empieza con él."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Under the Heavy rules the fight starts after half a second, with no card before it, and the clip ends two seconds after the last blow.",
+            "pl": "Na zasadach Ciężkich walka zaczyna się po pół sekundy, bez planszy na początku, a klip kończy się dwie sekundy po ostatnim ciosie.",
+            "es": "Con las reglas Pesadas, la pelea empieza a medio segundo, sin tarjeta previa, y el clip termina dos segundos después del último golpe."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The Fight League panel starts with the two fighters as pictures. Below them are the format, ready matchups and the fight's length. Every other setting is under More fight settings.",
+            "pl": "Panel Ligi walk zaczyna się od obrazków dwóch zawodników. Niżej jest format, gotowe starcia i długość walki. Wszystkie inne ustawienia są w sekcji Więcej ustawień walki.",
+            "es": "El panel de la Liga de combate empieza con los dos luchadores dibujados. Debajo están el formato, los enfrentamientos listos y la duración. Lo demás está en Más ajustes de combate."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "You can find a fighter by name, weapon or power. The list is in groups such as Comics, Games and Anime.",
+            "pl": "Zawodnika znajdziesz po imieniu, broni albo mocy. Lista jest podzielona na grupy, na przykład Komiksy, Gry i Anime.",
+            "es": "Puedes buscar un luchador por nombre, arma o poder. La lista está en grupos como Cómics, Juegos y Anime."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "In Fight League, Make me a clip keeps your matchup and looks for a good run of it. It no longer writes a title or a caption.",
+            "pl": "W Lidze walk Zrób mi klip zostawia twoje starcie i szuka jego dobrego przebiegu. Nie wpisuje już tytułu ani napisów.",
+            "es": "En la Liga de combate, Hazme un clip mantiene tu enfrentamiento y busca una buena partida. Ya no escribe título ni subtítulos."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Older links and presets play the same fight, with the same winner. The ones in Plate show it in the new picture.",
+            "pl": "Starsze linki i presety odtwarzają tę samą walkę z tym samym zwycięzcą. Te w motywie Plansza pokazują ją w nowym wyglądzie.",
+            "es": "Los enlaces y presets anteriores reproducen la misma pelea, con el mismo ganador. Los que usan Lámina la muestran con la imagen nueva."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "For the old rules in a new fight, open More fight settings and choose Classic under Fight rules.",
+            "pl": "Dawne zasady włączysz w nowej walce w sekcji Więcej ustawień walki. W ustawieniu Zasady walki wybierz Klasyczne.",
+            "es": "Para usar las reglas de antes en una pelea nueva, abre Más ajustes de combate y elige Clásicas en Reglas del combate."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-23-0",
       "product": "site",
       "version": "1.23.0",
