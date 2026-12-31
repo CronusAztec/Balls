@@ -136,13 +136,14 @@ export function wrapWords(ctx: ClipMeasurer, text: string, maxWidth: number): st
 
 /**
  * `text` on one line when it fits `maxWidth` in the context's font, else on the two most even lines its words allow that
- * both fit; null when no break into two fits (one word, or too many words for two lines).
+ * both fit; null when no break into two fits (one word, or too many words for two lines). `sides`: names joined with " + ",
+ * which break after a plus only, so that no name stands on two lines.
  */
-export function wrapTwo(ctx: ClipMeasurer, text: string, maxWidth: number): string[] | null {
+export function wrapTwo(ctx: ClipMeasurer, text: string, maxWidth: number, sides = false): string[] | null {
   const one = text.replace(/\s+/g, " ").trim();
   if (!one) return [];
   if (ctx.measureText(one).width <= maxWidth) return [one];
-  const words = one.split(" ");
+  const words = sides ? one.split(" + ").map((name, i, all) => (i < all.length - 1 ? `${name} +` : name)) : one.split(" ");
   let best: string[] | null = null;
   let bestWidth = Infinity;
   for (let k = 1; k < words.length; k++) {
@@ -203,9 +204,9 @@ export interface ClipFit {
  * The rule of a line of words in a clip: at `one` when it fits one line of `maxWidth`; else from `two` down to `floor` in
  * steps of `step` on up to two lines; past the floor it shrinks on (never under 55 % of the floor), and words that still
  * do not fit two lines keep two lines, the second ending in an ellipsis. No line is ever wider than `maxWidth`: a text
- * without spaces breaks between its characters, and a word too long for its line goes on in the next.
+ * without spaces breaks between its characters, and a word too long for its line goes on in the next. `sides`: as in `wrapTwo()`.
  */
-export function fitLines(ctx: ClipMeasurer, text: string, font: (size: number) => string, one: number, two: number, floor: number, step: number, maxWidth: number): ClipFit {
+export function fitLines(ctx: ClipMeasurer, text: string, font: (size: number) => string, one: number, two: number, floor: number, step: number, maxWidth: number, sides = false): ClipFit {
   const words = text.replace(/\s+/g, " ").trim();
   if (!words || !(maxWidth > 0)) return { size: one, lines: words ? [words] : [] };
   if (clipWidth(ctx, words, font(one)) <= maxWidth) return { size: one, lines: [words] };
@@ -213,7 +214,7 @@ export function fitLines(ctx: ClipMeasurer, text: string, font: (size: number) =
   let size = two;
   for (;;) {
     ctx.font = font(size);
-    const lines = wrapTwo(ctx, words, maxWidth) ?? breakUnspaced(ctx, words, maxWidth);
+    const lines = wrapTwo(ctx, words, maxWidth, sides) ?? breakUnspaced(ctx, words, maxWidth);
     if (lines) return { size, lines };
     if (size <= floor + 1e-9) break;
     size = Math.max(floor, size - down);
@@ -221,9 +222,11 @@ export function fitLines(ctx: ClipMeasurer, text: string, font: (size: number) =
   const least = 0.55 * floor;
   for (size = floor * 0.94; size >= least; size *= 0.94) {
     ctx.font = font(size);
-    const lines = wrapTwo(ctx, words, maxWidth) ?? breakUnspaced(ctx, words, maxWidth);
+    const lines = wrapTwo(ctx, words, maxWidth, sides) ?? breakUnspaced(ctx, words, maxWidth);
     if (lines) return { size, lines };
   }
+  // (names too long for whole ones on two lines at any size: they break as any words do)
+  if (sides) return fitLines(ctx, text, font, one, two, floor, step, maxWidth);
   ctx.font = font(least);
   // the first line: the words that fit, or as many characters of a word wider than a line; the second: the rest, cut
   const first = wrapWords(ctx, words, maxWidth)[0];

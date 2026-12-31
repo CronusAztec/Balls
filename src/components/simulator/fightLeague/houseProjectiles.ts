@@ -31,6 +31,7 @@ import type { HouseBodies } from "./houseBodies";
 import { shapeOf } from "./projectiles";
 import { AMBER, BONE, DARK, FAR, GRIP, GROUND, LIT, MAIN, SECOND, SIDE, TAIL, TONES, thingOf, type Part, type Thing } from "./houseThings";
 import { TWO_PI } from "./sprites";
+import { houseLight } from "./houseWeapons";
 import { spinsShape } from "./weapons";
 
 /** Adds one part to the path, `s` px per unit, `up` −1 for an object whose upper side would face down. */
@@ -335,11 +336,14 @@ function drawStruck(ctx: CanvasRenderingContext2D, shots: HouseProjectiles, fr: 
   const alpha = ctx.globalAlpha;
   ctx.globalAlpha = 1;
   const b = view.beams[fullShape(fr, view) - FULL_BEAM];
-  if (b) bar(ctx, b.x0, b.y0, b.x1, b.y1, Math.max(b.ability ? 14 * px : 9 * px, b.width) * left, fr.inks[b.owner].main);
+  if (b) bar(ctx, b.x0, b.y0, b.x1, b.y1, Math.max(b.ability ? 14 * px : 9 * px, b.width) * left, beamColour(fr, view, b));
   const by = view.fighters[last.by];
   if (by?.alive && view.fighters[last.slot]?.lastVia === FL_VIA_BURN && last.t < by.fireRingUntil) drawRingOfFire(ctx, shots, fr, by, left);
   ctx.globalAlpha = alpha;
 }
+
+/** A weapon's beam has the colour of the wedge it leaves, an ability's its owner's. */
+const beamColour = (fr: FlFrame, view: FightLeagueView, b: { ability: boolean; owner: number }): string => (b.ability ? fr.inks[b.owner].main : houseLight(fr, view.fighters[b.owner]));
 
 /** The beams, as thick as they hurt: a straight bar with a bone core, the core alone while another shape has the arena; and the thin bar of a drain, to the fighter it feeds on. */
 function drawBeams(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView): void {
@@ -351,7 +355,7 @@ function drawBeams(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeague
     // (out in 60 ms, thin to nothing in its last 80)
     const out = fr.still ? 1 : Math.min(1, 0.4 + (fr.now - b.born) / 100);
     const w = Math.max(b.ability ? 14 * px : 9 * px, b.width) * (fr.still ? 1 : Math.min(1, Math.max(0, (b.until - fr.now) / 80)));
-    const main = b.ability && full !== FULL_BEAM + i ? null : fr.inks[b.owner].main;
+    const main = b.ability && full !== FULL_BEAM + i ? null : beamColour(fr, view, b);
     bar(ctx, b.x0, b.y0, b.x0 + (b.x1 - b.x0) * out, b.y0 + (b.y1 - b.y0) * out, w, main);
   }
   for (const f of view.fighters) {

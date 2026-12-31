@@ -46,6 +46,11 @@ async function measure(settings: SimulatorSettings, stale: () => boolean, cut = 
   return flMedianSec(ends);
 }
 
+/** What the row says of a show none of whose measured runs ended in time: its estimate, and no less than the time they were followed for. A single match: null. */
+export function flUnendedSec(s: SimulatorSettings): number | null {
+  return maxSecOf(s) === MAX_SHOW_SEC ? Math.max(MAX_SHOW_SEC, flEstimatedRunSec(s)) : null;
+}
+
 /** The estimate of a show too long to measure, as long as its run (the finale and the hold are the clip's: flClipSecFor()). */
 export function flEstimatedRunSec(s: SimulatorSettings): number {
   const clipSec = flShowClipEstimateSec({ kind: flShowKind({ match: s.flMatch, bestOf: s.flBestOf }), bestOf: s.flBestOf, bracketSize: s.flBracketSize, bossWaves: s.flBossWaves, cardSec: s.flCardSec, hp: s.flHp, rules: s.flRules });
@@ -121,7 +126,9 @@ export function useFightLength(settings: SimulatorSettings, update: (patch: Part
         return;
       }
       void measure(s, () => gone).then((sec) => {
-        if (!gone) setMeasured({ key, sec });
+        if (gone) return;
+        // (a show none of whose runs ended in the time they were followed for: its estimate, and no less than that time)
+        setMeasured({ key, sec: sec ?? flUnendedSec(s) });
       });
     }, 400);
     return () => {

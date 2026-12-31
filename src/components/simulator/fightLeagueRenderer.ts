@@ -802,7 +802,7 @@ export class FightLeagueLayer {
 
   /**
    * --- heavy-rules --- The fight in the house look, by the look's own painters (fightLeague/house*.ts): the floor's marks, what
-   * stands and flies under the bodies, the tails, the finish's halves, all weapons, all bodies, the shields and signs, the shots,
+   * stands and flies under the bodies, the tails, the finish's halves, all weapons, the shields, all bodies, the signs, the shots,
    * the finish's cut; then the chips, the health numbers over them (a body is never covered) and the damage number, and between two matches
    * of a show the arena's clearing. Both passes are clipped to the arena: nothing flies out over the head, the block or the
    * margins. No wash (--- plate-redesign ---).
@@ -826,12 +826,13 @@ export class FightLeagueLayer {
     this.houseBodies.drawTrails(ctx, fr, view);
     this.houseFinish.drawUnder(ctx, fr, view);
     for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawWeapons(ctx, fr, view, f, fr.x(f), fr.y(f));
+    // (a shield over the other weapons and under the bodies too: no weapon ever covers a health number)
+    for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawShields(ctx, fr, view, f, fr.x(f), fr.y(f));
     for (const f of view.fighters) {
       if (!f.alive) continue;
       this.houseBodies.drawFighter(ctx, fr, view, f);
       drawn++;
     }
-    for (const f of view.fighters) if (f.alive) weapons += this.houseWeapons.drawShields(ctx, fr, view, f, fr.x(f), fr.y(f));
     this.houseFx.drawSigns(ctx, fr, view);
     this.projectilesDrawn = things > 0 ? this.houseShots.drawShots(ctx, fr, view) : 0;
     this.houseFinish.drawOver(ctx, fr, view);

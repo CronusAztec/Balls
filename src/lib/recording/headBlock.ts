@@ -699,7 +699,7 @@ export function headLayout(ctx: ClipMeasurer, head: HeadContent, frame: HeadGeom
       if (clipWidth(ctx, words, font(size)) + swatchOf(size) <= leftWidth) return { rightWidth, leftWidth, size, lines: [words], swatch: head.verdict.swatch ? 0.5 * size : 0, verdict: true };
     }
     const size = HEAD.verdictFloor * k;
-    const fit = fitLines(ctx, words, font, size, size, HEAD.hookFloor * k, HEAD.hookStep * k, Math.max(1, leftWidth - swatchOf(size)));
+    const fit = fitLines(ctx, words, font, size, size, HEAD.hookFloor * k, HEAD.hookStep * k, Math.max(1, leftWidth - swatchOf(size)), !!head.verdict.slide && words.includes(" + ")); // (a fight's winners: no name on two lines)
     return { rightWidth, leftWidth, size: fit.size, lines: fit.lines, swatch: head.verdict.swatch ? 0.5 * fit.size : 0, verdict: true };
   }
   if (!head.hook) return { rightWidth, leftWidth, size: HEAD.hook * k, lines: [], swatch: 0, verdict: false };
