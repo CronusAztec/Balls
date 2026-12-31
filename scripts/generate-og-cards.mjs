@@ -67,7 +67,7 @@ const MODE_FRAMES = {
   colorMatch: { at: 3 },
   colourSort: { at: 3 },
   drop: { at: 3 },
-  fightLeague: { at: 3 },
+  fightLeague: { at: 12.3, seed: 18 }, // --- heavy-rules --- (the mode card's moment: the big hammer lands, 24 against 24)
   glass: { at: 3 },
   hoops: { up: 36 }, // (a line over a headline that takes two lines in Polish and Spanish)
   illusion: { at: 3 },

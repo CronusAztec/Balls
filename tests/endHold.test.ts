@@ -12,6 +12,7 @@ import { END_BANNER_HOLD_MODES, END_BANNER_HOLD_MS, endBannerHoldMs } from "@/li
 import { END_STOP_DELAY_MS, ExportEndTracker, NO_END_HOLDS } from "@/lib/recording/fastRenderPlan";
 import { END_BANNER_HOLD_MS as CANVAS_BANNER_HOLD_MS, EndBannerLayer } from "@/components/simulator/endBanner";
 import { FL_END_CHORD_HZ, FL_WIN_HOLD_SEC, flHoldStartMs } from "@/lib/physics/modes/fightLeague";
+import { NO_FL_CLIPS, resolveFlSound } from "@/lib/audio/flSoundResolve";
 import { fakeCanvas } from "./fakeCanvas";
 import { collapseDone } from "@/components/simulator/shatterRenderer";
 import { DROP_SETTLED_HZ, dropArpChordAtMs } from "@/lib/physics/modes/drop";
@@ -32,6 +33,12 @@ const WORLD = { width: 800, height: 450 };
 function startEngine(mode: SimulatorSettings["mode"], seed: number): PhysicsEngine {
   const s = { ...defaultSettings(mode), ...clipStartSettings(mode) };
   const f = finderRequestOfSettings(s, WORLD, 60);
+  return createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, seed) as PhysicsEngine;
+}
+
+/** The link base's engine of `mode` (a link that names the mode alone) for `seed`. */
+function linkEngine(mode: SimulatorSettings["mode"], seed: number): PhysicsEngine {
+  const f = finderRequestOfSettings(defaultSettings(mode), WORLD, 60);
   return createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, seed) as PhysicsEngine;
 }
 
@@ -110,6 +117,9 @@ describe("the end banner's hold", () => {
     // with a roster the longest hold plays: the teams' 3 s banner
     expect(endHoldsSec({ ...defaultSettings("shatter"), teams: [{ name: "A", color: "#fff" }] as unknown as SimulatorSettings["teams"] })).toBe(3.5);
     expect(endHoldsSec(defaultSettings("classic"))).toBe(0.5);
+    // --- heavy-rules --- Fight League: the slow finale, the card and the stop; under the heavy rules the clip ends 2.0 s after the last blow
+    expect(endHoldsSec(defaultSettings("fightLeague"))).toBeCloseTo(1.2 + 3 + 0.5, 9);
+    expect(endHoldsSec({ ...defaultSettings("fightLeague"), flRules: "heavy" })).toBe(2);
   });
 
   /**
@@ -207,7 +217,7 @@ describe("the end sting", () => {
 
   it("rings the completion chord as Fight League's verdict card starts its hold, once, a sound of its own", () => {
     for (const seed of [1, 2]) {
-      const e = startEngine("fightLeague", seed);
+      const e = linkEngine("fightLeague", seed); // (--- struck --- the start look's sounds end on two struck notes instead: below)
       const chords: { frame: number; ev: SoundEvent }[] = [];
       let holdFrom = -1;
       let frame = 0;
@@ -220,6 +230,27 @@ describe("the end sting", () => {
       }
       expect(holdFrom).toBeGreaterThan(0);
       expect(chords).toEqual([{ frame: holdFrom, ev: { type: "hit", wallIndex: 0, loop: "chord", frequency: FL_END_CHORD_HZ, level: 1, melody: false, ringVoice: "extra" } }]);
+    }
+  }, 120_000);
+
+  it("ends the start look's fight on the struck set's two notes, once, after the last blow, with no chord", () => {
+    expect(clipStartSettings("fightLeague").flSound).toBe("struck");
+    for (const seed of [1, 2]) {
+      const e = startEngine("fightLeague", seed);
+      const v = e.getFightLeagueView();
+      const notes: number[] = [];
+      let chords = 0;
+      while (!v.finished || v.timeMs < flHoldStartMs(v) + 1000 * FL_WIN_HOLD_SEC) {
+        e.update(1000 / 60, 0);
+        for (const ev of e.consumeSoundEvents()) {
+          if (ev.loop === "chord") chords++;
+          else if (ev.flCue && resolveFlSound(ev, NO_FL_CLIPS, { set: "struck", announcer: true, custom: false })?.voices.some((voice) => voice.recipe?.startsWith("verdict("))) notes.push(v.timeMs);
+        }
+        expect(v.timeMs).toBeLessThan(90_000);
+      }
+      expect(chords).toBe(0);
+      expect(notes).toHaveLength(1); // (one recipe: both notes, 250 ms apart)
+      expect(notes[0]).toBeGreaterThan(v.finishMs);
     }
   }, 120_000);
 });

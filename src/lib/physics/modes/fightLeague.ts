@@ -24,6 +24,7 @@ import {
   type FlConference,
 } from "./fightLeagueRoster";
 // --- fl-overhaul --- (Stage 3) the finale's time warp (pure visual maths; the rules never read it)
+import { FL2_ABILITY_DAMAGE_K, FL2_ATTACK_K, FL2_CONTROL_K, FL2_DAMAGE_K, FL2_HEAL_MS, FL2_INTERLUDE_MS, FL2_KO_GRACE_MS, FL2_LAST_HP, FL2_LAUNCH_MS, FL2_NEXT_MS, FL2_SHOT_K, FL2_STEPS, FL2_WEAPON_DAMAGE_K, FL2_WIDTH_K, FL2_WIN_HOLD_MS, fl2StepAt, flRules2Damage, flRules2PairK } from "./fightLeagueRules2"; // --- heavy-rules ---
 import { FL_COMBO_MS, FL_DAMAGE_MERGE_MS, FL_FINALE_BANNER_MS, FL_FINALE_MS, FL_IMPACT_DAMAGE, FL_IMPACT_GAP_MS, flFinaleScale } from "./fightLeagueFx";
 // --- fl-heavy --- (Stop The World) the heavy hits' tiers and the lead turn's thresholds (visual only: EV_HEAVY, EV_TURN and the cues)
 import { FL_CRIT_FRAC, FL_TURN_FRAC, FL_TURN_GAP_MS } from "./fightLeagueFx";
@@ -214,10 +215,18 @@ export function isFlTags(value: unknown): value is FlTags {
   return typeof value === "string" && (FL_TAG_MODES as readonly string[]).includes(value);
 }
 /** --- fl-overhaul --- (Stage 4) The sound set (URL `flSnd`): the fighters' synthesized signatures, the weapon kinds' and abilities' rows, or the first release's sounds. */
-export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy"] as const;
+export const FL_SOUND_OPTIONS = ["signature", "kinds", "legacy", "struck" /* --- struck --- blows of real materials, no announcer (flStruck.ts) */] as const;
 export type FlSoundOption = (typeof FL_SOUND_OPTIONS)[number];
 export function isFlSoundOption(value: unknown): value is FlSoundOption {
   return typeof value === "string" && (FL_SOUND_OPTIONS as readonly string[]).includes(value);
+}
+// --- heavy-rules --- The rules a fight plays by (link key `flRu`): "classic", every fight of every link made before the
+// setting, or "heavy" (fightLeagueRules2.ts: fewer and heavier blows, a hurt fighter's weapon grows). A setting of its own:
+// no theme and no look ever turns it on, and any other value reads as classic.
+export const FL_RULES = ["classic", "heavy"] as const;
+export type FlRules = (typeof FL_RULES)[number];
+export function isFlRules(value: unknown): value is FlRules {
+  return typeof value === "string" && (FL_RULES as readonly string[]).includes(value);
 }
 /** A fighter slot's value: a roster id, "random" or (--- fl-overhaul ---) a random token ("random:<division>", "random:<conference>"). */
 export function isFlSlotValue(value: unknown): value is string {
@@ -352,6 +361,11 @@ export interface FightLeagueSettings {
    * `FL_BOUT_CAP_SEC` (45) when absent, present only when the setting differs, so a default settings object is unchanged.
    */
   boutCap?: number;
+  /**
+   * --- heavy-rules --- The rules (URL `flRu`): present only when they are the heavy ones, so a settings object of the classic
+   * rules – every one made before the setting – is unchanged.
+   */
+  rules?: "heavy";
   /** The VS card's win chance (URL `flOd`; presentational). */
   odds: boolean;
   // --- end fl-overhaul ---
@@ -513,6 +527,7 @@ export interface FightLeagueFields {
   flOdds: boolean;
   // --- end fl-overhaul ---
   flBoutCap: number; // --- unlimited-sizes --- (URL `flBc`)
+  flRules: FlRules; // --- heavy-rules --- (URL `flRu`)
 }
 
 const SLOT_LETTERS = FL_SLOT_LETTERS; // (--- fl-overhaul --- Stage 5: A–F)
@@ -590,6 +605,7 @@ export function resolveFightLeagueSettings(config: Partial<FightLeagueSettings> 
     cardSec: Number.isFinite(cardSec) ? Math.round(1000 * atLeastMin(cardSec, R.flCardSec)) / 1000 : d.cardSec,
     odds: typeof c.odds === "boolean" ? c.odds : d.odds,
     ...(bout !== FL_BOUT_CAP_SEC ? { boutCap: bout } : {}), // --- unlimited-sizes ---
+    ...(c.rules === "heavy" ? { rules: "heavy" as const } : {}), // --- heavy-rules --- (nothing under the classic rules)
   };
 }
 
@@ -634,6 +650,7 @@ export function fightLeagueSettingsOf(source: FightLeagueFields): FightLeagueSet
     cardSec: source.flCardSec,
     odds: source.flOdds,
     ...(source.flBoutCap !== undefined && source.flBoutCap !== FL_BOUT_CAP_SEC ? { boutCap: source.flBoutCap } : {}), // --- unlimited-sizes --- (nothing at the default)
+    ...(source.flRules === "heavy" ? { rules: "heavy" as const } : {}), // --- heavy-rules --- (nothing under the classic rules)
   };
 }
 
@@ -678,6 +695,7 @@ export function fightLeagueSettingFields(s: FightLeagueSettings): FightLeagueFie
     flCardSec: s.cardSec,
     flOdds: s.odds,
     flBoutCap: s.boutCap ?? FL_BOUT_CAP_SEC, // --- unlimited-sizes ---
+    flRules: s.rules ?? "classic", // --- heavy-rules ---
   } as FightLeagueFields;
   for (let i = 0; i < FL_SLOTS; i++) {
     out[multField("Speed", i)] = s.speed[i];
@@ -688,10 +706,14 @@ export function fightLeagueSettingFields(s: FightLeagueSettings): FightLeagueFie
   return out;
 }
 
-/** The defaults of the feature's fields (--- unlimited-sizes --- but the bout cap, `flBoutCap`: settings.ts adds it, out of the core defaults' literal). */
-export function defaultFightLeagueFields(): Omit<FightLeagueFields, "flBoutCap"> {
-  const { flBoutCap, ...fields } = fightLeagueSettingFields(DEFAULT_FIGHT_LEAGUE_SETTINGS);
+/**
+ * The defaults of the feature's fields (--- unlimited-sizes --- but the bout cap, `flBoutCap`, and --- heavy-rules --- the rules,
+ * `flRules`: settings.ts adds them, out of the core defaults' literal).
+ */
+export function defaultFightLeagueFields(): Omit<FightLeagueFields, "flBoutCap" | "flRules"> {
+  const { flBoutCap, flRules, ...fields } = fightLeagueSettingFields(DEFAULT_FIGHT_LEAGUE_SETTINGS);
   void flBoutCap;
+  void flRules;
   return fields;
 }
 
@@ -741,7 +763,7 @@ NUMERIC_KEYS.flBc = "flBoutCap"; // --- unlimited-sizes --- (a bracket's and a b
 /** --- fl-overhaul --- (Stage 3) The spectacle's switches (URL key → field; "1" / "0") and options (URL key → field). */
 const FL_SWITCH_KEYS: Readonly<Record<string, "flSlowMo" | "flImpact" | "flDmgNumbers" | "flPlates" | "flAnnouncer" | "flCustomSounds" | "flOdds">> = { flSm: "flSlowMo", flIf: "flImpact", flDn: "flDmgNumbers", flPp: "flPlates", flAnn: "flAnnouncer" /* --- fl-overhaul --- (Stage 4) */, flCS: "flCustomSounds", flOd: "flOdds" /* --- fl-overhaul --- (Stage 5) */ };
 /** The feature's URL keys (for tools and the tests). */
-export const FIGHT_LEAGUE_URL_KEYS: readonly string[] = ["fl1", "fl2", "fl3", "fl4", "flM", "flDiv", "flA", "flH", "flSD", "flSt", "flAs", "flTg", "flSnd" /* --- fl-overhaul --- (Stage 4) */, "fl5", "fl6", "flE", "flSd" /* --- fl-overhaul --- (Stage 5) */, ...Object.keys(FL_SWITCH_KEYS), ...Object.keys(NUMERIC_KEYS)];
+export const FIGHT_LEAGUE_URL_KEYS: readonly string[] = ["fl1", "fl2", "fl3", "fl4", "flM", "flDiv", "flA", "flH", "flSD", "flSt", "flAs", "flTg", "flSnd" /* --- fl-overhaul --- (Stage 4) */, "fl5", "fl6", "flE", "flSd" /* --- fl-overhaul --- (Stage 5) */, "flRu" /* --- heavy-rules --- */, ...Object.keys(FL_SWITCH_KEYS), ...Object.keys(NUMERIC_KEYS)];
 // --- fl-overhaul --- (Stage 7) the URL key → field maps of the number fields and the switches, read-only (the README's settings
 // table, lib/physics/modes/fightLeagueDocs.ts)
 export const FL_NUMERIC_URL_FIELDS: Readonly<Record<string, keyof FightLeagueFields>> = NUMERIC_KEYS;
@@ -778,6 +800,7 @@ export function writeFightLeagueParams(settings: FightLeagueFields, base: FightL
   // --- fl-overhaul --- (Stage 5) a bracket's or a boss rush's entrant list and the seeding, only where they differ
   if (settings.flEntrants !== base.flEntrants) params.set("flE", settings.flEntrants);
   if (settings.flSeeding !== base.flSeeding) params.set("flSd", settings.flSeeding);
+  if (settings.flRules !== base.flRules) params.set("flRu", settings.flRules); // --- heavy-rules --- (no classic fight's link carries it)
   for (const [key, field] of Object.entries(FL_SWITCH_KEYS)) if (settings[field] !== base[field]) params.set(key, settings[field] ? "1" : "0");
   for (const [key, field] of Object.entries(NUMERIC_KEYS)) if (settings[field] !== base[field]) params.set(key, formatNumber(settings[field] as number));
 }
@@ -813,6 +836,8 @@ export function readFightLeagueParams(params: URLSearchParams, settings: FightLe
   if (entrants !== null) next.flEntrants = sanitizeFlEntrants(entrants);
   const seeding = params.get("flSd");
   if (isFlSeeding(seeding)) next.flSeeding = seeding;
+  const rules = params.get("flRu"); // --- heavy-rules --- (an unknown value keeps the default: classic)
+  if (isFlRules(rules)) next.flRules = rules;
   for (const [key, field] of Object.entries(FL_SWITCH_KEYS)) {
     const raw = params.get(key);
     if (raw === "1" || raw === "0") next[field] = raw === "1";
@@ -896,6 +921,13 @@ export const FL_INTRO_MS = 1500;
 /** --- fl-overhaul --- (Stage 3) The VS card's cues (ms): VS, the count 3-2-1 and FIGHT! (FL_INTRO_MS stays 1500). */
 export const FL_INTRO_CUES_MS: readonly number[] = [0, 450, 800, 1150, FL_INTRO_MS];
 /**
+ * --- heavy-rules --- How long after a match's start the fighters launch, by the rules it plays (absent: classic): the VS card's
+ * FL_INTRO_MS, or FL2_LAUNCH_MS with no card, no count and no word. With a view in hand, read `view.introMs` instead.
+ */
+export function flLaunchMs(rules?: FlRules): number {
+  return rules === "heavy" ? FL2_LAUNCH_MS : FL_INTRO_MS;
+}
+/**
  * A source (a weapon of a fighter, or its abilities) cannot hit the same fighter again for this long (one touch = one hit;
  * the same volley's projectiles excepted) – the heavy kinds' window; the light kinds' is shorter (`flSourceWindowMs()`).
  */
@@ -974,6 +1006,23 @@ export const FL_LEAD = 0.5;
 export const FL_EVADE_BOOST = 0.15;
 /** The page holds the winner banner this long before the end screen (recordings keep it). */
 export const FL_WIN_HOLD_SEC = 3;
+/**
+ * --- heavy-rules --- The page's hold of the verdict (ms) by the rules the run plays: FL_WIN_HOLD_SEC, or FL2_WIN_HOLD_MS from the
+ * last blow itself (heavy rules have no slow finale). Everything that holds, counts or draws the verdict reads it here.
+ */
+export function flWinHoldMs(view: { rules?: FlRules }): number {
+  return view.rules === "heavy" ? FL2_WIN_HOLD_MS : 1000 * FL_WIN_HOLD_SEC;
+}
+/** --- heavy-rules --- The same (s) from the page's settings, for code that has no view. */
+export function flWinHoldSecOf(settings: { flRules?: FlRules }): number {
+  return flWinHoldMs({ rules: settings.flRules }) / 1000;
+}
+/** --- heavy-rules --- The KO finale a found fight's clip counts before the hold (s): FL_FINALE_SEC, 0 under the heavy rules. */
+export function flFinaleSecOf(settings: { flRules?: FlRules }): number {
+  return settings.flRules === "heavy" ? 0 : FL_FINALE_MS / 1000;
+}
+/** What the verdict's times are read from (`rules` absent: classic). */
+export type FlEndView = Pick<FightLeagueView, "finishMs" | "finale" | "byTime"> & { rules?: FlRules };
 /** --- end-sting --- (Lane E, E5 review) The root of the completion chord under the verdict's card: C3, as the win chord's key. */
 export const FL_END_CHORD_HZ = 130.8128;
 /** --- fl-overhaul --- (Stage 3) After a verdict at the time cap, TIME! plays this long before the winner's banner (or DRAW). */
@@ -982,10 +1031,11 @@ export const FL_TIME_BANNER_MS = 900;
 /**
  * --- fl-overhaul --- (Stage 3) When the verdict's card – the winner, DRAW, DOUBLE KO – appears (simulation ms): 900 ms into a KO
  * finale, after TIME! at the cap, else at the verdict. The page holds it from flHoldStartMs() (recordings keep it).
+ * --- heavy-rules --- Under the heavy rules always at the verdict, also at the cap.
  */
-export function flWinnerShownMs(view: Pick<FightLeagueView, "finishMs" | "finale" | "byTime">): number {
+export function flWinnerShownMs(view: FlEndView): number {
   if (view.finale.from >= 0) return view.finishMs + Math.min(FL_FINALE_BANNER_MS, view.finale.until - view.finale.from); // (--- fl-overhaul --- Stage 5: an interlude's shorter finale)
-  if (view.byTime) return view.finishMs + FL_TIME_BANNER_MS;
+  if (view.byTime && view.rules !== "heavy") return view.finishMs + FL_TIME_BANNER_MS;
   return view.finishMs;
 }
 
@@ -994,14 +1044,14 @@ export function flWinnerShownMs(view: Pick<FightLeagueView, "finishMs" | "finale
  * card is up from 900 ms into it), else when the card appears – so the card stays at least FL_WIN_HOLD_SEC in every recording,
  * and a recording of a found fight lasts its duration + FL_FINALE_SEC + FL_WIN_HOLD_SEC.
  */
-export function flHoldStartMs(view: Pick<FightLeagueView, "finishMs" | "finale" | "byTime">): number {
+export function flHoldStartMs(view: FlEndView): number {
   if (view.finale.from >= 0) return Math.max(view.finale.until, flWinnerShownMs(view));
   return flWinnerShownMs(view);
 }
 
-/** --- fl-overhaul --- (Stage 3) When the page's hold of the verdict's card ends (simulation ms): FL_WIN_HOLD_SEC after it starts. */
-export function flHoldEndMs(view: Pick<FightLeagueView, "finishMs" | "finale" | "byTime">): number {
-  return flHoldStartMs(view) + 1000 * FL_WIN_HOLD_SEC;
+/** --- fl-overhaul --- (Stage 3) When the page's hold of the verdict's card ends (simulation ms): FL_WIN_HOLD_SEC (--- heavy-rules --- `flWinHoldMs()`) after it starts. */
+export function flHoldEndMs(view: FlEndView): number {
+  return flHoldStartMs(view) + flWinHoldMs(view);
 }
 /** Most fight sounds one rendered frame plays (the strongest win; KOs and abilities always sound). --- fl-overhaul --- (Stage 4) now per 60 Hz simulation tick: `FL_TICK_CUES` (fightLeagueSound.ts). */
 export const FL_SOUNDS_PER_FRAME = FL_TICK_CUES;
@@ -1037,6 +1087,8 @@ export const FL_PROJ_TRAIL_LEN = 6;
 /** The banners ring (vs, the count, FIGHT!, first blood, the KOs, the verdicts …) and the decals ring (cracks, scorches, scars). */
 export const FL_BANNER_CAP = 16;
 export const FL_DECAL_CAP = 24;
+/** --- heavy-rules --- The blows ring (`FlBlow`): longer than a whole duel under the heavy rules (about ten blows). */
+export const FL_BLOW_CAP = 64;
 /** The KO finale's length (ms; `flFinaleScale()`): defined with its curve in fightLeagueFx.ts, re-exported here. */
 export { FL_FINALE_MS };
 /** The banners' kinds (`FlBanner.kind`; their names: fightLeagueFx.ts' FL_BANNER_NAMES). */
@@ -1982,6 +2034,16 @@ export class FlFighter {
   // bracket or a boss rush (an index into `view.show.entrants`; −1 otherwise), the boss (its PHASE 2 – the one rule here), the
   // handicaps it plays with (its slot's: the VS card's BUFFED / NERFED tags and the win chance's hiding)
   sizeScale = 1;
+  // --- heavy-rules --- its weapon's form (1–3; it grows as the fighter is hurt and never goes back) and when it last changed (ms,
+  // −Infinity: never), and what the heavy rules multiply its weapon by – the reach, the width of what it swings, the radius of
+  // what it throws –: the very factors the hit test uses, for the painters. Under the classic rules 1, never and 1, 1, 1.
+  form: 1 | 2 | 3 = 1;
+  formMs = -Infinity;
+  reachK = 1;
+  sizeK = 1;
+  shotK = 1;
+  /** What a forced winner's balancing multiplies its melee reach and its breath by (`reachOf()`; 1 without one): for the house look, which draws the reach that hits. */
+  rigReach = 1;
   entrant = -1;
   boss = false;
   hcSpeed = 1;
@@ -2271,6 +2333,35 @@ export class FlEvent {
   aux = 0;
 }
 
+/**
+ * --- heavy-rules --- One blow: everything one 60 Hz step took from one fighter, whoever dealt it (a volley's pellets, a shot and
+ * its burst, two attackers at once, damage reflected back). The one source of how hard a fighter was struck, under either rules:
+ * the damage number, the chips, the wedges, the cracks and the heavy rules' stops read it. EV_DAMAGE is no such source: it is
+ * the old looks' number, and hits by one attacker within FL_DAMAGE_MERGE_MS grow it in place, with no new serial. Kept apart from
+ * the events, so their ring holds what it always held. Visual state only: no rule reads it.
+ */
+export class FlBlow {
+  /** The step it landed in (one blow a victim and step) and when its first hit did (simulation ms). */
+  step = -1;
+  t = -Infinity;
+  /** Who was struck. */
+  slot = -1;
+  /** Who dealt its largest hit (a slot; the reflecting fighter for damage thrown back) and with what (EV_DAMAGE's `src`). */
+  by = -1;
+  src = -1;
+  /** The damage dealt, summed, in hit points and as a share of the victim's full health (0.12: twelve of a hundred). Of a blow that fells, or that the forced winner's guard holds, more than was taken. */
+  value = 0;
+  share = 0;
+  /** Its largest single hit, where the victim stood then (field px) and the unit direction the hit pushed it in. */
+  top = 0;
+  x = 0;
+  y = 0;
+  dx = 0;
+  dy = 0;
+  /** 0: the victim stands. 1: it fell in this step. 2: it fell, and one side or none is left – the last blow of the match. */
+  ko: 0 | 1 | 2 = 0;
+}
+
 /** --- fl-overhaul --- (Stage 3) A banner of the match (`FB_*`), written in the same 60 Hz tick as its cue: when, about whom, a value (the count's digit). */
 export class FlBanner {
   kind = 0;
@@ -2427,6 +2518,8 @@ export interface FightLeagueView {
   /** Bumped on every restart, so renderers drop per-run caches. */
   generation: number;
   settings: FightLeagueSettings;
+  /** --- heavy-rules --- The rules this run plays by (the settings' at its init: a change waits for the restart, as `settings` may not). */
+  rules: FlRules;
   field: FlField | null;
   match: FlMatch;
   teamCount: number;
@@ -2490,6 +2583,9 @@ export interface FightLeagueView {
   bannerSerial: number;
   decals: FlDecal[];
   decalSerial: number;
+  /** --- heavy-rules --- The blows ring (FL_BLOW_CAP; the newest at (blowSerial − 1) % FL_BLOW_CAP): one entry a victim and step. */
+  blows: FlBlow[];
+  blowSerial: number;
   /** The KO finale: from the verdict (ms, −1 none) to `until`, around the KO point (x, y) of fighter `slot`. */
   finale: { from: number; until: number; x: number; y: number; slot: number };
   /** The side leading on HP share (−1: level) and when the lead last changed (ms; the lead bar's flash). */
@@ -2592,6 +2688,7 @@ function createView(): FightLeagueView {
   return {
     generation: 0,
     settings: DEFAULT_FIGHT_LEAGUE_SETTINGS,
+    rules: "classic", // --- heavy-rules ---
     field: null,
     match: "1v1",
     teamCount: 2,
@@ -2639,6 +2736,8 @@ function createView(): FightLeagueView {
     bannerSerial: 0,
     decals: Array.from({ length: FL_DECAL_CAP }, () => new FlDecal()),
     decalSerial: 0,
+    blows: Array.from({ length: FL_BLOW_CAP }, () => new FlBlow()), // --- heavy-rules ---
+    blowSerial: 0,
     finale: { from: -1, until: -1, x: 0, y: 0, slot: -1 },
     leadSide: -1,
     leadMs: -Infinity,
@@ -2917,7 +3016,11 @@ export class FightLeagueMode implements GameMode {
   }
   /** Applied on the next init (the Simulator restarts the fight when one changes); the HUD at once. */
   setSettings(patch: Partial<FightLeagueSettings>) {
-    this.settings = resolveFightLeagueSettings({ ...this.settings, ...patch });
+    const next: Partial<FightLeagueSettings> = { ...this.settings, ...patch };
+    // --- heavy-rules --- a whole settings object (the page's, the finder's) names its rules only when they are heavy, so one
+    // that names none is classic: without this a fight once heavy would stay heavy. A partial patch keeps them.
+    if (patch.fighters && patch.match && !("rules" in patch)) delete next.rules;
+    this.settings = resolveFightLeagueSettings(next);
     // (--- fl-overhaul --- Stage 3: the spectacle follows live too – the drawing only)
     const s = this.settings;
     this.view.settings = { ...this.view.settings, hud: s.hud, stage: s.stage, arenaStyle: s.arenaStyle, shake: s.shake, slowMo: s.slowMo, impact: s.impact, dmgNumbers: s.dmgNumbers, plates: s.plates, tags: s.tags, odds: s.odds /* --- fl-overhaul --- (Stage 5: the VS card's win chance) */ };
@@ -2947,6 +3050,7 @@ export class FightLeagueMode implements GameMode {
     const v = this.view;
     v.generation++;
     v.settings = s;
+    v.rules = s.rules ?? "classic"; // --- heavy-rules ---
     // --- fl-overhaul --- (Stage 5) the format (its show), the match type its bouts play and the run's sides (≤ 6)
     v.format = s.match;
     v.match = boutMatch(s.match);
@@ -2964,6 +3068,7 @@ export class FightLeagueMode implements GameMode {
     // --- fl-overhaul --- (Stage 3) the visual state starts over (the match's own part in `startMatch()`)
     v.bannerSerial = 0;
     v.decalSerial = 0;
+    v.blowSerial = 0; // --- heavy-rules ---
     this.volleySerial = 0;
     this.projSerial = 0;
     this.stepIndex = 0;
@@ -3132,7 +3237,7 @@ export class FightLeagueMode implements GameMode {
       const ids = new Set(v.fighters.map((f) => f.ballId));
       ctx.setBalls(ctx.getBalls().filter((b) => !ids.has(b.id)));
     }
-    v.introMs = now + FL_INTRO_MS;
+    v.introMs = now + flLaunchMs(v.rules); // --- heavy-rules --- (500 ms under the heavy rules)
     v.slowTimeUntil = -Infinity;
     v.slowTimeTeam = -1;
     v.slowTimeFactor = 1;
@@ -3170,6 +3275,13 @@ export class FightLeagueMode implements GameMode {
       b.t = -Infinity;
     }
     for (const d of v.decals) d.until = -Infinity;
+    for (const b of v.blows) {
+      // --- heavy-rules --- (the last match's are nobody's)
+      b.step = -1;
+      b.t = -Infinity;
+      b.slot = -1;
+      b.ko = 0;
+    }
     v.firstBloodSlot = -1;
     v.finale.from = -1;
     v.finale.until = -1;
@@ -3179,7 +3291,7 @@ export class FightLeagueMode implements GameMode {
     v.turnSlot = -1; // --- fl-heavy ---
     v.turnAmount = 0;
     v.turnTarget = -1;
-    v.introCue = 0;
+    v.introCue = v.rules === "heavy" ? FL_INTRO_CUES_MS.length : 0; // --- heavy-rules --- (no VS, no count, no "Fight.", in any look)
     v.winCue = false;
     this.koThisStep = false;
     this.graceUntil = -1;
@@ -3212,7 +3324,7 @@ export class FightLeagueMode implements GameMode {
     }
     this.snd.urgentCue(this.cue(null, "loopStop", { flLoop: -1 })); // --- fl-overhaul --- (Stage 4) the last fight's hums and holds stop
     this.stepIntroCues(now);
-    this.showIntroBanners(now);
+    if (v.rules !== "heavy") this.showIntroBanners(now); // --- heavy-rules --- (they stand on the VS card: the show's state is in the view)
   }
 
   /**
@@ -3253,7 +3365,10 @@ export class FightLeagueMode implements GameMode {
       f.hp = f.maxHp;
       f.speed = row.stats.speed * f.hcSpeed;
       f.attack = row.stats.attackSpeed * f.hcAttack;
+      if (v.rules === "heavy") f.attack *= FL2_ATTACK_K; // --- heavy-rules --- (half as many swings and shots)
       f.damage = row.stats.damage * f.hcDamage;
+      // --- heavy-rules --- its own factor, and in a duel its pair's (a match of one against one, a series of them included)
+      if (v.rules === "heavy") f.damage *= flRules2Damage(row.id) * (v.match === "1v1" ? flRules2PairK(row.id, rows[1 - i].id, s.hp) : 1);
       f.cast = row.stats.castSpeed * f.hcCast;
       if (boss) {
         f.maxHp = sh.bossMaxHp;
@@ -3266,6 +3381,7 @@ export class FightLeagueMode implements GameMode {
       }
       f.startFrac = f.maxHp > 0 ? f.hp / f.maxHp : 1;
       f.lowestHpFrac = f.startFrac;
+      if (v.rules === "heavy") this.setForm(f, fl2StepAt(f.startFrac)); // --- heavy-rules --- (a boss that comes in hurt has the weapon of its health)
       // --- fl-overhaul --- as big as typed while it fits the arena; its weight; its weapon's intent band
       f.r = Math.min(r0 * row.stats.size * f.sizeScale, fit);
       f.baseR = f.r;
@@ -3388,7 +3504,7 @@ export class FightLeagueMode implements GameMode {
     st.chances = odds.chances;
     // a boss's numbers are no rating's: its chance is an estimate
     st.est = odds.est || v.show.kind === "boss";
-    st.oddsShown = v.settings.odds && !handicapped;
+    st.oddsShown = v.settings.odds && !handicapped && v.rules !== "heavy"; // --- heavy-rules --- (the ratings are the classic rules': no win chance of theirs is a fact here)
     st.handicapped = handicapped;
   }
 
@@ -3580,6 +3696,43 @@ export class FightLeagueMode implements GameMode {
     this.bannerCues(kind, t, slot, value); // --- fl-overhaul --- (Stage 4) its sting and its call, in the same tick
   }
 
+  /** --- heavy-rules --- This step's blow on `victim`, or null: a step's entries are the ring's newest, one a victim. */
+  private blowOf(victim: FlFighter): FlBlow | null {
+    const v = this.view;
+    for (let s = v.blowSerial - 1; s >= 0 && s >= v.blowSerial - FL_BLOW_CAP; s--) {
+      const b = v.blows[s % FL_BLOW_CAP];
+      if (b.step !== this.stepIndex) break;
+      if (b.slot === victim.slot) return b;
+    }
+    return null;
+  }
+
+  /** --- heavy-rules --- `amount` more taken from `victim` in this step, by `by` with `src`, pushed along (dx, dy): its blow (`FlBlow`) begins or grows. */
+  private noteBlow(victim: FlFighter, by: FlFighter, src: number, amount: number, dx: number, dy: number, now: number) {
+    const v = this.view;
+    let b = this.blowOf(victim);
+    if (!b) {
+      b = v.blows[v.blowSerial % FL_BLOW_CAP];
+      v.blowSerial++;
+      b.step = this.stepIndex;
+      b.t = now;
+      b.slot = victim.slot;
+      b.value = 0;
+      b.top = 0;
+      b.ko = 0;
+    }
+    b.value += amount;
+    b.share = b.value / Math.max(1e-9, victim.maxHp);
+    if (!(amount > b.top)) return;
+    b.top = amount;
+    b.by = by.slot;
+    b.src = src;
+    b.x = victim.x;
+    b.y = victim.y;
+    b.dx = dx;
+    b.dy = dy;
+  }
+
   /** --- fl-overhaul --- (Stage 3) A decal on the floor for `ms` (a crack, a scorch, a scar from (x, y) to (x2, y2)). */
   private pushDecal(kind: number, t: number, ms: number, x: number, y: number, r: number, color = "#000", x2 = x, y2 = y) {
     const v = this.view;
@@ -3691,6 +3844,7 @@ export class FightLeagueMode implements GameMode {
     const share = mineMax > 0 ? mine / mineMax : 0;
     const behind = Math.max(0, Math.min(1, (best - share + 0.1) / 0.5));
     this.rigK = 0.3 + 0.7 * behind;
+    for (const f of this.view.fighters) f.rigReach = this.reachOf(f.team);
   }
 
   /** Melee reach factor of `team` under the rig. */
@@ -3902,7 +4056,7 @@ export class FightLeagueMode implements GameMode {
     const t = this.tgtS;
     if (!this.targetOf(f, t)) return false;
     const gap = Math.hypot(t.x - f.x, t.y - f.y) - f.r - t.r;
-    if (gap < 0.2 * f.r || gap > (s.reach + 3) * f.r) return false;
+    if (gap < 0.2 * f.r || gap > (s.reach * f.reachK + 3) * f.r) return false;
     if (Math.hypot(ball.vx, ball.vy) > 1.5 * f.cruise) return false;
     const speed = (f.row.stats.size >= 1.1 ? FL_LUNGE_SPEED_BIG : FL_LUNGE_SPEED) * f.cruise;
     const lead = gap / Math.max(1, 1.6 * f.cruise);
@@ -4018,8 +4172,14 @@ export class FightLeagueMode implements GameMode {
     this.pushEvent(EV_IMMUNE, now, target.x, target.y - target.r, 0, target.slot, "#fde047");
   }
 
-  /** --- fl-overhaul --- A choke's hold of `target` by `by` for `dur` s (through applyHardCc): damage at its start, over it or at its end. */
-  private applyHold(ctx: ModeContext, by: FlFighter, target: FlFighter, dur: number, damage: number, at: "start" | "over" | "end", now: number) {
+  /** --- heavy-rules --- How long a freeze or a hold of `sec` s lasts: under the heavy rules FL2_CONTROL_K of it, so nobody watches a fighter stand still for long. */
+  private controlSec(sec: number): number {
+    return this.view.rules === "heavy" ? sec * FL2_CONTROL_K : sec;
+  }
+
+  /** --- fl-overhaul --- A choke's hold of `target` by `by` for `sec` s (through applyHardCc): damage at its start, over it or at its end. */
+  private applyHold(ctx: ModeContext, by: FlFighter, target: FlFighter, sec: number, damage: number, at: "start" | "over" | "end", now: number) {
+    const dur = this.controlSec(sec); // --- heavy-rules ---
     if (!target.alive || !by.alive || !this.applyHardCc(target, now + 1000 * dur, now)) return;
     target.heldBy = by.slot;
     target.heldUntil = now + 1000 * dur;
@@ -4445,7 +4605,7 @@ export class FightLeagueMode implements GameMode {
     w.sweepTarget = -1;
     if (f.targetSlot >= 0) {
       const t = this.view.fighters[f.targetSlot];
-      const reach = f.r + (w.spec.reach + 0.5) * f.r + t.r;
+      const reach = f.r + (w.spec.reach * f.reachK + 0.5) * f.r + t.r; // (--- heavy-rules --- `reachK`: 1 under the classic rules, here and below)
       if ((t.x - f.x) ** 2 + (t.y - f.y) ** 2 <= reach * reach) {
         centre = Math.atan2(t.y - f.y, t.x - f.x);
         w.sweepTarget = t.slot;
@@ -4585,7 +4745,7 @@ export class FightLeagueMode implements GameMode {
     const gap = hasTarget ? this.gapR(f, t.x, t.y, t.r) : Infinity;
     for (const w of f.weapons) {
       const s = w.spec;
-      const reach = s.reach * this.reachOf(f.team);
+      const reach = s.reach * f.reachK * this.reachOf(f.team); // (--- heavy-rules --- the weapon as long and as wide as its form: `reachK`, `sizeK`)
       switch (s.kind) {
         case "sword": {
           // Along the velocity (turning to it), or sweeping its 120° arc; a foe in reach starts a sweep on the weapon's cadence.
@@ -4604,7 +4764,7 @@ export class FightLeagueMode implements GameMode {
           if (armed && w.sweepT <= 0 && hasTarget && gap <= reach + 0.4 && ready) this.startSweep(f, w, now);
           if (!armed) break;
           const blades = s.style === "double" ? 2 : 1;
-          for (let k = 0; k < blades; k++) bladeShape(f.x, f.y, f.r, w.angle + k * Math.PI, reach, s.size, w.shapes[k]);
+          for (let k = 0; k < blades; k++) bladeShape(f.x, f.y, f.r, w.angle + k * Math.PI, reach, s.size * f.sizeK, w.shapes[k]);
           // --- fl-overhaul --- a sweep hits each foe once; the resting blade stabs only on the weapon's cadence (a stab spends it)
           if (w.sweepT > 0) this.meleeContact(ctx, f, w, blades, 1.25, now, true);
           else if (ready && this.meleeContact(ctx, f, w, blades, 1, now, false)) w.lastSweepEnd = now;
@@ -4626,13 +4786,14 @@ export class FightLeagueMode implements GameMode {
             }
           }
           if (w.thrown >= 0 || !armed) break;
-          headShape(f.x, f.y, f.r, w.angle, reach, s.size, w.shapes[0]);
+          headShape(f.x, f.y, f.r, w.angle, reach, s.size * f.sizeK, w.shapes[0]);
           if (hasTarget) this.orbitPass(f, w, Math.atan2(t.y - f.y, t.x - f.x)); // --- fl-overhaul --- (Stage 4) the head passing its target swings
           let factor = 1;
           if (s.kind === "chain") {
             // Damage by momentum: the head's speed against the foe's, over the head's own speed at attack speed 1.
             const headSpeed = (TWO_PI / period) * (f.r + reach * f.r);
-            const nominal = (TWO_PI / s.cooldown) * (f.r + s.reach * f.r);
+            // --- heavy-rules --- (its own speed at the heavy rules' rate and length: a chain is no lighter for swinging half as often)
+            const nominal = this.view.rules === "heavy" ? ((FL2_ATTACK_K * TWO_PI) / s.cooldown) * (f.r + s.reach * f.reachK * f.r) : (TWO_PI / s.cooldown) * (f.r + s.reach * f.r);
             factor = Math.max(0.6, Math.min(1.8, headSpeed / Math.max(1, nominal)));
           }
           this.meleeContact(ctx, f, w, 1, factor, now, false);
@@ -4684,7 +4845,7 @@ export class FightLeagueMode implements GameMode {
           if (!armed) break;
           // Orbiting blades cut on contact.
           const blades = Math.min(w.loaded, w.shapes.length);
-          for (let k = 0; k < blades; k++) headShape(f.x, f.y, f.r, w.orbit + (TWO_PI * k) / s.count, s.reach - 1, s.size, w.shapes[k]);
+          for (let k = 0; k < blades; k++) headShape(f.x, f.y, f.r, w.orbit + (TWO_PI * k) / s.count, s.reach * f.reachK - 1, s.size * f.sizeK, w.shapes[k]);
           this.meleeContact(ctx, f, w, blades, 0.6, now, false);
           w.cd -= dt * atk;
           if (w.cd <= 0 && w.loaded > 0 && hasTarget) {
@@ -4799,7 +4960,7 @@ export class FightLeagueMode implements GameMode {
         w.cd = s.cooldown;
       }
       if (!armed) return;
-      bladeShape(f.x, f.y, f.r, w.angle, reach, s.size, w.shapes[0]);
+      bladeShape(f.x, f.y, f.r, w.angle, reach, s.size * f.sizeK, w.shapes[0]);
       this.meleeContact(ctx, f, w, 1, 1, now, true);
       return;
     }
@@ -4844,8 +5005,8 @@ export class FightLeagueMode implements GameMode {
     const ty = f.y + uy * tipD;
     const lx = f.x + ux * (f.r + 0.6 * e * reach * f.r);
     const ly = f.y + uy * (f.r + 0.6 * e * reach * f.r);
-    const tipR = s.size * f.r;
-    const lashHalf = 0.1 * f.r;
+    const tipR = s.size * f.r * f.sizeK; // (--- heavy-rules --- `sizeK`)
+    const lashHalf = 0.1 * f.r * f.sizeK;
     for (const o of this.view.fighters) {
       if (!o.alive || o.team === f.team || o.hp <= 0) continue;
       let factor = 0;
@@ -4901,7 +5062,7 @@ export class FightLeagueMode implements GameMode {
     }
     if (w.punchT < 0 || w.punchHit || !armed) return;
     const ext = claws ? Math.min(1, w.punchT / 0.06) : punchExtension(w.punchT);
-    fistShape(f.x, f.y, f.r, w.punchAngle, reach, s.size, ext, tmpShape);
+    fistShape(f.x, f.y, f.r, w.punchAngle, reach, s.size * f.sizeK, ext, tmpShape);
     if (this.meleeOnce(ctx, f, w, tmpShape, now)) w.punchHit = true;
   }
 
@@ -5057,6 +5218,7 @@ export class FightLeagueMode implements GameMode {
   private impactOf(q: FlMeleeHit, now: number): number {
     const a = this.view.fighters[q.attacker];
     let x = q.damage * a.damage;
+    if (this.view.rules === "heavy") x *= FL2_STEPS[a.form - 1].weapon; // --- heavy-rules --- (a grown weapon beats a small one)
     if (now < a.dmgMulUntil) x *= a.dmgMul;
     if (a.giantLeft > 0) x *= Math.max(1, a.giantMult, a.giantFrac > 0 ? 4 : 1);
     return x;
@@ -5131,7 +5293,7 @@ export class FightLeagueMode implements GameMode {
   /** A breath cone: every foe inside burns (a tick per window: at most three a breath). */
   private stepCone(ctx: ModeContext, f: FlFighter, w: FlWeaponState, now: number) {
     const s = w.spec;
-    const range = f.r + s.reach * this.reachOf(f.team) * f.r;
+    const range = f.r + s.reach * f.reachK * this.reachOf(f.team) * f.r; // (--- heavy-rules --- `reachK`)
     const half = 0.5 * s.spread * DEG;
     for (const o of this.view.fighters) {
       if (!o.alive || o.team === f.team || o.hp <= 0) continue;
@@ -5156,7 +5318,7 @@ export class FightLeagueMode implements GameMode {
     b.born = now;
     b.until = now + FL_BEAM_MS;
     b.angle = Math.atan2(w.glintY - f.y, w.glintX - f.x);
-    b.width = Math.max(1.5, s.size * f.r);
+    b.width = Math.max(1.5, s.size * f.r * f.sizeK); // (--- heavy-rules --- `sizeK`)
     b.damage = s.damage;
     b.ability = false;
     b.weapon = w.index;
@@ -5246,7 +5408,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_SHOT, a, speed, now);
     p.weapon = w.index;
     p.volley = volley;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5291,7 +5453,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_CARD, aim, speed, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5319,7 +5481,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, kind, aim, speed, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(2, (kind === PK_SPEAR ? 0.3 : s.size * 0.9) * f.r);
+    p.r = Math.max(2, (kind === PK_SPEAR ? 0.3 : s.size * 0.9) * f.r * f.sizeK); // (--- heavy-rules --- as big in the air as in the hand: `sizeK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = kind === PK_HAMMER ? "hammer" : kind === PK_SHIELD ? "shield" : "spear";
@@ -5373,7 +5535,7 @@ export class FightLeagueMode implements GameMode {
     this.launch(p, f, PK_BOMB, Math.atan2(ly - f.y, lx - f.x), 0, now);
     p.weapon = w.index;
     p.volley = ++this.volleySerial;
-    p.r = Math.max(1.5, s.size * f.r);
+    p.r = Math.max(1.5, s.size * f.r * f.shotK); // (--- heavy-rules --- `shotK`)
     p.damage = s.damage;
     p.kb = s.knockback;
     p.shape = s.shape;
@@ -5616,9 +5778,10 @@ export class FightLeagueMode implements GameMode {
           else o.slowFactor = p.slow;
           o.slowUntil = Math.max(o.slowUntil, now + 1000 * p.slowSec);
         }
-        if (landed && p.freeze > 0 && this.applyHardCc(o, now + 1000 * p.freeze, now)) {
-          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * p.freeze);
-          this.pushEvent(EV_FREEZE, now, o.x, o.y, p.freeze, o.slot, "#bae6fd");
+        const icy = landed && p.freeze > 0 ? this.controlSec(p.freeze) : 0; // (--- heavy-rules --- `controlSec()`)
+        if (icy > 0 && this.applyHardCc(o, now + 1000 * icy, now)) {
+          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * icy);
+          this.pushEvent(EV_FREEZE, now, o.x, o.y, icy, o.slot, "#bae6fd");
         }
         if (landed && p.pull && owner.alive) {
           o.pullBy = owner.slot;
@@ -5911,9 +6074,10 @@ export class FightLeagueMode implements GameMode {
     if (m.hp > 0) return;
     m.active = false;
     this.pushEvent(EV_POP, now, m.x, m.y, 0, m.owner, m.color);
-    if (m.freezeOnTouch > 0 && attacker.alive && this.applyHardCc(attacker, now + 1000 * m.freezeOnTouch, now)) {
-      attacker.frozenUntil = Math.max(attacker.frozenUntil, now + 1000 * m.freezeOnTouch);
-      this.pushEvent(EV_FREEZE, now, attacker.x, attacker.y, m.freezeOnTouch, attacker.slot, "#bae6fd");
+    const icy = m.freezeOnTouch > 0 ? this.controlSec(m.freezeOnTouch) : 0; // (--- heavy-rules --- `controlSec()`)
+    if (icy > 0 && attacker.alive && this.applyHardCc(attacker, now + 1000 * icy, now)) {
+      attacker.frozenUntil = Math.max(attacker.frozenUntil, now + 1000 * icy);
+      this.pushEvent(EV_FREEZE, now, attacker.x, attacker.y, icy, attacker.slot, "#bae6fd");
     }
     // --- fl-overhaul --- (Stage 4) its pop: the owner's decoy, summon or trap
     const owner = this.view.fighters[m.owner];
@@ -5972,6 +6136,11 @@ export class FightLeagueMode implements GameMode {
       }
     }
     let amount = damage * attacker.damage * (opts.scale ?? 1);
+    if (v.rules === "heavy") {
+      // --- heavy-rules --- fewer blows, each a heavier one; the hurt hit harder
+      const grown = FL2_STEPS[attacker.form - 1];
+      amount *= FL2_DAMAGE_K * (weapon >= 0 ? FL2_WEAPON_DAMAGE_K * grown.weapon : FL2_ABILITY_DAMAGE_K * grown.ability);
+    }
     if (now < attacker.dmgMulUntil) amount *= attacker.dmgMul;
     let knock = kb;
     if (now < attacker.dmgMulUntil) knock *= attacker.kbMul;
@@ -5994,13 +6163,16 @@ export class FightLeagueMode implements GameMode {
     if (giant > 0) {
       amount = giantDamage(amount, giant, target.hp, target.maxHp, attacker.giantBelowHalf, attacker.giantFrac);
       knock += giantKb;
-      if (giantFreeze > 0 && this.applyHardCc(target, now + 1000 * giantFreeze, now)) target.frozenUntil = Math.max(target.frozenUntil, now + 1000 * giantFreeze);
+      const icy = giantFreeze > 0 ? this.controlSec(giantFreeze) : 0; // (--- heavy-rules --- `controlSec()`)
+      if (icy > 0 && this.applyHardCc(target, now + 1000 * icy, now)) target.frozenUntil = Math.max(target.frozenUntil, now + 1000 * icy);
       this.pushEvent(EV_SHOCK, now, target.x, target.y, target.r * 2.2, attacker.slot, attacker.row.accent, 0, 0, -1, 2);
     }
     if (!(amount > 0)) return HIT_NONE;
     const before = target.hp;
     target.hp -= amount;
+    this.holdLastSide(target, before); // --- heavy-rules --- (before the rig's backstop: no double KO there)
     this.absorbLethal(target, before);
+    this.growWeapon(target, now); // --- heavy-rules ---
     // --- fl-overhaul --- (Stage 5) the story: how the hit landed (a KO's finisher) – a giant hit is its ability's, a deflected shot a reflection
     target.lastVia = opts.via ?? (giant > 0 ? FL_VIA_ABILITY : proj && proj.via > 0 ? proj.via : weapon >= 0 ? FL_VIA_WEAPON : opts.sndPrim === "trap" ? FL_VIA_TRAP : opts.sndPrim === "summon" ? FL_VIA_SUMMON : opts.sndPrim === "invulnerable" ? FL_VIA_CONTACT : FL_VIA_ABILITY);
     target.lastViaWeapon = weapon;
@@ -6058,7 +6230,9 @@ export class FightLeagueMode implements GameMode {
       const back = amount * target.reflectFrac;
       const had = attacker.hp;
       attacker.hp -= back;
+      this.holdLastSide(attacker, had); // --- heavy-rules ---
       this.absorbLethal(attacker, had);
+      this.growWeapon(attacker, now); // --- heavy-rules ---
       attacker.lastVia = FL_VIA_REFLECT; // --- fl-overhaul --- (Stage 5) the story's finisher: damage reflected back
       attacker.lastViaWeapon = -1;
       attacker.lastViaBy = target.slot;
@@ -6066,7 +6240,15 @@ export class FightLeagueMode implements GameMode {
       attacker.lastHitAmount = back; // --- fl-heavy ---
       attacker.comboCount = 0; // --- fl-overhaul --- (Stage 3: a combo breaks when its attacker takes a hit)
       this.pushEvent(EV_DAMAGE, now, attacker.x, attacker.y - attacker.r, back, attacker.slot, target.row.accent, 0, 0, (target.slot & 7) * 8 + 7, 2);
-      this.snd.offer(FL_CAT_HIT, back, this.cue(target, "impact", { flPrim: "reflect", flPan: this.panAt(attacker.x) })); // --- fl-overhaul --- (Stage 4)
+      const away = Math.hypot(attacker.x - target.x, attacker.y - target.y) || 1; // --- heavy-rules ---
+      this.noteBlow(attacker, target, (target.slot & 7) * 8 + 7, back, (attacker.x - target.x) / away, (attacker.y - target.y) / away, now);
+      const reflected = this.cue(target, "impact", { flPrim: "reflect", flPan: this.panAt(attacker.x) }); // --- fl-overhaul --- (Stage 4)
+      if (v.rules === "heavy") {
+        // --- struck ---
+        this.noteBlowSound(attacker, back, { flPrim: "reflect" });
+        reflected.flShare = back / Math.max(1e-9, attacker.maxHp);
+      }
+      this.snd.offer(FL_CAT_HIT, back, reflected);
     }
     const ball = this.byIndex[target.slot];
     const attackerBall = this.byIndex[attacker.slot];
@@ -6082,6 +6264,7 @@ export class FightLeagueMode implements GameMode {
     target.hitDx = hx;
     target.hitDy = hy;
     target.comboCount = 0;
+    this.noteBlow(target, attacker, src, amount, hx, hy, now); // --- heavy-rules ---
     // (--- fl-heavy --- no '×N' beside a share-based giant: its number is the share of the foe's maximum HP)
     this.pushEvent(EV_DAMAGE, now, target.x, target.y - target.r, amount, target.slot, attacker.row.accent, giant > 0 && attacker.giantFrac <= 0 ? amount / Math.max(1e-9, plain) : 0, blow, src, giant > 0 ? 1 : 0);
     if (!opts.quiet || giant > 0) this.pushEvent(EV_HIT, now, (target.x + (opts.fromX ?? attacker.x)) / 2, (target.y + (opts.fromY ?? attacker.y)) / 2, amount, attacker.slot, attacker.row.accent, hx, hy, src);
@@ -6145,6 +6328,41 @@ export class FightLeagueMode implements GameMode {
     ball.vy += dy * push;
     f.vx = ball.vx;
     f.vy = ball.vy;
+  }
+
+  /**
+   * --- heavy-rules --- `f`'s weapon at step `step` (0-2 of FL2_STEPS): its form and the factors every hit test above multiplies
+   * by, which are the ones the painters read. Only the heavy rules ever call it.
+   */
+  private setForm(f: FlFighter, step: 0 | 1 | 2) {
+    const k = FL2_STEPS[step];
+    f.form = (step + 1) as 1 | 2 | 3;
+    f.reachK = k.reach;
+    f.sizeK = FL2_WIDTH_K * k.size;
+    f.shotK = FL2_SHOT_K * k.size;
+  }
+
+  /** --- heavy-rules --- After `f` lost health: at two thirds and at one third of it the weapon steps up, never back (a heal changes nothing). One that just fell keeps the weapon it fell with. */
+  private growWeapon(f: FlFighter, now: number) {
+    if (this.view.rules !== "heavy" || !(f.hp > 0)) return;
+    const step = fl2StepAt(f.hp / Math.max(1e-9, f.maxHp));
+    if (step < f.form) return;
+    this.setForm(f, step);
+    f.formMs = now;
+    // --- struck --- its own cue, on the step the picture starts from (`formMs`)
+    const w = f.weapons[0];
+    this.snd.urgentCue(this.cue(f, "grow", { flVariant: step, flWeapon: w?.spec.kind, flStyle: w && w.spec.style !== "plain" ? w.spec.style : undefined }));
+  }
+
+  /**
+   * --- heavy-rules --- No double KO: after `f`'s health dropped from `before`, the last fighter of its side keeps its last point
+   * when no foe is left standing – the blow that felled the other side came first, and it won. Checked before the rig's backstop,
+   * whose count (`rigAbsorbed`) stays the rig's own.
+   */
+  private holdLastSide(f: FlFighter, before: number) {
+    if (this.view.rules !== "heavy" || f.hp > 0 || !(before > 0) || !this.lastOfTeam(f)) return;
+    for (const o of this.view.fighters) if (o.team !== f.team && o.alive && o.hp > 0) return;
+    f.hp = Math.min(before, FL2_LAST_HP);
   }
 
   /**
@@ -6232,14 +6450,16 @@ export class FightLeagueMode implements GameMode {
           f.contactDamage = e.contact;
         }
         break;
-      case "freezeAll":
+      case "freezeAll": {
+        const icy = this.controlSec(e.dur); // (--- heavy-rules ---)
         for (const o of v.fighters) {
-          if (!o.alive || o.team === f.team || !this.applyHardCc(o, now + 1000 * e.dur, now)) continue;
-          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * e.dur);
-          this.pushEvent(EV_FREEZE, now, o.x, o.y, e.dur, o.slot, "#bae6fd");
+          if (!o.alive || o.team === f.team || !this.applyHardCc(o, now + 1000 * icy, now)) continue;
+          o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * icy);
+          this.pushEvent(EV_FREEZE, now, o.x, o.y, icy, o.slot, "#bae6fd");
           this.snd.offer(FL_CAT_HIT, 1, this.cue(f, "impact", { flPrim: "freezeAll", flPan: this.panAt(o.x) })); // --- fl-overhaul --- (Stage 4)
         }
         break;
+      }
       case "choke": {
         if (!foe) break;
         const at = e.at ?? "start";
@@ -6700,7 +6920,7 @@ export class FightLeagueMode implements GameMode {
         for (const o of v.fighters) {
           if (!o.alive || o.team === m.team || o.hp <= 0 || !circlesTouch(m.x, m.y, m.r, o.x, o.y, o.r)) continue;
           m.active = false;
-          this.pushEvent(EV_TRAP, now, m.x, m.y, m.hold, m.owner, m.color);
+          this.pushEvent(EV_TRAP, now, m.x, m.y, this.controlSec(m.hold) /* --- heavy-rules --- */, m.owner, m.color);
           this.hit(ctx, owner, o, m.damage, 0, 0, 0, "blunt", { unblockable: true, ignoreIframes: true, fromX: m.x, fromY: m.y, sndPrim: "trap" });
           if (m.hold > 0 && o.alive && o.hp > 0) this.applyHold(ctx, owner, o, m.hold, 0, "start", now);
           break;
@@ -6771,9 +6991,10 @@ export class FightLeagueMode implements GameMode {
           const d = Math.hypot(o.x - m.x, o.y - m.y) || 1;
           this.hit(ctx, owner, o, m.damage, (o.x - m.x) / d, (o.y - m.y) / d, 0.5, "blunt", { fromX: m.x, fromY: m.y, sndPrim: "summon" });
         } else if (m.freezeOnTouch > 0) {
-          if (this.applyHardCc(o, now + 1000 * m.freezeOnTouch, now)) {
-            o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * m.freezeOnTouch);
-            this.pushEvent(EV_FREEZE, now, o.x, o.y, m.freezeOnTouch, o.slot, "#bae6fd");
+          const icy = this.controlSec(m.freezeOnTouch); // (--- heavy-rules ---)
+          if (this.applyHardCc(o, now + 1000 * icy, now)) {
+            o.frozenUntil = Math.max(o.frozenUntil, now + 1000 * icy);
+            this.pushEvent(EV_FREEZE, now, o.x, o.y, icy, o.slot, "#bae6fd");
           }
           m.active = false;
           this.pushEvent(EV_POP, now, m.x, m.y, 0, m.owner, m.color);
@@ -6833,6 +7054,7 @@ export class FightLeagueMode implements GameMode {
    */
   onPostUpdate(ctx: ModeContext) {
     this.stepPostUpdate(ctx);
+    if (this.view.rules === "heavy") this.blowCues(); // --- struck ---
     // --- fl-overhaul --- (Stage 4) the tick's sound state (low HP, ends, the clock, the hums' lease), then the tick closes
     this.stepSoundState(ctx.getElapsedMs());
     this.snd.endTick();
@@ -6850,6 +7072,7 @@ export class FightLeagueMode implements GameMode {
     const v = this.view;
     if (this.sndEndChord || !v.finished || ctx.getElapsedMs() < flHoldStartMs(v) - 1e-6) return;
     this.sndEndChord = true;
+    if (v.settings.sound === "struck") return; // --- struck --- (two struck notes are the verdict of that set)
     ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "chord", frequency: FL_END_CHORD_HZ, level: 1, melody: false, ringVoice: "extra" });
   }
 
@@ -6880,6 +7103,8 @@ export class FightLeagueMode implements GameMode {
       // (--- fl-overhaul --- Stage 3: its last velocity – the finale's ghost; --- fl-heavy --- the finishing blow's amount and the killer's source)
       const koEvent = this.pushEvent(EV_KO, now, f.x, f.y, f.lastHitAmount, f.slot, f.row.body, f.vx, f.vy, f.lastHitBy >= 0 ? (f.lastHitBy & 7) * 8 + 7 : -1);
       if (this.koCount < 8) this.koEvents[this.koCount++] = koEvent;
+      const felled = this.blowOf(f); // --- heavy-rules --- (the blow that felled it)
+      if (felled) felled.ko = 1;
       this.koCues(f, now); // --- fl-overhaul --- (Stage 4) its hums retract, its holds stop (the KO sting comes with its banner)
       ctx.noteImpact?.(); // the camera's shake (no wall-break sound)
       for (const b of v.beams) if (b.active && b.owner === f.slot) b.active = false;
@@ -6907,12 +7132,19 @@ export class FightLeagueMode implements GameMode {
       if (teamsAlive >= 2) this.pushBanner(FB_KO, now, e.slot);
       else e.aux = 1;
     }
+    if (this.koThisStep && teamsAlive < 2) {
+      // --- heavy-rules --- (the last blow of the match; of a trade, both)
+      for (const f of v.fighters) {
+        const felled = f.koMs === now ? this.blowOf(f) : null;
+        if (felled) felled.ko = 2;
+      }
+    }
     if (teamsAlive === 0) {
       this.finish(ctx, -1, now, true, false);
       return;
     }
     if (teamsAlive === 1) {
-      if (this.graceUntil < 0) this.graceUntil = now + FL_KO_GRACE_MS;
+      if (this.graceUntil < 0) this.graceUntil = now + (v.rules === "heavy" ? FL2_KO_GRACE_MS : FL_KO_GRACE_MS); // --- heavy-rules ---
       if (now >= this.graceUntil || !this.projectilesInAir(lastTeam)) this.finish(ctx, lastTeam, now, false, false);
       return;
     }
@@ -7011,7 +7243,7 @@ export class FightLeagueMode implements GameMode {
     const sh = v.show;
     if (!over) {
       sh.phase = "finale";
-      sh.phaseUntil = now + FL_INTERLUDE_FINALE_MS;
+      sh.phaseUntil = now + (v.rules === "heavy" ? FL2_INTERLUDE_MS : FL_INTERLUDE_FINALE_MS); // --- heavy-rules ---
       sh.interludeMs = now;
       return;
     }
@@ -7197,8 +7429,17 @@ export class FightLeagueMode implements GameMode {
   }
 
   /**
+   * --- heavy-rules --- How long the show waits after the interlude's finale: the card's `cardSec`; under the heavy rules no card
+   * in any look (`flCard` has no part there), a series goes on at once and a bracket's and a boss run's next bout in FL2_NEXT_MS.
+   */
+  private cardMs(): number {
+    if (this.view.rules !== "heavy") return 1000 * Math.max(0, this.settings.cardSec);
+    return this.view.show.kind === "series" ? 0 : FL2_NEXT_MS;
+  }
+
+  /**
    * The interlude between two matches of a show (once per 60 Hz step after a verdict that does not end it): the finale's
-   * FL_INTERLUDE_FINALE_MS, then the card's `cardSec` (0: none), then the next match – the same pairing (a series' next game, a
+   * FL_INTERLUDE_FINALE_MS, then the card's `cardSec` (0: none; the heavy rules': `cardMs()`), then the next match – the same pairing (a series' next game, a
    * rematch) or the next one (the bracket's next bout, the next wave). Draws no random number until the match's spawn.
    */
   private stepInterlude(ctx: ModeContext, now: number) {
@@ -7206,13 +7447,14 @@ export class FightLeagueMode implements GameMode {
     const sh = v.show;
     if (sh.phase === "finale" && now >= sh.phaseUntil - 1e-6) {
       sh.phase = "card";
-      sh.phaseUntil = now + 1000 * Math.max(0, this.settings.cardSec);
+      sh.phaseUntil = now + this.cardMs();
       // a boss rush's boss heals `bossHeal` of its maximum HP in every interlude (shown on the card: the bar fills)
       if (sh.kind === "boss") {
         sh.healFrom = sh.bossHp;
         sh.bossHp = Math.min(sh.bossMaxHp, sh.bossHp + Math.max(0, this.settings.bossHeal) * sh.bossMaxHp);
       }
     }
+    if (sh.phase === "card" && sh.kind === "boss" && !sh.rematchNext && v.rules === "heavy") this.healBoss(now); // --- heavy-rules ---
     if (sh.phase !== "card" || now < sh.phaseUntil - 1e-6) return;
     sh.matchIndex++;
     if (!this.samePair) {
@@ -7225,6 +7467,15 @@ export class FightLeagueMode implements GameMode {
       }
     } else if (sh.kind === "series") sh.bout = sh.games + 1;
     this.startMatch(ctx, now);
+  }
+
+  /** --- heavy-rules --- With no card to show it on, the boss's own health rises to what it heals to (picture only: the next match starts it at `bossHp`). */
+  private healBoss(now: number) {
+    const sh = this.view.show;
+    const boss = this.view.fighters[0];
+    if (!boss?.boss || !boss.alive) return;
+    const p = Math.max(0, Math.min(1, 1 - (sh.phaseUntil - now - (FL2_NEXT_MS - FL2_HEAL_MS)) / FL2_HEAL_MS));
+    boss.hp = sh.healFrom + (sh.bossHp - sh.healFrom) * (1 - (1 - p) ** 3);
   }
 
   /** A boss at FL_BOSS.phase2 of its HP or less: PHASE 2 – its speed and cast speed up for the rest of the rush (a rule: in the step, deterministic). */
@@ -7278,7 +7529,7 @@ export class FightLeagueMode implements GameMode {
     st.winnerHpFrac = max > 0 ? hp / max : 0;
     st.perfect = perfect;
     st.clutch = !perfect && max > 0 && st.winnerHpFrac <= FL_CLUTCH_FRAC + 1e-9;
-    st.upset = !st.handicapped && (st.chances[winnerTeam] ?? 1) < FL_UNDERDOG - 1e-9;
+    st.upset = v.rules !== "heavy" /* --- heavy-rules --- (as the win chance) */ && !st.handicapped && (st.chances[winnerTeam] ?? 1) < FL_UNDERDOG - 1e-9;
     st.comeback = (st.deficit[winnerTeam] ?? 0) >= FL_COMEBACK_DEFICIT - 1e-9;
     st.tags = flStoryTags(st);
   }
@@ -7289,9 +7540,11 @@ export class FightLeagueMode implements GameMode {
    * --- slow-motion --- The KO finale's slow motion is on: its own switch (`flSm`) and the Slow motion switch
    * (`config.slowMotion`, link `smo=0`) both. With the master switch off the stored `flSm` is kept as it is, and the match
    * ends exactly as with `flSm=0`: the card at once, no time warp, no pitched-down sound (`cue()`'s `flSlow` follows the
-   * finale). The fighters' "slowTime" power is a rule of the fight and stays.
+   * finale). The fighters' "slowTime" power is a rule of the fight and stays. --- heavy-rules --- The heavy rules have no slow
+   * finale at all, whatever the switches say (`finale.from` stays −1).
    */
   private finaleSlowMo(): boolean {
+    if (this.view.rules === "heavy") return false;
     return this.view.settings.slowMo && this.ctxRef?.config.slowMotion !== false;
   }
 
@@ -7303,14 +7556,18 @@ export class FightLeagueMode implements GameMode {
     const v = this.view;
     if (doubleKo) this.pushBanner(FB_DOUBLE_KO, now);
     else if (byTime) {
-      this.pushBanner(FB_TIME, now);
-      if (winnerTeam < 0) this.pushBanner(FB_DRAW, now + FL_TIME_BANNER_MS);
+      const heavy = v.rules === "heavy"; // --- heavy-rules --- (the verdict stands at the cap: no word before it)
+      if (!heavy) this.pushBanner(FB_TIME, now);
+      if (winnerTeam < 0) this.pushBanner(FB_DRAW, heavy ? now : now + FL_TIME_BANNER_MS);
     } else if (winnerTeam < 0) this.pushBanner(FB_DRAW, now);
     else {
       // the last fighter to go down and where it fell
       let ko: FlFighter | null = null;
       for (const f of v.fighters) if (!f.alive && (!ko || f.koMs >= ko.koMs)) ko = f;
-      this.pushBanner(FB_FINAL_KO, now, ko ? ko.slot : -1);
+      // --- heavy-rules --- its sting and its call alone: no word stands between the last blow and the verdict, and in the ring its
+      // 900 ms at the higher priority made the schedule drop the winner's banner, which is due in the same step (flBannerSchedule())
+      if (v.rules === "heavy") this.bannerCues(FB_FINAL_KO, now, ko ? ko.slot : -1, 0);
+      else this.pushBanner(FB_FINAL_KO, now, ko ? ko.slot : -1);
       if (this.finaleSlowMo() && ko) {
         v.finale.from = now;
         v.finale.until = now + (showOver ? FL_FINALE_MS : FL_INTERLUDE_FINALE_MS); // (--- fl-overhaul --- Stage 5: an interlude's finale is shorter)
@@ -7522,6 +7779,7 @@ export class FightLeagueMode implements GameMode {
       if (ev.flPan === undefined) ev.flPan = this.panAt(f.x);
       f.sndN++;
       ev.flVar = (f.sndN * 0.6180339887498949) % 1;
+      if (this.view.rules === "heavy") ev.flForm = f.form; // --- struck ---
       if (cue !== "match" && cue !== "announcer" && cue !== "loopStart" && cue !== "loopStop") {
         const v = this.view;
         const now = this.now();
@@ -7577,9 +7835,12 @@ export class FightLeagueMode implements GameMode {
     // adds the 'critical' match sting (the urgent key keeps one of each per attacker per tick)
     const share = blow / Math.max(1e-9, target.maxHp);
     const heavy = share >= FL_HEAVY_FRAC;
+    const ruled = this.view.rules === "heavy"; // --- struck ---
+    if (ruled) this.noteBlowSound(target, amount, this.soundOf(attacker, weapon, legacy, opts));
     if (opts.sndCue === "silent" && !heavy) return;
     const level = Math.min(1, 0.45 + amount / 20);
     const base: Partial<SoundEvent> = { flPan: this.panAt(target.x), flLevel: level, fight: legacy, frequency: fighterPitch(attacker.slot), level };
+    if (ruled) base.flShare = amount / Math.max(1e-9, target.maxHp); // --- struck --- (a part of its blow)
     if (giant || heavy) {
       this.snd.urgentCue(this.cue(attacker, "impact", { ...base, flPrim: "giantHit", flLevel: 1 }));
       if (share >= FL_CRIT_FRAC && target.hp > 0) this.snd.urgentCue(this.cue(attacker, "match", { flRow: "critical" }));
@@ -7603,6 +7864,43 @@ export class FightLeagueMode implements GameMode {
     this.snd.offer(FL_CAT_HIT, amount, ev);
   }
 
+  // --- struck ---
+  /** What struck each of the ring's blows (weapon, style, colour, shape, primitive), by its place in the ring: its largest hit's. */
+  private readonly blowSnd: (Partial<SoundEvent> | null)[] = new Array<Partial<SoundEvent> | null>(FL_BLOW_CAP).fill(null);
+
+  /** What a hit is made of, as `hitCue()` names it: an ability's primitive, a weapon, a kind of its own or a projectile's shape. */
+  private soundOf(attacker: FlFighter, weapon: number, legacy: FlSoundKind, opts: HitOptions): Partial<SoundEvent> {
+    if (opts.sndPrim) return { flPrim: opts.sndPrim };
+    const w = weapon >= 0 ? attacker.weapons[weapon] : undefined;
+    if (w) return { flWeapon: w.spec.kind, flStyle: w.spec.style !== "plain" ? w.spec.style : undefined, flColor: w.spec.color ?? attacker.row.accent };
+    if (opts.sndKind) return { flWeapon: opts.sndKind };
+    return opts.projectile ? { flShape: opts.projectile.shape, flPrim: "volley" } : { flWeapon: KIND_OF_SOUND[legacy] };
+  }
+
+  /** A hit of `amount` on `target` sounds like `what`: this step's blow keeps it when the hit is its largest. */
+  private noteBlowSound(target: FlFighter, amount: number, what: Partial<SoundEvent>) {
+    const b = this.blowOf(target);
+    if (b && b.top === amount) this.blowSnd[this.view.blows.indexOf(b)] = what;
+  }
+
+  /**
+   * The heavy rules' own hit cue, "blow": one for every entry this step wrote into the blows' ring, once its KO is known, so the
+   * sound and the picture are light, heavy or last by the same numbers on the same step. Only the set "struck" has a sound for
+   * it (flStruck.ts); the others play the hits.
+   */
+  private blowCues() {
+    const v = this.view;
+    for (let s = Math.max(0, v.blowSerial - FL_BLOW_CAP); s < v.blowSerial; s++) {
+      const i = s % FL_BLOW_CAP;
+      const b = v.blows[i];
+      if (b.step !== this.stepIndex) continue;
+      const by = v.fighters[b.by];
+      if (by) this.snd.urgentCue(this.cue(by, "blow", { ...this.blowSnd[i], flPan: this.panAt(b.x), flVariant: s, flShare: b.share, flKo: b.ko || undefined }));
+      this.blowSnd[i] = null;
+    }
+  }
+  // --- end struck ---
+
   /** The cast of effect `e`: its fire (a fused shockwave's fuse, a spin), its hold (`flSec`, a key its KO stops) and its end's time. */
   private castCues(f: FlFighter, e: FlEffect, now: number) {
     const idx = Math.max(0, Math.min(3, f.row.ability.effects.indexOf(e)));
@@ -7610,7 +7908,8 @@ export class FightLeagueMode implements GameMode {
       if (e.delay && e.delay > 0) this.snd.urgentCue(this.cue(f, "fuse", { flPrim: e.p, flSec: e.delay }));
       else this.snd.urgentCue(this.cue(f, e.spin ? "spin" : "fire", { flPrim: e.p, fight: "blunt", frequency: 98, level: 0.9 }));
     } else if (e.p !== "blinkStrike") this.snd.urgentCue(this.cue(f, "fire", { flPrim: e.p, flShape: e.p === "volley" ? e.shape : undefined }));
-    const dur = e.p === "pull" ? 0.7 : "dur" in e && typeof e.dur === "number" ? e.dur : 0;
+    const sec = e.p === "pull" ? 0.7 : "dur" in e && typeof e.dur === "number" ? e.dur : 0;
+    const dur = e.p === "freezeAll" || e.p === "choke" ? this.controlSec(sec) : sec; // --- heavy-rules --- (it sounds as long as it holds)
     if (dur > 0 && e.p !== "summon" && e.p !== "decoys" && e.p !== "trap") {
       // a beam's ray and a ring loop for their duration (their KO or the verdict stops them); every other hold sustains
       const loop = e.p === "beam" || e.p === "fireRing";
@@ -7675,6 +7974,11 @@ export class FightLeagueMode implements GameMode {
       return { chord: [...WIN_CHORD], accent: true };
     };
     const ko: Partial<SoundEvent> = { fight: "ko", frequency: 82.41, level: 1 };
+    if (v.rules === "heavy" && (kind === FB_KO || kind === FB_FINAL_KO || kind === FB_DOUBLE_KO)) {
+      // --- struck --- the blow that felled it has a cue of its own (`blowCues()`)
+      const blow = f ? this.blowOf(f) : v.blowSerial > 0 ? v.blows[(v.blowSerial - 1) % FL_BLOW_CAP] : null;
+      if (blow && blow.step === this.stepIndex && blow.ko > 0) ko.flKo = blow.ko === 2 ? 2 : 1;
+    }
     switch (kind) {
       case FB_VS:
         match("vs", null);
@@ -7712,7 +8016,7 @@ export class FightLeagueMode implements GameMode {
         call("draw");
         break;
       case FB_WIN:
-        match("win", f, chord());
+        match("win", f, v.rules === "heavy" && !v.finished ? { ...chord(), flVariant: 1 } : chord()); // (--- struck --- 1: a game of a show that goes on)
         call("wins", 0.3);
         break;
       case FB_PERFECT:
@@ -7943,6 +8247,11 @@ export class FightLeagueMode implements GameMode {
       }
       e.x2 = mapX(e.x2);
       e.y2 = mapY(e.y2);
+    }
+    // --- heavy-rules --- (where a blow landed: its chips and its number stand there)
+    for (const b of v.blows) {
+      b.x = mapX(b.x);
+      b.y = mapY(b.y);
     }
     // --- fl-overhaul --- (Stage 3) the visual state: trails, the finale's drift, decals
     for (const f of v.fighters) {

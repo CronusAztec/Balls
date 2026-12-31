@@ -1181,7 +1181,7 @@ export class ToneGenerator {
       if (res.voices.length === 0) return;
       let time = at;
       const bus = res.voices[0].bus;
-      if ((bus === "swing" || bus === "shoot" || bus === "hit") && this.music.quantizeToBeat) {
+      if ((bus === "swing" || bus === "shoot" || bus === "hit") && this.music.quantizeToBeat && this.flSettings.set !== "struck" /* --- struck --- a sound starts on its blow */) {
         const t = this.scheduleTime(now);
         if (bus === "swing" && t - now > 0.12) return;
         time = Math.max(time, t);

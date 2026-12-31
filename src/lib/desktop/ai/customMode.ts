@@ -1,4 +1,5 @@
-import type { SimulatorSettings } from "@/lib/settings";
+import { clipStartSettings } from "@/lib/clipPacing";
+import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import type { AgentTask } from "./agent";
 import type { JsonSchema } from "./jsonSchema";
 import { relevantAssistantSettings } from "./settingsFilter";
@@ -79,6 +80,34 @@ export function customModeTask(request: string, current: SimulatorSettings, loca
   };
 }
 
+// --- heavy-rules --- What a fight is played by besides its fighters: the rules, and what the start look sets with them.
+const FIGHT_BASE = ["flRules", "flHp", "ballRadius", "flSound", "flOdds"] as const;
+type FightBase = Partial<Pick<SimulatorSettings, (typeof FIGHT_BASE)[number]>>;
+const fightBase = (s: Partial<SimulatorSettings>): FightBase => Object.fromEntries(FIGHT_BASE.map((key) => [key, s[key]]));
+
+/**
+ * --- heavy-rules --- What a saved mode on a Fight League base needs beside its patch: one saved before the heavy rules names none, and was
+ * made and balanced for the classic fight. It gets that fight back (its own values win), except on a page that already plays it.
+ */
+export function savedModeBase(patch: Readonly<Record<string, unknown>>, page: SimulatorSettings): FightBase {
+  if (patch.mode !== "fightLeague" || patch.flRules !== undefined || (page.mode === "fightLeague" && page.flRules === "classic")) return {};
+  const base = fightBase(defaultSettings("fightLeague"));
+  for (const key of FIGHT_BASE) if (patch[key] !== undefined) delete base[key];
+  return base;
+}
+
+/** --- heavy-rules --- A new mode on a fight keeps the rules it was made under, and what goes with them: the page's fight, or the start look another mode opens it in. */
+function withFightBase(patch: Record<string, number | boolean | string>, current: SimulatorSettings): Record<string, number | boolean | string> {
+  if (patch.mode !== "fightLeague") return patch;
+  const base = fightBase(current.mode === "fightLeague" ? current : clipStartSettings("fightLeague"));
+  const out = { ...patch };
+  for (const key of FIGHT_BASE) {
+    const value = base[key];
+    if (out[key] === undefined && value !== undefined && Object.keys(out).length < MAX_PATCH_KEYS) out[key] = value;
+  }
+  return out;
+}
+
 /** The spec a valid answer becomes (the patch as the page checked it, snapped to the settings' steps). */
 export function customModeFrom(result: CustomModeResult, current: SimulatorSettings, takenIds: ReadonlySet<string>): CustomModeSpec | null {
   const checked = validateSettingsPatch(current, patchFromChanges(result.changes));
@@ -89,7 +118,7 @@ export function customModeFrom(result: CustomModeResult, current: SimulatorSetti
   const slug = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20) || "mode";
   let id = `mymode-${slug}`;
   for (let i = 2; takenIds.has(id); i++) id = `mymode-${slug}-${i}`;
-  return { id, name, description, patch: checked.patch as Record<string, number | boolean | string>, createdAt: new Date().toISOString() };
+  return { id, name, description, patch: withFightBase(checked.patch as Record<string, number | boolean | string>, current), createdAt: new Date().toISOString() };
 }
 
 /** A stored list of modes, repaired: wrongly shaped entries dropped, text cleaned, duplicates and the limit enforced. */

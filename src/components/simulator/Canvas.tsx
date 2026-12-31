@@ -110,7 +110,7 @@ import { FrameBudget } from "@/lib/simulation/frameBudget";
 import { OfflineRealTime, RealTimeClock, STEP_MS as REAL_TIME_STEP_MS, realWallMs, type RealTimeInput, type RealTimeStepper } from "@/lib/simulation/realTime"; // --- slow-motion --- (the live loop with the switch off; offline, the frames that pay their own time)
 import { EXTRA_BALL_COLORS } from "@/lib/physics/ballStats";
 // --- uncap-all --- the speed readout (the fastest ball, short numbers) and Numbers overflowed
-import { DEFAULT_UNCAP_LABELS, drawUncapHud, fastestSpeed, writeUncapDataset, type UncapInfo, type UncapLabels } from "./uncapRenderer";
+import { DEFAULT_UNCAP_LABELS, drawUncapHud, fastestSpeed, showUncap, uncapLines, writeUncapDataset, type UncapInfo, type UncapLabels } from "./uncapRenderer";
 import { ringDrawStride, ringDrawn } from "./ringLod"; // --- review fix (recording-export) --- rings past the slider drawn at about one per pixel
 // --- odd-maze --- the Maze: the field, the painted trail, the glowing walls, the fog, the halos, the badge, the HUD and the banner
 import { DEFAULT_MAZE_LABELS, MAZE_DATA_KEYS, MazeLayer, writeMazeDataset, type MazeLabels, type MazeRenderOptions } from "./mazeRenderer";
@@ -132,7 +132,7 @@ import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPat
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont, verdictWords } from "./clipType";
 import { shrinkHud, shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
 import { StageLayer } from "./stageLayer"; // --- plate-redesign ---
-import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headOpen, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock";
+import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headOpen, headPlace, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseMatchSpan, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { closeHouseView, houseFieldView, houseRingsView, openHouseView } from "./houseView"; // --- plate-redesign --- (where String Battle's ring and the Maze stand in the square)
@@ -1644,7 +1644,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const groundKey = (inLook: boolean) => {
       const look = backgroundLook();
       const own = engine.isFightLeagueMode() && !inLook ? framesDrawnRef.current : engine.isBeatMachineMode() && machineLayer.fillsFrame;
-      return `${look.type}|${look.colors.join()}|${look.dim}|${engine.getCurrentModeName()}|${own}`;
+      return `${look.type}|${look.colors.join()}|${look.dim}|${engine.getCurrentModeName()}|${own}|${engine.isFightLeagueMode() ? flLayer.houseGround : "" /* --- heavy-rules --- (its fan-made line lies in the bar) */}`;
     };
 
     const draw = (ts?: number) => {
@@ -1819,7 +1819,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (engine.isFightLeagueMode()) {
         flKoStopMs += frameMs;
         flHeavyStopMs += frameMs;
-        const cue = flLayer.cameraCue(engine.getFightLeagueView(), flReduced);
+        const cue = flLayer.cameraCue(engine.getFightLeagueView(), flReduced, flHeavyStopMs, cam.slowMotion); // (--- heavy-rules --- under the heavy rules the stops keep a gap, and none runs with Slow motion off)
         if (cue) {
           cam.dip(cue.dipMs, cue.factor, cue.rampInMs);
           flHeavyStopMs = 0;
@@ -2107,9 +2107,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         flRender.reducedMotion = flReduced;
         flRender.cameraShake = cam.settings.screenShake > 0;
         flRender.debug = flDebug;
-        flRender.koStopMs = flKoStopMs; // --- fl-heavy ---
+        flRender.koStopMs = flView.rules === "heavy" && !cam.slowMotion ? Infinity : flKoStopMs; // --- fl-heavy --- (--- heavy-rules --- no stop ran with Slow motion off: not an earlier run's clock)
         flRender.heavyStopMs = flHeavyStopMs;
         flRender.labels = (labelsRef.current ?? DEFAULT_LABELS).fightLeague ?? DEFAULT_FIGHT_LEAGUE_LABELS;
+        // --- heavy-rules --- the frame the house look is laid out for: the clip's while one is made, else the stage's, which has the
+        // clip's shape (a phone's open sheet shows the square alone, under a strip); and whether the clip asks its question
+        const flOut = exportSizeRef.current;
+        flLayer.tall = flOut ? !headPlace(flOut.width, flOut.height).strip : frameLayer ? frameLayer.hasBar() : !headPreview(size.width, size.height, Math.min(size.width, size.height), cy).overSquare;
+        flLayer.clip = !!flOut;
+        flLayer.question = !!houseHookRef.current || !!loopHudRef.current;
         flLayer.applyWorld(ctx, flView, flRender, Math.min(size.width, size.height));
       }
       // --- end fl-overhaul ---
@@ -3503,6 +3509,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (house && (engine.isPolyrhythmMode() || engine.isIllusionMode())) break; // --- plate-redesign --- (Polyrhythm and Circle Illusion strike nothing: their only pieces were the finale's confetti)
         if (house && mergeRingView) break; // --- plate-redesign --- (Merge Ring: a merge is its own ring and ticks, mergeRingRenderer.ts)
         if (house && (spiralGlassView || glassView?.homeReached || journeyView?.homeReached)) break; // --- plate-redesign --- (Spiral Glass, and the door Glass Smash and the Journey end at: their own shards, the lit door and the verdict, no confetti)
+        if (house && flView) break; // --- heavy-rules --- (Fight League: a blow's own chips and the last blow's halves, houseFx.ts and houseFinish.ts; no confetti)
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();
         ctx.translate(part.x, part.y);
@@ -3681,7 +3688,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       uncapInfo.speed = fastestSpeed(engine.getBalls());
       uncapInfo.bounce = engine.getBounceSpeedMultiplier();
       uncapInfo.rescued = unlimitedView.rescued;
-      uncapInfo.show = unlimitedView.on;
+      showUncap(uncapInfo, unlimitedView.on, house && flView !== null /* --- fight-panel --- */);
       if (orbView) uncapInfo.show = false; // --- orb-grid --- (the orbs have no ball speed to read out: the placeholder ball stands still)
       if (uncapInfo.show) {
         const sq = Math.min(size.width, size.height);
@@ -4317,8 +4324,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // The mode's own banner in the middle – an escape, or --- gerald-multipliers --- OUTGREW THE ARENA – moves the winner's lower.
           modeBanner: (engine.isShatterMode() && engine.hasShatterEscaped() && collapseDone(engine.getShatterView())) /* --- shatter-demolition --- */ || (isColorMatch && engine.hasColorMatchEscaped()) || multView.outgrown || (!!lcView && lcView.finished) /* --- land-claim --- (its verdict in the middle) */ || endBannerMid /* --- end-banner --- (any mode's end banner there) */,
           holdBanner: cam.holdsEndScreen(), // --- camera --- the winner banner waits for the escape replay
-          modeVerdict: !!lcView && landClaimVerdictShows(lcView), // --- verdict-plate --- (Land Claim's plate names the winner: no second card)
-          ownCounter: !!loopHudRef.current, // --- plate-redesign --- (the loop HUD's counter is handed below: it stands before the leading team's)
+          modeVerdict: !!lcView && landClaimVerdictShows(lcView) /* --- verdict-plate --- (Land Claim's plate names the winner: no second card) */ || (!!flView && !!house), // --- heavy-rules --- (the fight's own verdict in the house look, when its finish says so)
+          ownCounter: !!loopHudRef.current || (!!flView && house) /* --- heavy-rules --- (a fight counts no team's walls) */, // --- plate-redesign --- (the loop HUD's counter is handed below: it stands before the leading team's)
         });
       }
 
@@ -4387,7 +4394,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const words = hudSpec && hudFrame ? loopHudHouseWords(hudSpec, hudFrame) : houseHookWords(hookSpec!);
         const { house: ownWords, locale } = hudSpec ?? { house: hookSpec!, locale: hookSpec!.locale };
         const oneColour = !!lcView?.pyramid && lcView.teams < 2; // (a pyramid of one colour has nobody to claim more land than: the loop HUD's title, or no question)
-        const held = !!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour); // (a title typed in the mode's own field, String Battle's or Land Claim's, is the hook already)
+        const held = (!!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour)) || (!!flView && !ownWords?.title?.trim()) /* --- heavy-rules --- (Fight League asks with its fighters' names, under a loop HUD too) */; // (a title typed in the mode's own field, String Battle's or Land Claim's, is the hook already)
         handHook(held ? "" : capitalFirst(words.hook, locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), locale));
         if (ownWords && !ownWords.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own, while no title is typed)
         if (hudSpec?.house && !hudSpec.house.title?.trim() && oneColour) handHook(capitalFirst(hudSpec.title, locale));
@@ -5058,7 +5065,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (lcView && lcLayer.endBanner.shown) hud.block(lcLayer.endBanner.rect.x, lcLayer.endBanner.rect.y, lcLayer.endBanner.rect.w, lcLayer.endBanner.rect.h);
         if (unlimitedView.on) noteCornerReadouts(hud, liveSquare, true, (unlimitedView.full ? 1 : 0) + (frameBudget.slow ? 1 : 0) + (unlimitedView.crowd > 0 ? 1 : 0), 0);
         else if (realTimeBadge) noteCornerReadouts(hud, liveSquare, true, 1, 0); // --- slow-motion --- (the real-time badge alone)
-        if (uncapInfo.show) noteCornerReadouts(hud, liveSquare, false, uncapInfo.rescued > 0 ? 2 : 1, 0);
+        if (uncapInfo.show) noteCornerReadouts(hud, liveSquare, false, uncapLines(uncapInfo), 0);
         if (journeyView && p.journeyHud) noteJourneyHud(hud, journeyView.field); // (--- templates --- AI studio step 4b: none switched off)
         if (raceView) noteRaceHud(hud, raceView, raceRef.current, titleInset);
         if (multBoard) noteHomeCounter(hud, liveSquare);

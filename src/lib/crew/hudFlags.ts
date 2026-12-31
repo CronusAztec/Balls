@@ -1,5 +1,6 @@
 import type { ModeId } from "@/lib/physics/types";
 import type { SimulatorSettings } from "@/lib/settings";
+import { isHouseLook } from "@/lib/clipLook"; // --- heavy-rules ---
 import { loopHudModeText } from "@/lib/loop/hud";
 import { teamsPlayIn } from "@/lib/teams";
 
@@ -89,8 +90,8 @@ export const HUD_FLAGS: readonly HudFlag[] = [
   { key: "plPills", modes: onlyIn("powerLayers"), kind: "labels", on: (s) => s.plPills, texts: one, counts: false, words: "two rule labels at the top" },
   { key: "rcStandings", modes: onlyIn("race"), kind: "hud", on: (s) => s.rcStandings, texts: one, counts: false, words: "live standings with names and gaps" },
   { key: "rcMiniMap", modes: onlyIn("race"), kind: "picture", on: (s) => s.rcMiniMap, texts: none, counts: false, words: "a mini-map of the track" },
-  { key: "flHud", modes: onlyIn("fightLeague"), kind: "hud", on: (s) => s.flHud, texts: one, counts: true, words: "names, health bars and stat lines" },
-  { key: "flDmgNumbers", modes: onlyIn("fightLeague"), kind: "picture", on: (s) => s.flDmgNumbers, texts: none, counts: false, words: "floating damage numbers" },
+  { key: "flHud", modes: onlyIn("fightLeague"), kind: "hud", on: (s) => s.flHud, texts: one, counts: true, words: "each side's name with a health bar" },
+  { key: "flDmgNumbers", modes: onlyIn("fightLeague"), kind: "picture", on: (s) => s.flDmgNumbers, texts: none, counts: false, words: "a damage number at each blow" },
   { key: "ogHud", modes: onlyIn("orbGrid"), kind: "hud", on: (s) => s.ogHud, texts: one, counts: false, words: "a line naming the orbs" },
   { key: "lcHud", modes: onlyIn("landClaim"), kind: "hud", on: (s) => s.lcHud, texts: one, counts: false, words: "a title with a bar and a counter per side" },
   // --- crew --- (AI studio step 4b) the two overlays a setting switches since then (Canvas.tsx `journeyHud`, `sgHud`): the Journey's
@@ -228,7 +229,9 @@ export const MODE_END_BANNERS: readonly ModeEndBanner[] = [
   { mode: "battle", at: "finish", words: "the champion's banner" },
   { mode: "ctf", at: "finish", words: "the champion's banner" },
   { mode: "stringBattle", at: "finish", words: "the champion's banner" },
-  { mode: "fightLeague", at: "finish", words: "KO!, then the champion's banner and card" },
+  // --- heavy-rules --- (in the house look the head's line names the one left standing, over the health left; no card)
+  { mode: "fightLeague", at: "finish", when: (s) => !isHouseLook(s), words: "KO!, then the champion's banner and card" },
+  { mode: "fightLeague", at: "finish", when: (s) => isHouseLook(s), words: "a line naming the one left standing, with the health left as a big number" },
   { mode: "territory", at: "finish", words: "the champion's banner with the share of the board" },
   { mode: "landClaim", at: "finish", words: "the champion's banner with the land taken" },
   { mode: "drop", at: "finish", words: "a SETTLED! banner with the balls at rest" },

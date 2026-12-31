@@ -7,6 +7,26 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.24.0 · 2026-12-31
+
+Fight League rebuilt, with a weapon that grows
+
+### New
+
+- Fight League has new Heavy rules. Blows are fewer and harder, and a hurt fighter's weapon grows, so the one behind can still win.
+- In the theme Plate a fight has a new picture. The clip asks who will win, and a health bar for each side stands above the arena. The last blow cuts the loser in two.
+- In Plate the fighters and their weapons are drawn anew. Two fighters of a similar colour are now told apart.
+- Struck is a new set of fight sounds. A blade, a hammer and a fist each sound different, and a hard blow sounds heavier. A new fight starts with it.
+
+### Improved
+
+- Under the Heavy rules the fight starts after half a second, with no card before it, and the clip ends two seconds after the last blow.
+- The Fight League panel starts with the two fighters as pictures. Below them are the format, ready matchups and the fight's length. Every other setting is under More fight settings.
+- You can find a fighter by name, weapon or power. The list is in groups such as Comics, Games and Anime.
+- In Fight League, Make me a clip keeps your matchup and looks for a good run of it. It no longer writes a title or a caption.
+- Older links and presets play the same fight, with the same winner. The ones in Plate show it in the new picture.
+- For the old rules in a new fight, open More fight settings and choose Classic under Fight rules.
+
 ## Website 1.23.0 · 2026-12-30
 
 A ball video guide with sources, and new tools for posting

@@ -40,6 +40,8 @@ import { MAZE_KEYS } from "./sections/MazeSection"; // --- odd-maze ---
 import { CONVEYOR_KEYS, showsRespawn, showsSwarmLimit } from "./sections/ConveyorSection"; // --- gerald-conveyor --- (--- unlimited-sizes --- and the swarm's ceiling)
 import { ORB_GRID_KEYS } from "./sections/OrbGridSection"; // --- orb-grid ---
 import { FIGHT_LEAGUE_KEYS } from "./sections/FightLeagueSection"; // --- fight-league ---
+import { flKeyIdle } from "./sections/fightLeaguePanel"; // --- fight-panel ---
+import type { FlRules, FlSoundOption } from "@/lib/physics/modes/fightLeague"; // --- fight-panel ---
 import { LAND_CLAIM_KEYS } from "./sections/LandClaimSection"; // --- land-claim ---
 import { COLOUR_SORT_KEYS } from "./sections/ColourSortSection"; // --- colour-sort ---
 import { STAR_CHORDS_KEYS } from "./sections/StarChordsSection"; // --- chord-stars ---
@@ -225,6 +227,9 @@ export interface PanelShown {
   clipCheck?: boolean;
   /** --- plate-redesign --- The page is in the house look: the clip's question in the place of the loop HUD (sections/LoopSection.tsx). */
   houseLook?: boolean;
+  /** --- fight-panel --- Fight League's rules and sound set (absent: the mode's own): the settings they leave no part in go. */
+  flRules?: FlRules;
+  flSound?: FlSoundOption;
 }
 
 const MULTIPLIER_GROUP_SET: ReadonlySet<string> = new Set(MULTIPLIER_KEYS);
@@ -287,12 +292,16 @@ export function sectionKeyShown(key: string, p: PanelShown, multipliers: boolean
   return true;
 }
 
+/** --- fight-panel --- Fight League's own settings that do nothing as the page stands (the house look, the rules, the sound set): out of the panel, the search and the palette. */
+export const fightHides = (key: string, p: PanelShown): boolean => p.mode === "fightLeague" && flKeyIdle(key, { house: !!p.houseLook, rules: p.flRules, sound: p.flSound });
+
 /**
  * --- review fix (panel-basics) --- Whether a key the panel's search box matched shows a control among the results: the
  * mode's own block shows there (in the Ball or Visual results), a search alias shows what it names, any other key as
  * sectionKeyShown() says. A group whose matches all fail this gets no heading in the results.
  */
 export function searchKeyShown(key: string, p: PanelShown, multipliers: boolean): boolean {
+  if (fightHides(key, p)) return false; // --- fight-panel ---
   if ((MODE_BLOCK_KEYS[p.mode] ?? []).includes(key)) return true;
   if (key === "twoBalls") return sectionKeyShown("ballCount", p, multipliers);
   if (SEARCH_ALIASES.has(key)) return true;

@@ -98,6 +98,7 @@ const OTHER_URL_FIELDS: Readonly<Record<string, keyof FightLeagueFields>> = {
   flSnd: "flSound",
   flE: "flEntrants",
   flSd: "flSeeding",
+  flRu: "flRules", // --- heavy-rules ---
 };
 
 /** The field behind a URL key of `FIGHT_LEAGUE_URL_KEYS` (undefined: a key this table does not know – a test fails then). */

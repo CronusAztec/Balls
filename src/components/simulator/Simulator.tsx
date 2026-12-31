@@ -195,16 +195,15 @@ import { growthCapConfigOf, growthCapLivePatch } from "@/lib/physics/growthCaps"
 import { beatDropPlanKeyOf, beatDropSettingsOf, sameBeatDropPlan, type BeatDropPlanKey } from "@/lib/physics/modes/beatDrop"; // --- beat-drop ---
 import { territorySettingsOf } from "@/lib/physics/modes/territory"; // --- odd-territory ---
 import { mazeSettingsOf } from "@/lib/physics/modes/maze"; // --- odd-maze ---
-import { FL_WIN_HOLD_SEC, fightLeagueSettingsOf } from "@/lib/physics/modes/fightLeague"; // --- fight-league ---
+import { fightLeagueSettingsOf } from "@/lib/physics/modes/fightLeague"; // --- fight-league ---
 // --- fl-overhaul --- (Stage 3) the verdict's card comes in the KO finale or after TIME!: the holds count from the finale's end or the card
-import { flHoldEndMs, flHoldStartMs } from "@/lib/physics/modes/fightLeague";
+import { flFinaleSecOf, flHoldEndMs, flHoldStartMs, flWinHoldMs, flWinHoldSecOf } from "@/lib/physics/modes/fightLeague"; // (--- heavy-rules --- the hold and the finale by the fight's rules)
 import { flShowKind } from "@/lib/physics/modes/fightLeague"; // (Stage 5) the shows (--- page-finder-request --- their horizon: pageFinderRequest)
-import { FL_FINALE_SEC } from "@/lib/physics/modes/fightLeagueFx";
 // --- fl-overhaul --- (Stage 6) Make a clip
-import { flClipCaptions, flClipKoFraction, flClipNamesOf, flClipRecordingSec, flClipTopText, isFlClipCaption, planFlClip, type FlClipPlan } from "@/lib/physics/modes/fightLeagueClip";
+import { flClipKoFraction, flClipRecordingSec, planFlClip, type FlClipPlan } from "@/lib/physics/modes/fightLeagueClip";
 import { flShowClipEstimateSec } from "@/lib/physics/modes/fightLeagueShow";
-import { flClipBridge, measureFlKoSec } from "./fightLeague/makeClip";
-import { CAPTION_WINNER_TOKEN, MAX_CAPTIONS } from "@/lib/captions";
+import { flClipBridge, flClipGone, flOwnClipSec, measureFlKoSec } from "./fightLeague/makeClip";
+import { fightLengthKey } from "./fightLeague/useFightLength"; // --- fight-panel ---
 // --- end fl-overhaul ---
 import { LC_HUD_BAND, landClaimClipSec, landClaimSettingsOf } from "@/lib/physics/modes/landClaim"; // --- land-claim --- (--- low-findings-2 --- LC_HUD_BAND: the loop HUD stacks under it)
 import { COLOUR_SORT_ENGINE_KEYS, COLOUR_SORT_HUD_KEYS, colourSortCounterTemplate, colourSortSettingsOf, colourSortTotal } from "@/lib/physics/colourSortSettings"; // --- colour-sort ---
@@ -279,8 +278,7 @@ const RACE_RUN_PREFIX = `${Date.now().toString(36)}${Math.floor(Math.random() * 
 const ARENA_WIN_HOLD_MS = 1000 * ARENA_WIN_HOLD_SEC;
 /** --- odd-territory --- How long Territory's verdict – the frame's flash, the winner banner (or DRAW) and its confetti – plays before the end screen covers it (a recording keeps it). */
 const TERRITORY_FINISH_HOLD_MS = 3000;
-/** --- fight-league --- How long Fight League's winner banner ("Thor wins!", DRAW, DOUBLE KO) and its confetti play before the end screen covers them (a recording keeps them). */
-const FIGHT_LEAGUE_WIN_HOLD_MS = 1000 * FL_WIN_HOLD_SEC;
+// --- fight-league --- (Fight League's verdict is held for `flWinHoldMs()`: 3 s, --- heavy-rules --- 1.5 s from the last blow under the heavy rules)
 /** --- land-claim --- How long Land Claim's verdict – DOMINATION / SUCH A CLOSE BATTLE / "[name] claims the most", the winner banner and its confetti – plays before the end screen covers it (a recording keeps it). */
 const LAND_CLAIM_FINISH_HOLD_MS = 3000;
 
@@ -306,7 +304,7 @@ function fastExportEndHolds(engine: PhysicsEngine, teamsPlay: boolean): EndHolds
           : isArenaGameMode(engine.getCurrentModeName())
             ? ARENA_WIN_HOLD_MS // --- jdm-arena-games --- the winner banner and its confetti, as the page holds them
           : engine.isFightLeagueMode()
-            ? Math.max(FIGHT_LEAGUE_WIN_HOLD_MS, flHoldEndMs(engine.getFightLeagueView()) - engine.getFightLeagueView().finishMs) // --- fight-league --- the winner banner and its confetti, as the page holds them (--- fl-overhaul --- from the finale's end, or the card's appearance after TIME!)
+            ? Math.max(flWinHoldMs(engine.getFightLeagueView()), flHoldEndMs(engine.getFightLeagueView()) - engine.getFightLeagueView().finishMs) // --- fight-league --- the winner banner and its confetti, as the page holds them (--- fl-overhaul --- from the finale's end, or the card's appearance after TIME!)
             : 0;
   // (--- end-hold --- (Lane E, E5 review) an end banner that came with the run's last step is held by the canvas itself,
   // holdsEndScreen(): no hold of its own here, so the two never add up)
@@ -2034,7 +2032,7 @@ export default function Simulator() {
   // --- end orb-grid ---
   // --- fight-league --- Fight League: a change of the fighters, the match, the division rule, the HP, a multiplier, the time
   // cap or the arena restarts the fight and drops a found seed; the HUD only changes the drawing and follows live.
-  const flFightKey = [s.flFighterA, s.flFighterB, s.flFighterC, s.flFighterD, s.flMatch, s.flSameDivision, s.flHp, s.flTimeCap, s.flArena, s.flSpeedA, s.flSpeedB, s.flSpeedC, s.flSpeedD, s.flDamageA, s.flDamageB, s.flDamageC, s.flDamageD, s.flAttackA, s.flAttackB, s.flAttackC, s.flAttackD, s.flCastA, s.flCastB, s.flCastC, s.flCastD, s.flSeek, s.flSuddenDeath /* --- fl-overhaul --- */, s.flFighterE, s.flFighterF, s.flSpeedE, s.flSpeedF, s.flDamageE, s.flDamageF, s.flAttackE, s.flAttackF, s.flCastE, s.flCastF, s.flBestOf, s.flEntrants, s.flBracketSize, s.flSeeding, s.flBossWaves, s.flBossHp, s.flBossHeal, s.flCardSec /* --- fl-overhaul --- (Stage 5: slots E and F, the shows) */].join("|");
+  const flFightKey = [s.flFighterA, s.flFighterB, s.flFighterC, s.flFighterD, s.flMatch, s.flSameDivision, s.flHp, s.flTimeCap, s.flArena, s.flSpeedA, s.flSpeedB, s.flSpeedC, s.flSpeedD, s.flDamageA, s.flDamageB, s.flDamageC, s.flDamageD, s.flAttackA, s.flAttackB, s.flAttackC, s.flAttackD, s.flCastA, s.flCastB, s.flCastC, s.flCastD, s.flSeek, s.flSuddenDeath /* --- fl-overhaul --- */, s.flFighterE, s.flFighterF, s.flSpeedE, s.flSpeedF, s.flDamageE, s.flDamageF, s.flAttackE, s.flAttackF, s.flCastE, s.flCastF, s.flBestOf, s.flEntrants, s.flBracketSize, s.flSeeding, s.flBossWaves, s.flBossHp, s.flBossHeal, s.flCardSec /* --- fl-overhaul --- (Stage 5: slots E and F, the shows) */, s.flRules /* --- heavy-rules --- */].join("|");
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -2886,7 +2884,7 @@ export default function Simulator() {
           } else {
             // --- end fl-overhaul ---
             if (flWinAtRef.current === null) flWinAtRef.current = now;
-            if (now - flWinAtRef.current < FIGHT_LEAGUE_WIN_HOLD_MS) done = false;
+            if (now - flWinAtRef.current < flWinHoldMs(flv)) done = false;
           }
         } else flWinAtRef.current = null;
         // --- land-claim --- the verdict (DOMINATION / SUCH A CLOSE BATTLE / "[name] claims the most", the banner, the confetti) plays (and records) before the end screen
@@ -4166,10 +4164,10 @@ export default function Simulator() {
   const [makeAtLoad] = useState(() => wantsMadeClip(searchParams.toString()));
   const madeAtLoad = useRef(false);
   useEffect(() => {
-    if (!makeAtLoad || madeAtLoad.current || !engineReady || viralBot.disabled) return;
+    if (!makeAtLoad || madeAtLoad.current || !engineReady || viralBot.disabled || (settings.mode === "fightLeague" && !dailyAtLoad) /* (--- fight-panel --- its own press, below) */) return;
     madeAtLoad.current = true;
     if (!dailyAtLoad) void makeClip(false); // (a daily challenge's link plays the challenge)
-  }, [makeAtLoad, engineReady, viralBot.disabled, makeClip, dailyAtLoad]);
+  }, [makeAtLoad, engineReady, viralBot.disabled, makeClip, dailyAtLoad, settings.mode]);
   // --- end make-clip ---
   // --- find-answers --- (round three, fix) the page's searches, counted as they start, and the one the Find block's own
   // button started (0: none), so the answer of that very search, and of no other, brings the stage back (below)
@@ -4276,7 +4274,7 @@ export default function Simulator() {
     // clip's start clip (--- make-clip-start ---), or Make a clip's plan with its answer (--- fl-overhaul --- Stage 6), in one pure place
     const search = pageFinderSearch({ outcome: finderOutcome, targetSec: findDuration, toleranceSec: findTolerance, escapeAtSec: findEscapeAt, team: findWinnerTeam, count: findCount, bpm: settings.bpm }, flClip, made);
     // --- fl-overhaul --- (Stage 6) Make a clip searches its own plan through this same search and its strip
-    if (flClip) flClipBridge.setStatus({ state: "searching", plan: flClip });
+    if (flClip) flClipBridge.setStatus({ state: "searching", plan: flClip, key: fightLengthKey(settings) /* --- fight-panel --- */ });
     // --- end fl-overhaul ---
     setSearchOutcome(flClip ? (flClip.outcome?.kind ?? "duration") : made ? (made.outcome ?? "duration") : (finderOutcome ?? "duration"));
     // --- settled-world --- (1.21.1) a phone turned on its side during the search changes the world under it: the search starts
@@ -4310,7 +4308,7 @@ export default function Simulator() {
       finderAbortRef.current = null;
       setIsSearching(false);
     }
-    if (flClip && (controller.signal.aborted || !result.found)) flClipBridge.setStatus({ state: controller.signal.aborted ? "idle" : "missed", plan: flClip }); // --- fl-overhaul --- (Stage 6)
+    if (flClip && (controller.signal.aborted || !result.found)) flClipBridge.setStatus({ state: controller.signal.aborted ? "idle" : "missed", plan: flClip, key: fightLengthKey(settings) /* --- fight-panel --- */ }); // --- fl-overhaul --- (Stage 6)
     if (controller.signal.aborted) return null;
     setSearchResult(result);
     if (result.found) {
@@ -4352,7 +4350,7 @@ export default function Simulator() {
       // --- jdm-arena-games --- the found game plus the winner banner's hold (a capture-the-flag game that ended on time keeps its clip)
       if (isArenaGameMode(settings.mode)) update({ recordingDuration: arenaFoundClipSec(settings.mode, result.duration, ctfFinderSettings(ctfSettingsOf(settings), findDuration, findTolerance).clipSeconds) });
       // --- fight-league --- a found fight is recorded with its winner banner's hold
-      if (settings.mode === "fightLeague" && !(result.outcome && !result.finished)) update({ recordingDuration: Math.max(RANGES.recordingDuration.min, Math.ceil(result.duration + FL_FINALE_SEC + FL_WIN_HOLD_SEC)) }); // (--- fl-overhaul --- Stage 3: + the KO finale)
+      if (settings.mode === "fightLeague" && !(result.outcome && !result.finished)) update({ recordingDuration: Math.max(RANGES.recordingDuration.min, Math.ceil(result.duration + flFinaleSecOf(settings) + flWinHoldSecOf(settings))) }); // (--- fl-overhaul --- Stage 3: + the KO finale)
       // --- chord-stars --- the star set found and the drawing time that fits the clip in whole loops: the clip is the target, and
       // the run starts over with them (the restart effect's key is moved first, so the change keeps the result on the page)
       const foundStars = settings.mode === "starChords" && result.starChords ? { scStars: result.starChords.stars, scCycle: result.starChords.cycleSec } : null;
@@ -4395,25 +4393,19 @@ export default function Simulator() {
       if (foundEf) initEngineForMode(engine, { ...settings, ...foundEf }); // --- ellipse-foci ---
       // --- split-screen --- every arena keeps the seed found for it (the first arena's is this page's, set above)
       if (result.arenaSeeds) update({ arenas: withArenaSeeds(settings.arenas, settings.arenaCount, result.arenaSeeds) });
-      // --- fl-overhaul --- (Stage 6) Make a clip: the clip's length (the bucket; a show's whole run when longer), its question
-      // caption ("Who wins?" → "[winner] wins!"; a cliffhanger never answers) and the Top Text, named from the found run
+      // --- fl-overhaul --- (Stage 6) Fight League's own clip: the clip's length. --- fight-panel --- Nothing else is written: no
+      // title and no caption (the visitor's own stay)
       if (flClip && settings.mode === "fightLeague") {
-        const view = engine.getFightLeagueView();
-        const recordingSec = flClipRecordingSec(flClip, result.duration, FL_FINALE_SEC, FL_WIN_HOLD_SEC);
-        const question = t("Controls.flClipQuestion");
-        const clipCaptions = flClipCaptions(flClip, { question, answer: t("Controls.flClipAnswer", { winner: CAPTION_WINNER_TOKEN }) });
-        const topText = flClipTopText(view.show.kind, flClipNamesOf(view), {
-          duel: (a, b) => t("Controls.flClipTopDuel", { a, b }),
-          boss: (boss, n) => t("Controls.flClipTopBoss", { boss, n }),
-          bracket: (n) => t("Controls.flClipTopBracket", { n }),
-        });
-        update({ recordingDuration: recordingSec, topText, captions: [...settings.captions.filter((c) => !isFlClipCaption(c, question)), ...clipCaptions].slice(0, MAX_CAPTIONS) });
-        flClipBridge.setStatus({ state: "found", plan: flClip, recordingSec, koFraction: flClipKoFraction(flClip, result.duration, recordingSec), seed: result.seed });
+        const recordingSec = flClipRecordingSec(flClip, result.duration, flFinaleSecOf(settings), flWinHoldSecOf(settings));
+        update({ recordingDuration: recordingSec });
+        const ownSec = flOwnClipSec(flClipBridge.getStatus().clip, settings.recordingDuration);
+        flClipBridge.setStatus({ state: "found", plan: flClip, recordingSec, koFraction: flClipKoFraction(flClip, result.duration, recordingSec), clip: { seed: result.seed, key: fightLengthKey(settings), recordingSec, ownSec } });
+        setPinnedSeed(engine.getPinnedSeed()); // (read at once: the clip is on the page while its seed is)
       }
       // --- end fl-overhaul ---
     }
     return result; // --- make-clip-start --- (what Make me a clip's start clip pins)
-  }, [isSearching, findDuration, findTolerance, findMaxSeeds, settings, update, initEngineForMode, finderOutcome, findEscapeAt, findWinnerTeam, paintPicture, findCount, t, readClipRun /* --- clip-run --- */]); // --- rigged --- (the outcome) --- review fix (modes-rhythm) --- (paintPicture) --- fl-overhaul --- (findCount; Stage 6: t)
+  }, [isSearching, findDuration, findTolerance, findMaxSeeds, settings, update, initEngineForMode, finderOutcome, findEscapeAt, findWinnerTeam, paintPicture, findCount, readClipRun /* --- clip-run --- */]); // --- rigged --- (the outcome) --- review fix (modes-rhythm) --- (paintPicture) --- fl-overhaul --- (findCount)
   const runFinder = useCallback(() => runFinderWith(null), [runFinderWith]); // --- fl-overhaul --- (Stage 6) the Find button: the page's own search
   // --- make-clip-start --- (round two A7) Make me a clip's start clip: the page's own search on the start look the press put on
   // (this render's runFinderWith: the press waits for the look's commit), the found seed read at once (the button turns to
@@ -4472,10 +4464,10 @@ export default function Simulator() {
   );
   // --- end clip-check ---
 
-  // --- fl-overhaul --- (Stage 6) Make a clip: the Fight League block asks (a bucket and a story); the page measures the matchup's
+  // --- fl-overhaul --- (Stage 6) Make me a clip: the Fight League block asks (a length and a story); the page measures the matchup's
   // pace (FL_CLIP_PACE_SEEDS headless runs), plans the clip, paces the HP to it when needed (a restart: the search waits for the
   // new settings) and searches it with runFinderWith()
-  const [flClipPending, setFlClipPending] = useState<FlClipPlan | null>(null);
+  const [flClipPending, setFlClipPending] = useState<{ plan: FlClipPlan; key: string } | null>(null);
   useEffect(
     () =>
       flClipBridge.onRequest((request) => {
@@ -4484,20 +4476,41 @@ export default function Simulator() {
         flClipBridge.setStatus({ state: "measuring", plan: null });
         window.setTimeout(() => {
           const kind = flShowKind({ match: settings.flMatch, bestOf: settings.flBestOf });
-          const base = kind === "single" ? measureFlKoSec(settings, { width: engine.config.width, height: engine.config.height }) : null;
-          const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec }) });
+          const base = (kind === "single" || request.bucket === "own") /* --- fight-panel --- */ ? measureFlKoSec(settings, { width: engine.config.width, height: engine.config.height }) : null;
+          const plan = planFlClip({ kind, bucket: request.bucket, story: request.story, hp: settings.flHp, baseKoSec: base, bossWaves: settings.flBossWaves, showEstimateSec: flShowClipEstimateSec({ kind, bestOf: settings.flBestOf, bracketSize: settings.flBracketSize, bossWaves: settings.flBossWaves, cardSec: settings.flCardSec, hp: settings.flHp, rules: settings.flRules }), rules: settings.flRules /* --- heavy-rules --- */ });
           if (plan.hp !== settings.flHp) update({ flHp: plan.hp });
-          setFlClipPending(plan);
+          setFlClipPending({ plan, key: fightLengthKey({ ...settings, flHp: plan.hp }) });
         }, 0);
       }),
     [isSearching, isRecording, settings, update],
   );
+  // --- fight-panel --- `?make=1` on Fight League is the panel's own Make me a clip: the address's matchup and rules stay, and an
+  // address that names no more than the mode gets the start look first (after the listener above, which answers the request)
   useEffect(() => {
-    if (!flClipPending || settings.flHp !== flClipPending.hp) return;
-    const plan = flClipPending;
+    if (!makeAtLoad || madeAtLoad.current || !engineReady || makeBlocked || settings.mode !== "fightLeague") return;
+    if (settingsToSearchParams(settings).toString() === "mode=fightLeague") update(startSettings("fightLeague"));
+    else madeAtLoad.current = flClipBridge.request({ bucket: "own", story: "any" });
+  }, [makeAtLoad, engineReady, makeBlocked, settings, update]);
+  useEffect(() => {
+    if (!flClipPending) return;
     setFlClipPending(null);
-    void runFinderWith(plan);
-  }, [flClipPending, settings.flHp, runFinderWith]);
+    // --- fight-panel --- (another fight since the press: its clip is no longer wanted)
+    if (fightLengthKey(settings) !== flClipPending.key) flClipBridge.setStatus({ state: "idle" });
+    else void runFinderWith(flClipPending.plan);
+  }, [flClipPending, settings, runFinderWith]);
+  // --- fight-panel --- A search for another fight than the page's ends; a made clip goes once the page plays another run, and the
+  // clip length it set goes with it (a search that pinned a run of its own has set its own length)
+  useEffect(() => {
+    const { state, key, clip } = flClipBridge.getStatus();
+    if (state !== "searching" && !clip) return;
+    const fight = fightLengthKey(settings);
+    if (state === "searching" && key !== fight) finderAbortRef.current?.abort();
+    const pinned = engineRef.current?.getPinnedSeed() ?? null;
+    if (!clip || !flClipGone(clip, pinned, fight)) return;
+    flClipBridge.setStatus({ ...(state === "found" ? { state: "idle", plan: null } : { state, key }), clip: null });
+    const own = flOwnClipSec(clip, settings.recordingDuration);
+    if ((pinned === null || pinned === clip.seed) && settings.mode === "fightLeague" && own !== settings.recordingDuration) update({ recordingDuration: own });
+  }, [pinnedSeed, settings, update]);
   // --- end fl-overhaul ---
 
   const cancelFinder = useCallback(() => {
@@ -4601,6 +4614,7 @@ export default function Simulator() {
   /** --- run-end --- New run: the pinned seed goes (with the found run's promise) and another run plays with the same settings. */
   const newRun = useCallback(() => {
     engineRef.current?.setSeed(null);
+    setPinnedSeed(null); // --- fight-panel --- (read at once: a made clip goes with its run)
     setSearchResult(null);
     restartRun(false);
   }, [restartRun]);
@@ -5112,7 +5126,20 @@ export default function Simulator() {
         fanMade: t("FightLeague.canvasFanMade"), // --- legal-audit --- the permanent badge
         // --- end fl-overhaul ---
         // --- fl-noir --- the noir stats block's state tags
-        house: { health: t("FightLeague.canvasHouseHealth"), standing: t("FightLeague.canvasHouseStanding"), damage: t("FightLeague.canvasHouseDamage") }, // --- plate-redesign --- (Fight League's chrome in the house look: the counter's labels and the block's row)
+        house: {
+          health: t("FightLeague.canvasHouseHealth"),
+          standing: t("FightLeague.canvasHouseStanding"),
+          damage: t("FightLeague.canvasHouseDamage"),
+          // --- heavy-rules --- (the head's words, their [a] and [n] still in: the painter sets the names)
+          hook2: t("FightLeague.canvasFlHook2"),
+          hook3: t("FightLeague.canvasFlHook3"),
+          hook4: t("FightLeague.canvasFlHook4"),
+          hookBracket: t("FightLeague.canvasFlHookBracket"),
+          hookBoss: t("FightLeague.canvasFlHookBoss"),
+          bossWins: t("FightLeague.canvasFlBossWins"),
+          healthLeft: t("FightLeague.canvasFlHealthLeft"),
+          won: t("FightLeague.canvasFlWon"),
+        }, // --- plate-redesign --- (Fight League's chrome in the house look: the counter's labels and the block's row)
         states: {
           normal: t("FightLeague.canvasStateNormal"),
           knockback: t("FightLeague.canvasStateKnockback"),

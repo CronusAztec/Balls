@@ -387,7 +387,8 @@ export class FlCardsPainter {
 
   /**
    * The verdict's card – the winner's, or DRAW / DOUBLE KO – with the confetti, from the moment the schedule shows it; in the
-   * last 0.4 s of the page's hold it crossfades toward the VS split (the clip loops).
+   * last 0.4 s of the page's hold it crossfades toward the VS split (the clip loops). --- heavy-rules --- Not under the heavy rules,
+   * which have no VS card in any look: the verdict stands to the clip's last frame.
    */
   drawVerdict(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, L: FightLeagueLabels, lay: FlHudLayout, ox: number, oy: number, bodies: FlBodiesPainter, weapons: FlWeaponsPainter, kind: number, shows?: FlShowsPainter) {
     if (!view.finished || (kind !== FB_WIN && kind !== FB_DRAW && kind !== FB_DOUBLE_KO)) return;
@@ -397,7 +398,7 @@ export class FlCardsPainter {
     const start = this.pick.index >= 0 ? this.pick.start : now;
     const age = Math.max(0, now - start);
     const holdEnd = flHoldEndMs(view);
-    const fadeOut = now > holdEnd - 400 ? Math.min(1, (now - (holdEnd - 400)) / 400) : 0;
+    const fadeOut = view.rules !== "heavy" /* --- heavy-rules --- */ && now > holdEnd - 400 ? Math.min(1, (now - (holdEnd - 400)) / 400) : 0;
     const a = 1 - fadeOut;
     const winners = view.fighters.filter((f) => view.winnerTeam >= 0 && f.team === view.winnerTeam);
     const lead = winners.find((f) => f.alive) ?? winners[0] ?? null;

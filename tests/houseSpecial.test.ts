@@ -3,7 +3,7 @@ import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BLUEPRINT_HOUSE_SET, blueprintHouseColor, blueprintHouseFloor, blueprintHouseNextRing, blueprintHousePalette } from "@/components/simulator/blueprintHouseRenderer";
 import { BlueprintLayer, DEFAULT_BLUEPRINT_LABELS, blueprintHouseCounters, endTitle, type BlueprintLabels } from "@/components/simulator/blueprintRenderer";
-import { FL_HOUSE_ARENA, FL_HOUSE_MARGIN, FL_HOUSE_ROW_Y, flHouseBlockSpan, flHouseColor, flHouseCounter, flHouseMatchup } from "@/components/simulator/fightLeague/house";
+import { FL_HOUSE_STRIP, FL_HOUSE_TALL, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseHp, flHouseMatchup, DEFAULT_FL_HOUSE_LABELS } from "@/components/simulator/fightLeague/house";
 import { flDrawnName } from "@/components/simulator/fightLeague/frame";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
 import { DEFAULT_JDM_RHYTHM_LABELS, RunnerLayer, type JdmRhythmRenderOptions } from "@/components/simulator/jdmRhythmRenderer";
@@ -214,32 +214,53 @@ describe("the four modes with a stage of their own", () => {
 });
 
 describe("Fight League", () => {
-  it("draws the frame, the discs and a ruled block, hands the healths to the counter and the names to the quiet line, and writes no word over the arena", () => {
+  it("draws the frame, the discs and the health bars, asks with the two names and their colours, and writes no word over the arena", () => {
     vi.stubGlobal("document", fakeDocument());
     const engine = engineOf(START.fightLeague);
     run(engine, 5);
     const { view, over, rec, head, layer } = fightFrame(engine, true);
     expect(layer.bannerShown).toBe(false);
-    expect(head!.sub).toBe(`${view.fighters[0].row.name} vs ${view.fighters[1].row.name}`);
-    expect(head!.counter).toMatchObject({ label: "health", unit: "" });
-    expect(head!.counter!.value).toBe(flHouseCounter(view, { health: "health", standing: "standing", damage: "damage" })!.value);
+    expect(head!.hook).toBe(`${view.fighters[0].row.name} or ${view.fighters[1].row.name}?`);
+    expect(head!.hookParts!.map((p) => p.swatch)).toEqual([expect.stringMatching(HEX), expect.stringMatching(HEX)]);
+    expect(head!.sub).toBe("");
+    expect(head!.counter).toBeNull(); // (a duel has no number: the health is in the bodies and the bars)
     expect(head!.verdict).toBeNull();
-    expectFlat(over.ctx, over.drawn, "fight block");
-    expect(said(over.drawn)).toContain(view.fighters[0].row.name);
-    expect(said(over.drawn)).toContain("damage");
+    expectFlat(over.ctx, over.drawn, "fight bars");
+    // the bars, each in its fighter's colour as the hook's squares say, and no word: no table, no meters, no clock
+    for (const p of head!.hookParts!) expect(fills(over.drawn)).toContain(p.swatch);
+    expect(texts(over.drawn)).toEqual([]);
     // no backdrop and no glow of the mode's own: the look's ground shows
     expect(gradients(rec.ctx)).toBe(0);
     expect(strokes(rec.drawn)).toContain(CLIP.bone);
   });
 
-  it("counts a duel's healths (three figures a side close up), and the fighters standing from three on", () => {
-    const words = { health: "health", standing: "standing", damage: "damage" };
-    const f = (hp: number, team: number, alive = true) => ({ hp, alive, team, row: FL_ROSTER[team] });
-    const view = (match: string, ...fighters: ReturnType<typeof f>[]) => ({ match, fighters }) as unknown as Parameters<typeof flHouseCounter>[0];
-    expect(flHouseCounter(view("1v1", f(100, 0), f(87.2, 1)), words)).toEqual({ value: "100:88", unit: "", label: "health" });
-    expect(flHouseCounter(view("1v1", f(60, 0), f(0, 1, false)), words)).toEqual({ value: "60 : 0", unit: "", label: "health" });
-    expect(flHouseCounter(view("ffa3", f(60, 0), f(0, 1, false), f(9, 2)), words)).toEqual({ value: "2", unit: "/ 3", label: "standing" });
-    expect(flHouseMatchup(view("1v1", f(1, 0), f(1, 1)), "vs")).toBe(`${FL_ROSTER[0].name} vs ${FL_ROSTER[1].name}`);
+  it("asks nothing where the question is switched off: the two names stand on the quiet line", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START.fightLeague);
+    run(engine, 5);
+    const layer = new FightLeagueLayer();
+    layer.question = false;
+    const { view, head } = fightFrame(engine, true, layer);
+    expect(head!.sub).toBe(`${view.fighters[0].row.name} vs ${view.fighters[1].row.name}`);
+    expect(head!.hook).toBe("");
+  });
+
+  it("writes a health whole, a team's as its sum, and as the number at the right only a series' games, a boss's wins and the last ten seconds of a clock", () => {
+    const words = { won: "won" };
+    const f = (hp: number, team: number, alive = true, maxHp = 100) => ({ hp, maxHp, alive, team, slot: team, row: FL_ROSTER[team] });
+    const view = (match: string, show: object, ...fighters: ReturnType<typeof f>[]) => ({ match, fighters, show: { kind: "single", score: [0, 0], wave: 0, champion: -1, ...show }, winnerTeam: 0 }) as unknown as Parameters<typeof flHouseCounter>[0] & Parameters<typeof flHouseHealthLeft>[0];
+    expect([f(100, 0), f(87.2, 1), f(9, 1, false)].map(flHouseHp)).toEqual([100, 88, 0]);
+    expect([f(140, 0, true, 140), f(41.3, 1, true, 140), f(0.2, 1, true, 140)].map(flHouseHp)).toEqual([100, 30, 1]); // (a share of the full health, as the ball writes it)
+    expect(flHouseHealthLeft(view("2v2", {}, f(60, 0), f(0, 0, false), f(9.4, 0), f(50, 1)), 0)).toBe(70);
+    expect(flHouseCounter(view("1v1", {}, f(100, 0), f(87.2, 1)), words)).toBeNull();
+    expect(flHouseCounter(view("ffa3", {}, f(60, 0), f(0, 1, false), f(9, 2)), words)).toBeNull();
+    expect(flHouseCounter(view("1v1", { kind: "series" }, f(60, 0), f(9, 1)), words)).toBeNull();
+    expect(flHouseCounter(view("1v1", { kind: "series", score: [1, 0] }, f(60, 0), f(9, 1)), words)).toEqual({ value: "1 : 0", label: "won" });
+    expect(flHouseCounter(view("1v1", { kind: "boss", wave: 3 }, f(60, 0), f(9, 1)), words)).toEqual({ value: "2" });
+    const clock = (timeMs: number, capSec = 90, matchOver = false) => flHouseClock({ timeMs, capSec, matchOver, introMs: 500 });
+    expect([clock(500), clock(79_000), clock(80_500), clock(90_400), clock(89_000, 90, true), clock(89_000, 0)]).toEqual([-1, -1, 10, 1, -1, -1]);
+    expect(flHouseMatchup(view("1v1", {}, f(1, 0), f(1, 1)), "vs")).toBe(`${FL_ROSTER[0].name} vs ${FL_ROSTER[1].name}`);
+    expect(flHouseHook(view("1v1", {}, f(1, 0), f(1, 1)), DEFAULT_FL_HOUSE_LABELS, [{ main: "#111111", second: "#fff" }, { main: "#222222", second: "#fff" }]).map((p) => p.swatch)).toEqual(["#111111", "#222222"]);
   });
 
   it("writes every name as the roster spells it, and never in capitals", () => {
@@ -249,14 +270,16 @@ describe("Fight League", () => {
     }
   });
 
-  it("keeps the arena over the block and the block over the badge's strip, a duel's block as wide as the arena", () => {
-    expect(FL_HOUSE_ARENA.top + FL_HOUSE_ARENA.frac).toBeLessThan(FL_HOUSE_ROW_Y[0]);
-    expect(FL_HOUSE_ROW_Y[2]).toBeLessThan(0.93);
-    expect(flHouseBlockSpan(1000, 2)).toEqual({ left: expect.closeTo((1000 * (1 - FL_HOUSE_ARENA.frac)) / 2, 6), right: expect.closeTo((1000 * (1 + FL_HOUSE_ARENA.frac)) / 2, 6) });
-    expect(flHouseBlockSpan(1000, 4)).toEqual({ left: 1000 * FL_HOUSE_MARGIN, right: expect.closeTo(1000 * (1 - FL_HOUSE_MARGIN), 6) });
+  it("puts the bars on the arena's top wall and the ability's word and the fan-made line under it, in either frame", () => {
+    for (const at of [FL_HOUSE_TALL, FL_HOUSE_STRIP]) {
+      expect(at.bars.y + at.bars.h).toBeCloseTo(at.arena.y - at.line, 6);
+      expect(at.arena.y + at.arena.side + at.line).toBeLessThan(at.word.y - 0.74 * at.word.px);
+      expect(at.word.y).toBeLessThan(at.fan.y - at.fan.px);
+      expect(at.fan.x).toBe(at.arena.x);
+    }
   });
 
-  it("ends on the winner's verdict with its colour and the fight's length, with no card over the arena", { timeout: 60_000 }, () => {
+  it("ends on the winner's verdict with its colour and the health it has left, with no card over the arena and its floor as it was", { timeout: 60_000 }, () => {
     vi.stubGlobal("document", fakeDocument());
     const engine = engineOf(START.fightLeague);
     run(engine, 90, () => engine.getFightLeagueView().finished);
@@ -264,12 +287,13 @@ describe("Fight League", () => {
     const layer = new FightLeagueLayer();
     const { view, rec, over, head } = fightFrame(engine, true, layer);
     const winner = view.fighters.find((f) => f.team === view.winnerTeam)!;
-    expect(head!.verdict).toMatchObject({ text: `${winner.row.name} wins.`, swatch: flHouseColor(winner) });
-    expect(head!.counter).toEqual({ value: expect.any(String), unit: "s" });
-    expect(head!.counter!.value).toMatch(/^\d+\.\d$/);
+    expect(head!.verdict).toMatchObject({ text: `${winner.row.name} wins.`, swatch: expect.stringMatching(HEX) });
+    expect(head!.verdict!.swatch).toBe((layer as unknown as { fr: { inks: { main: string }[] } }).fr.inks[winner.slot].main); // (the ball's own colour)
+    expect(head!.counter).toEqual({ value: String(flHouseHp(winner)), label: "health left" });
+    expect(flHouseHp(winner)).toBeGreaterThan(0);
     expect(layer.verdictTitle).toBe(`${winner.row.name} wins.`); // (the page's status region hears it)
     expect(said(over.drawn)).not.toContain("wins");
-    expect(fills(rec.drawn)).toContain(houseWonGround({ ground: CLIP.ground }, flHouseColor(winner))); // (the winner takes the arena)
+    expect(fills(rec.drawn)).not.toContain(houseWonGround({ ground: CLIP.ground }, head!.verdict!.swatch!)); // (the winner does not colour the floor)
     expect(rec.drawn.filter((d) => d.name === "fill" && d.fill === winner.row.accent && d.alpha < 1)).toEqual([]); // (and no see-through disc stands round it)
   });
 

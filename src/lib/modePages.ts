@@ -154,7 +154,7 @@ export const MODE_FIRST_SETTINGS: Readonly<Partial<Record<ModeId, readonly strin
   shatter: ["Controls.shatterHits", "Controls.shatterSegments"],
   colorMatch: ["Controls.colorCount", "Controls.segmentCount"],
   conveyor: ["Controls.cvInterval", "Controls.cvArena", "Controls.cvFreeze"],
-  fightLeague: ["Controls.flPreset", "Controls.flMatch", "Controls.flFighters"],
+  fightLeague: ["Controls.flFighters", "Controls.flRules", "Controls.flFightLength"], // --- heavy-rules --- (the panel's own rows; Format and Matchups are buttons without a tip)
   battle: ["Controls.btCount", "Controls.btHp", "Controls.btShrink"],
   stringBattle: ["Controls.sbLife", "Controls.sbRule", "Controls.sbBalls"], // --- mode-page-words --- (Z1b: the Life Rule, not Lives, which every look's strings rule hides and ignores)
   ctf: ["Controls.ctfPerTeam", "Controls.ctfScoreToWin"],

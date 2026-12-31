@@ -618,6 +618,10 @@ describe("the mode's visual maths (fightLeagueFx.ts)", () => {
     const plain = { finishMs: 5000, finale: { from: -1, until: -1, x: 0, y: 0, slot: -1 }, byTime: false };
     expect([flHoldStartMs(plain), flHoldEndMs(plain)]).toEqual([5000, 5000 + 1000 * FL_WIN_HOLD_SEC]);
     expect([flHoldStartMs({ ...plain, byTime: true }), flWinnerShownMs({ ...plain, byTime: true })]).toEqual([5000 + FL_TIME_BANNER_MS, 5000 + FL_TIME_BANNER_MS]);
+    // --- heavy-rules --- the heavy rules: the verdict at once, also at the time cap, and 1.5 s of hold from it
+    const heavy = { ...plain, rules: "heavy" as const };
+    for (const byTime of [false, true]) expect([flWinnerShownMs({ ...heavy, byTime }), flHoldStartMs({ ...heavy, byTime }), flHoldEndMs({ ...heavy, byTime })]).toEqual([5000, 5000, 6500]);
+    expect(flHoldEndMs({ ...plain, rules: "classic" })).toBe(flHoldEndMs(plain));
   });
 
   it("adds a shotgun volley's pellets into one damage number (same target, same attacker, ≤ 150 ms apart)", { timeout: 60_000 }, () => {

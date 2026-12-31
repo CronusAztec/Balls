@@ -573,9 +573,9 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // worlds, of 80; the Mode Lab games in Chromium, lib/clipPacing.ts LOOK_FIND_SEC): Fight League's, Song Ring's and Sand Plate's
     // link bases, which their start looks, cards and gallery looks play, each Mode Lab game, four gallery looks, Multipliers' and
     // Capture the Flag's Challenge looks and the Countdown card
-    "fightLeague/start": 17, // (0; 22)
-    "fightLeague/card": 17, // (0; 22) the start look's run under the card's glow
-    "fightLeague/thunder-duel": 17, // (0; 22) its 25 s clip, stage and arena style are the picture's
+    "fightLeague/start": 14.5, // --- heavy-rules --- (0; 26) the heavy duel at 140 health (the classic link base's 17 before)
+    "fightLeague/card": 14.5, // (0; 26) the start look's run under the card's glow
+    "fightLeague/thunder-duel": 12.5, // --- heavy-rules --- (0; 24) the heavy duel in the round arena, over sooner than in the square one
     "songRing/start": 21, // (0; 22)
     "songRing/aurora-song": 21, // (0; 22)
     "sandPlate/start": 17.8, // eight notes of 2 s and the hold: 17.8 s on every seed (30 s: "always lasts exactly 17.8s")
@@ -829,7 +829,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
         expect([mode, key, lengths(off)]).toEqual([mode, key, lengths(start)]);
       }
     }
-    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines", "stringBattle.sbSteady" /* --- steady-verdict --- (round two Z1c: it judges at the same second, so the battle ends where it did – the crown, not the length; 1.17.0's sbd=25 links keep the 25 by LOOK_FIND_SEC's link row) */, "stringBattle.sbBadge" /* --- string-battle-first-look --- (round four M1.1, D4: the start look's badge off, the same battles) */, "hoops.backgroundType", "hoops.hpHold", "hoops.rainbowWalls", "hoops.showWallGlow", "hoops.themeId" /* --- hoops-payoff-end --- (round four M1.3: the hoops' start look has a target since; these five of its fields – four of its page dressing, HOOPS_LOOK, and the 1 s hold – are the link base's own values, so the run without them is the start look's run) */, "hoops.backgroundColors", "hoops.hpBed", "hoops.hpOmegaStart", "hoops.loopHud" /* (M1 review: the target goes by the fields that fix the run's length, the ramp, the hold and no return – the start spin, the groove bed and the rest of the page dressing leave the 19.0 s as it is) */].sort());
+    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines", "stringBattle.sbSteady" /* --- steady-verdict --- (round two Z1c: it judges at the same second, so the battle ends where it did – the crown, not the length; 1.17.0's sbd=25 links keep the 25 by LOOK_FIND_SEC's link row) */, "stringBattle.sbBadge" /* --- string-battle-first-look --- (round four M1.1, D4: the start look's badge off, the same battles) */, "hoops.backgroundType", "hoops.hpHold", "hoops.rainbowWalls", "hoops.showWallGlow", "hoops.themeId" /* --- hoops-payoff-end --- (round four M1.3: the hoops' start look has a target since; these five of its fields – four of its page dressing, HOOPS_LOOK, and the 1 s hold – are the link base's own values, so the run without them is the start look's run) */, "hoops.backgroundColors", "hoops.hpBed", "hoops.hpOmegaStart", "hoops.loopHud" /* (M1 review: the target goes by the fields that fix the run's length, the ramp, the hold and no return – the start spin, the groove bed and the rest of the page dressing leave the 19.0 s as it is) */, "fightLeague.flSound", "fightLeague.flOdds" /* --- heavy-rules --- (the struck sounds and no win chance line: the same fight) */].sort());
   });
 });
 // --- end find-target-follows ---
@@ -1459,6 +1459,9 @@ describe("--- find-every-look --- (round four M3.1) every look a visitor opens o
     // a run of the visitor's own keeps the page's 30: another fighter, tune, note count, lab spec or slider, team size
     const read = (query: string) => clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(query)));
     expect([read("mode=fightLeague"), read("mode=fightLeague&flHp=150"), read("mode=fightLeague&flSm=0"), read("mode=fightLeague&smo=0")]).toEqual([17, 30, 30, 30]);
+    // --- heavy-rules --- the start look's fight: its sound and its slow motion switches are no part of the run, its health, rules and ball size are
+    const heavy = "mode=fightLeague&flRu=heavy&flHp=140&r=12";
+    expect([read(heavy), read(`${heavy}&flSm=0`), read(`${heavy}&flSnd=struck`), read("mode=fightLeague&flRu=heavy"), read(`${heavy}&fl2=vader`), read(`${heavy}&flBo=3`), read("mode=fightLeague&flHp=140&r=12")]).toEqual([14.5, 14.5, 14.5, 30, 30, 30, 30]);
     expect([read("mode=songRing"), read("mode=songRing&srb=2")]).toEqual([21, 30]);
     expect([read("mode=sandPlate"), read("mode=sandPlate&spn=12"), read("mode=sandPlate&spl=1")]).toEqual([17.8, 30, 30]);
     expect([read("mode=blueprint"), read("mode=blueprint&blp=lastIn"), read("mode=blueprint&blp=tierClimb")]).toEqual([19, 17, 21]);

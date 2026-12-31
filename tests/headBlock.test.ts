@@ -8,6 +8,7 @@ import { CLIP, CLIP_INK_DARK, CLIP_INK_LIGHT } from "@/lib/clipLook";
 import { clipFont, textFont } from "@/lib/recording/clipText";
 import {
   HEAD,
+  HEAD_PARTS,
   HEAD_STAGE,
   HEAD_SUB_LEADING,
   HEAD_TICK,
@@ -20,6 +21,7 @@ import {
   endHead,
   handCounter,
   handHook,
+  handHookParts,
   handVerdict,
   headHasWords,
   headLayout,
@@ -29,6 +31,7 @@ import {
   headStage,
   headSubLines,
   headTick,
+  keepHeadColumn,
   keepCounterRoom,
   localDecimals,
   headRightWidth,
@@ -637,6 +640,29 @@ describe("the head block drawn", () => {
     expect(headLayout(ctxOf(), frame, g).size).toBeLessThan(150);
   });
 
+  // --- heavy-rules ---
+  it("slides a verdict up whole with its result, cut off under the baseline: out of sight at first, in its place at the end", () => {
+    const canvas = fakeCanvas(1080, 1920);
+    const g = headPlace(1080, 1920).geometry;
+    const drawn = (alpha: number) => {
+      const frame = beginHead(emptyHead());
+      handVerdict("Thor wins.", { value: "8", label: "health left" }, "#b3b7c1", alpha, true);
+      const from = canvas.ctx.calls.length;
+      drawHead(canvas.ctx as unknown as CanvasRenderingContext2D, frame, g);
+      return canvas.ctx.calls.slice(from);
+    };
+    const start = drawn(0);
+    const clip = start.find((c) => c.name === "rect")!.args as number[];
+    const down = start.find((c) => c.name === "translate")!.args as number[];
+    expect(down[0]).toBe(0);
+    // (the highest of its words, the label, starts under the line where the block is cut off)
+    expect(g.base - (HEAD.labelRise + HEAD.label) * g.k + down[1]).toBeGreaterThan(clip[1] + clip[3]);
+    expect(clip[1] + clip[3]).toBeGreaterThan(g.base);
+    expect((drawn(0.5).find((c) => c.name === "translate")!.args as number[])[1]).toBeCloseTo(down[1] / 2, 6);
+    expect(drawn(1).some((c) => c.name === "clip")).toBe(false);
+    endHead();
+  });
+
   it("fades the hook and the verdict in by their alpha, and never the counter", () => {
     const canvas = fakeCanvas(1080, 1920);
     const alphas: Record<string, number> = {};
@@ -895,5 +921,128 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
     expect(words(ticking.calls)).toEqual(words(still.calls));
     expect(ticking.rect).toEqual(still.rect);
     expect(ticking.calls.filter((c) => c.name === "save").length).toBe(ticking.calls.filter((c) => c.name === "restore").length);
+  });
+});
+
+// --- heavy-rules --- a hook that names its sides, a colour square before each name (Fight League's head)
+describe("a hook in parts", () => {
+  const duel = [{ text: "Thor or ", swatch: "#c9ccd9" }, { text: "Loki?", swatch: "#4cc38a" }];
+  const given = (parts: { text: string; swatch?: string }[], over: Partial<HeadFrame> = {}): HeadFrame => {
+    const frame = emptyHead();
+    beginHead(frame);
+    handHookParts(parts);
+    endHead();
+    return Object.assign(frame, over);
+  };
+  /** The squares drawn, by colour. */
+  function squaresOf(ctx: FakeContext) {
+    return ctx.calls.filter((c) => c.name === "fillRect").map((c) => c.args as number[]);
+  }
+
+  it("a frame without them is laid out and drawn exactly as one that never knew of them", () => {
+    for (const over of [{ hook: "Who wins?" }, { hook: "Will they ever all land at once in the same place again?", sub: "run 4", counter: { value: "12", unit: "/ 40", label: "left" } }, { hook: "Who wins?", verdict: { text: "Amber wins.", swatch: "#e8c268" }, note: "in time" }]) {
+      for (const [w, h] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
+        const g = headPlace(w, h).geometry;
+        const [plain, empty, stale] = [fakeCanvas(w, h), fakeCanvas(w, h), fakeCanvas(w, h)];
+        drawHead(ctxOf(plain), head(over), g);
+        drawHead(ctxOf(empty), head({ ...over, hookParts: undefined }), g);
+        // (parts whose words the hook no longer says are nothing: a split screen's row takes the hook away and keeps the rest)
+        drawHead(ctxOf(stale), head({ ...over, hookParts: duel }), g);
+        expect(empty.ctx.calls).toEqual(plain.ctx.calls);
+        expect(stale.ctx.calls).toEqual(plain.ctx.calls);
+        expect(headLayout(ctxOf(plain), head(over), g).parts).toBeUndefined();
+      }
+    }
+  });
+
+  it("is the frame's hook as one text too, without emoji or exclamation marks, a name's capitals kept; a hook handed later takes its place", () => {
+    expect(handHookParts(duel)).toBe(false); // (no head block open: the caller draws its own)
+    const frame = emptyHead();
+    beginHead(frame);
+    expect(handHookParts([{ text: "SCP-173! \u{1F480} or ", swatch: "#fff" }, { text: "Loki?", swatch: "#000" }])).toBe(true);
+    expect(frame.hook).toBe("SCP-173 or Loki?");
+    expect(frame.hookParts).toEqual([{ text: "SCP-173 or ", swatch: "#fff" }, { text: "Loki?", swatch: "#000" }]);
+    handHook("");
+    expect(frame.hookParts).toBeDefined();
+    handHook("My own words");
+    expect(frame.hook).toBe("My own words");
+    expect(frame.hookParts).toBeUndefined();
+    handHookParts([{ text: "", swatch: "#fff" }]);
+    expect(frame.hook).toBe("My own words");
+    beginHead(frame);
+    expect([frame.hook, frame.hookParts]).toEqual(["", undefined]);
+  });
+
+  it("one line at 112 in a 9:16 frame: a square of 0.52 of the letters before each name, 0.2 from it, its top edge 0.61 over the baseline", () => {
+    const canvas = fakeCanvas(1080, 1920);
+    const g = headPlace(1080, 1920).geometry;
+    drawHead(ctxOf(canvas), given([{ text: "Rei or ", swatch: "#fff" }, { text: "Kai?", swatch: "#000" }]), g);
+    const words = wordsOf(canvas.ctx);
+    expect(words.map((w) => [w.text, w.y])).toEqual([["Rei or ", 384], ["Kai?", 384]]);
+    const [a, b] = squaresOf(canvas.ctx);
+    expect(a[0]).toBe(64);
+    expect(a[1]).toBeCloseTo(384 - 0.61 * 112, 6);
+    expect(a.slice(2)).toEqual([0.52 * 112, 0.52 * 112]);
+    expect(words[0].x).toBeCloseTo(64 + 0.72 * 112, 6);
+    // the second square stands clear of the word before it, its name 0.2 after it
+    expect(b[0]).toBeCloseTo(words[0].x + 0.56 * 7 * 112 + 0.2 * 112, 6);
+    expect(words[1].x).toBeCloseTo(b[0] + 0.72 * 112, 6);
+  });
+
+  it("shrinks to 60 before it takes a second line; two lines are 96 or less, the first 1.02 lines higher; no name is ever cut", () => {
+    const g = headPlace(1080, 1920).geometry;
+    const ctx = ctxOf();
+    const long = headLayout(ctx, given([{ text: "Rick Sanchez or ", swatch: "#fff" }, { text: "Megatron?", swatch: "#000" }]), g);
+    expect(long.lines).toHaveLength(1);
+    expect(long.size).toBeLessThan(HEAD.hook);
+    expect(long.size).toBeGreaterThanOrEqual(HEAD_PARTS.floor);
+    const canvas = fakeCanvas(1080, 1920);
+    const two = given([{ text: "Spider-Man + Batman or\n", swatch: "#fff" }, { text: "Venom + Joker?", swatch: "#000" }]);
+    const lay = headLayout(ctx, two, g);
+    expect(lay.lines).toEqual(["Spider-Man + Batman or", "Venom + Joker?"]);
+    expect(lay.size).toBeLessThanOrEqual(HEAD_PARTS.two);
+    drawHead(ctxOf(canvas), two, g);
+    const words = wordsOf(canvas.ctx);
+    expect(words[1].y).toBe(384);
+    expect(words[0].y).toBeCloseTo(384 - 1.02 * lay.size, 6);
+    // names no two lines hold at the floor go on shrinking, whole
+    const names = ["Extraordinarily Long Name", "Another Very Long Name Indeed", "A Third Name As Long", "And The Fourth Of Them All"];
+    const four = headLayout(ctx, given(names.map((n, i) => ({ text: i < 3 ? `${n}, ` : `${n}?`, swatch: "#fff" }))), g);
+    expect(four.size).toBeLessThan(HEAD_PARTS.floor);
+    expect(four.lines).toHaveLength(2);
+    expect(four.lines.join(" ")).toBe(`${names.join(", ")}?`);
+  });
+
+  it("the block of a wide frame is the 952 px over its world (x 484 of 1920), the verdict and the number in it; a live stage's strip and a square keep their own width", () => {
+    const wide = headPlace(1920, 1080).geometry;
+    const at = (frame: HeadFrame, g = wide) => {
+      const canvas = fakeCanvas(1920, 1080);
+      drawHead(ctxOf(canvas), frame, g);
+      return { squares: squaresOf(canvas.ctx), words: wordsOf(canvas.ctx) };
+    };
+    expect(at(given(duel)).squares[0][0]).toBeCloseTo(484, 6);
+    expect(headLayout(ctxOf(), given(duel), wide).leftWidth).toBeCloseTo(952, 6);
+    expect(at(given(duel, { verdict: { text: "Thor wins.", swatch: "#fff" } })).squares[0][0]).toBeCloseTo(484, 6);
+    const number = at(given(duel, { counter: { value: "3" } })).words.find((w) => w.text === "3")!;
+    expect(number.x).toBeLessThan(484 + 952);
+    expect(number.x).toBeGreaterThan(484 + 952 - 0.7 * HEAD.numeral);
+    const square = headPlace(1080, 1080).geometry;
+    expect(at(given(duel), square).squares[0][0]).toBeCloseTo(64, 6);
+    const live = headStage(850, 477, 477, 238.5)!.geometry;
+    expect(at(given(duel), live).squares[0][0]).toBeCloseTo(live.x0, 6);
+    // --- heavy-rules --- (a frame that asks for that column has it whatever its hook says, for that frame alone; a live strip is it already)
+    const asked = beginHead(emptyHead());
+    keepHeadColumn();
+    handHook("Who wins?", 1);
+    endHead();
+    expect(asked.column).toBe(true);
+    expect(at(asked).words[0].x).toBeCloseTo(484, 6);
+    expect(at(asked, live).words[0].x).toBeCloseTo(live.x0, 6);
+    expect(at(asked, square).words[0].x).toBeCloseTo(64, 6);
+    expect(beginHead(asked).column).toBeUndefined();
+    endHead();
+    keepHeadColumn(); // (no frame open: nothing)
+    // (and without parts the block keeps the column headPlace() gives)
+    expect(at(head({ hook: "Who wins?" })).words[0].x).toBeCloseTo(wide.x0, 6);
   });
 });

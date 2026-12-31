@@ -18657,7 +18657,8 @@ await smokeBlock("fight-league", async () => {
 // caption above the ability boxes answered at the verdict; a four-way free-for-all to its end; the forced winner taking a
 // pinned seed it loses unrigged, and its backstop holding to the verdict (Acid Blood's reflection, a shared KO step, the KO
 // grace); four shooters and their projectiles keep 30+ fps; a 1080×1920 recording keeps 20+ fps and downloads; and the
-// finder finds an "A wins" seed that replays as promised.
+// finder finds an "A wins" seed that replays as promised. --- heavy-rules --- A heavy fight in the house look: its question, its
+// verdict a beat after the last blow, nothing of the classic HUD over the arena, and the close-up on the winner.
 {
   const res = await page.request.get(`${BASE}/modes/fightLeague.webp`);
   check("asset /modes/fightLeague.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
@@ -18677,8 +18678,7 @@ await smokeBlock("fight-league", async () => {
   const section = page.getByTestId("fight-league-section");
   const flSwitch = (label) => section.getByRole("switch", { name: switchName(label) });
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague&flM=ffa3&fl1=goku&fl2=vegeta&fl3=naruto&flHp=150&flT=60&flA=circle&flH=0&flDiv=0&flS2=1.5`, { waitUntil: "networkidle" });
-  // --- fl-overhaul --- (Stage 2) the slots are picker chips now: the native selects live behind the List view toggle
-  if ((await section.getByTestId("fl-picker-list-toggle").getAttribute("aria-pressed")) !== "true") await section.getByTestId("fl-picker-list-toggle").click();
+  await page.getByTestId("fl-more").click(); // --- fight-panel --- (the settings below the matchups stand in the closed More fight settings)
   {
     const values = {
       ffa3: await section.getByTestId("fl-match-ffa3").getAttribute("aria-pressed"),
@@ -18688,7 +18688,7 @@ await smokeBlock("fight-league", async () => {
       slotD: await section.getByTestId("fl-fighter-list-D").count(),
       hp: await section.locator('input[aria-label="HP"]').inputValue(),
       cap: await section.locator('input[aria-label="Time Cap"]').inputValue(),
-      circle: await section.getByTestId("fl-arena-circle").getAttribute("aria-pressed"),
+      circle: String((await section.getByTestId("fl-arena").inputValue()) === "circle"), // --- fight-panel --- (the Arena row)
       hud: await flSwitch("HUD").getAttribute("aria-checked"),
       division: await flSwitch("Random Stays In Division").getAttribute("aria-checked"),
       speedB: await section.locator('input[data-number-field="flSpeedB"]').inputValue(),
@@ -18705,7 +18705,7 @@ await smokeBlock("fight-league", async () => {
   await section.getByTestId("fl-match-2v2").click();
   await section.getByTestId("fl-fighter-list-D").selectOption("luffy");
   await section.locator('input[aria-label="HP"]').evaluate(setRangeValue, "120");
-  await section.getByTestId("fl-arena-square").click();
+  await section.getByTestId("fl-arena").selectOption("square");
   await page.waitForTimeout(300);
   const mirrored = new URLSearchParams(page.url().split("?")[1] || "");
   await section.getByTestId("fl-preset").selectOption("thor-loki");
@@ -18848,6 +18848,79 @@ await smokeBlock("fight-league", async () => {
     `(stage ${d.flStage}, first blood ${d.flFirstBlood}, callouts "${d.flCallouts}", banners "${d.flBanners}", shakes ${d.flShakes}, hitstops ${d.flHitstops})`,
   );
 }
+// --- heavy-rules --- the fight in the house look under the heavy rules (theme=plate, flRu=heavy, the question on)
+{
+  // A 60 HP duel at 1×, rigged for A (no double KO), traced frame by frame in the page: the question stands over the arena before
+  // the first blow and until the verdict; no VS card, no ability boxes and no plates in the bars; a hit stops the fight; the
+  // verdict comes a beat after the last blow, not with it, with the health left; and the picture has closed in on the winner: its
+  // ink covers at least twice what it did with full bars before the first blow, and the loser's is gone from the arena, the bar
+  // and the head. The page's run-status region says the same verdict.
+  await page.goto(`${BASE}/en/simulator/?mode=fightLeague&flRu=heavy&flHp=60&ballRadius=12&seed=3&fw=0&rwalls=0&cc=%23e9e7e0&bc=%23ff5a36&bc2=%236b93ff&lc=%23e9e7e0&theme=plate&bg1=%230b0b0d&bg2=%230b0b0d&trc=%23ff5a36%2C%23ff5a36&hk=1`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.head !== undefined, null, { timeout: 15000 }).catch(() => {});
+  const before = await canvasData();
+  await page.evaluate(() => {
+    const seen = (window.__flHouse = { heads: [], finished: 0, verdict: 0, boxes: 0 });
+    const frame = () => {
+      const d = document.querySelector("main canvas")?.dataset;
+      const now = performance.now();
+      const said = (d?.head ?? "").split("|")[0];
+      if (said !== seen.heads.at(-1)) seen.heads.push(said);
+      if (!seen.finished && d?.flFinished === "1") seen.finished = now;
+      if (!seen.verdict && / wins\.$/.test(said)) seen.verdict = now;
+      seen.boxes = Math.max(seen.boxes, Number(d?.flBoxes) || 0);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  // The share of the canvas in each side's ink (%). The inks are read off the picture before the run, where the head's squares,
+  // the full bars and the balls make them its two most frequent colours beside the dark ground and the light text and frame.
+  const inks = (known) =>
+    page.evaluate((known) => {
+      const c = document.querySelector("main canvas");
+      const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      const count = new Map();
+      const sumX = new Map();
+      for (let i = 0; i < px.length; i += 4) {
+        const key = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2];
+        count.set(key, (count.get(key) ?? 0) + 1);
+        sumX.set(key, (sumX.get(key) ?? 0) + ((i >> 2) % c.width));
+      }
+      const off = (key, r, g, b) => Math.abs((key >> 16) - r) + Math.abs(((key >> 8) & 255) - g) + Math.abs((key & 255) - b);
+      const keys =
+        known ??
+        [...count.keys()]
+          .filter((k) => (k >> 16) + ((k >> 8) & 255) + (k & 255) > 220 && off(k, 0xe9, 0xe7, 0xe0) > 24)
+          .sort((a, b) => count.get(b) - count.get(a))
+          .slice(0, 2)
+          .sort((a, b) => sumX.get(a) / count.get(a) - sumX.get(b) / count.get(b)); // (A's bar is the left one)
+      return { keys, share: keys.map((k) => (400 * (count.get(k) ?? 0)) / px.length) };
+    }, known);
+  const full = await inks(null);
+  await page.getByRole("button", { name: /Start Simulator/ }).click();
+  await page.waitForFunction(() => Number(document.querySelector("main canvas")?.dataset.flTime) >= 1, null, { timeout: 30000 }).catch(() => {});
+  await page.screenshot({ path: path.join(outDir, "sim-fight-league-house.png") });
+  const said = await page.waitForFunction(() => window.__flHouse?.verdict > 0, null, { timeout: 120000 }).then(() => true).catch(() => false);
+  await page.waitForTimeout(1300); // (the picture has closed in 1.14 s after the blow)
+  const closed = await inks(full.keys);
+  const d = await canvasData();
+  await page.screenshot({ path: path.join(outDir, "sim-fight-league-house-win.png") });
+  await page.getByTestId("run-end").waitFor({ timeout: 30000 }).catch(() => {});
+  const status = await page.getByTestId("run-status").evaluate((el) => el.textContent ?? "").catch(() => "");
+  const seen = await page.evaluate(() => window.__flHouse);
+  const wins = `${d.flWinner} wins.`;
+  check(
+    "fight league in the house look (heavy rules): the question from the first frame, no VS card, ability box or plate, and a verdict a beat after the last blow with the health left",
+    /^Thor or Loki\?\|/.test(before.head ?? "") && said && seen.heads.length === 2 && seen.heads[0] === "Thor or Loki?" && seen.heads[1] === wins && new RegExp(`^${d.flWinner} wins\\.\\|health left;[1-9]\\d*;$`).test(d.head ?? "") && status.includes(wins) &&
+      seen.verdict - seen.finished >= 250 && d.flVs === "0" && seen.boxes === 0 && d.flPlates === "0",
+    `(before "${before.head}"; said ${JSON.stringify(seen.heads)}, the verdict ${Math.round(seen.verdict - seen.finished)} ms after the finish; "${d.head}", status "${status}"; vs ${d.flVs}, boxes ${seen.boxes}, plates ${d.flPlates})`,
+  );
+  check(
+    "fight league in the house look (heavy rules): a blow stops the fight, and the last picture closes in on the winner alone",
+    Number(d.flHitstops) >= 1 && d.flWinnerTeam === "0" && full.keys.length === 2 && closed.share[0] >= 2 * full.share[0] && closed.share[1] < 0.25 * full.share[1],
+    `(hit stops ${d.flHitstops}; ${d.flNames} in ${full.keys.map((k) => `#${k.toString(16).padStart(6, "0")}`).join(" and ")}: ${full.share.map((v) => v.toFixed(2)).join(" and ")} % of the picture before the run, ${closed.share.map((v) => v.toFixed(2)).join(" and ")} % at the verdict)`,
+  );
+}
+// --- end heavy-rules ---
 {
   // The KO finale at 1×: a 40 HP duel rigged for A (a KO verdict, never a double KO) – data-fl-finale 1 while it plays (the
   // slow motion, the push-in, the speed lines: the screenshot), then 0, and the winner's card held ≥ 3 s before the end screen
@@ -18885,6 +18958,7 @@ await smokeBlock("fight-league", async () => {
   // --- slow-motion --- the same KO duel with the Slow motion switch off (smo=0): KO Slow Motion (on by default) shows as
   // overridden, and the match ends as with flSm=0 – the same winner, and no finale (data-fl-finale never 1, polled every frame)
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague&flHp=40&seed=2&fw=0&smo=0`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-more").click(); // --- fight-panel ---
   const note = await page.getByTestId("fl-slow-motion-off").isVisible().catch(() => false);
   // --- slow-motion --- (review fix) none of the finale plays with the switch off: the note says the card comes at once
   const koNote = await page.getByTestId("fl-slow-motion-off").innerText().catch(() => "");
@@ -19074,12 +19148,11 @@ await smokeBlock("fight-league", async () => {
   );
 }
 {
-  // --- fl-overhaul --- (Stage 2) the fighter picker: 'pika' ranks Pikachu first and picking it writes fl1; the Pokémon tab
-  // lists its 7 fighters; 'Random · Comics A' (the marvel division's label since 7dd5d1e) on slot B writes the token fl2=random%3Amarvel.
+  // --- fl-overhaul --- (Stage 2) the fighter picker: 'pika' ranks Pikachu first and picking it writes fl1; the Games group
+  // lists its 50 fighters, seven of them Pokémon; 'Random · Comics A' (the marvel division's label since 7dd5d1e) on slot B writes the token fl2=random%3Amarvel.
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
   const section = page.getByTestId("fight-league-section");
-  const toggle = section.getByTestId("fl-picker-list-toggle");
-  if ((await toggle.getAttribute("aria-pressed")) === "true") await toggle.click();
+  await page.getByTestId("fl-more").click(); // --- fight-panel --- (the lists with the role and the sentence)
   await section.getByTestId("fl-fighter-A").click();
   let dialog = page.getByRole("dialog");
   await dialog.getByTestId("fl-picker-search").fill("pika");
@@ -19092,22 +19165,22 @@ await smokeBlock("fight-league", async () => {
   const role = await section.getByTestId("fl-fighter-role-A").innerText().catch(() => "");
   await section.getByTestId("fl-fighter-A").click();
   dialog = page.getByRole("dialog");
-  await dialog.getByTestId("fl-picker-tab-pokemon").click();
-  const pokemon = await dialog.locator('[role="option"][data-testid^="fl-picker-tile-"]:not([data-testid^="fl-picker-tile-random"])').count();
+  await dialog.getByTestId("fl-picker-tab-games").click();
+  const games = await dialog.locator('[role="option"][data-testid^="fl-picker-tile-"]:not([data-testid^="fl-picker-tile-random"])').count();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
   const closed = (await page.getByRole("dialog").count()) === 0;
   await section.getByTestId("fl-fighter-B").click();
   dialog = page.getByRole("dialog");
-  await dialog.getByTestId("fl-picker-tab-marvel").click();
+  await dialog.getByTestId("fl-picker-tab-comics").click();
   await dialog.getByRole("option", { name: "Random · Comics A" }).click();
   await page.waitForTimeout(300);
   const query = page.url().split("?")[1] || "";
   const desc = await section.getByTestId("fl-fighter-desc-B").innerText().catch(() => "");
   check(
-    "fight league picker: 'pika' ranks Pikachu first and writes fl1, the Pokémon tab lists 7, Random · Comics A writes fl2=random%3Amarvel",
-    first === "fl-picker-tile-pikachu" && picked.get("fl1") === "pikachu" && chipA === "pikachu" && /Role: /.test(role) && pokemon === 7 && closed && /(^|&)fl2=random%3Amarvel(&|$)/.test(query) && /Comics A/.test(desc),
-    `(first ${first}, fl1=${picked.get("fl1")}, chip ${chipA}, "${role}", Pokémon tiles ${pokemon}, closed by Esc ${closed}, ${query}, "${desc}")`,
+    "fight league picker: 'pika' ranks Pikachu first and writes fl1, the Games group lists 50, Random · Comics A writes fl2=random%3Amarvel",
+    first === "fl-picker-tile-pikachu" && picked.get("fl1") === "pikachu" && chipA === "pikachu" && /Role: /.test(role) && games === 50 && closed && /(^|&)fl2=random%3Amarvel(&|$)/.test(query) && /Comics A/.test(desc),
+    `(first ${first}, fl1=${picked.get("fl1")}, chip ${chipA}, "${role}", games tiles ${games}, closed by Esc ${closed}, ${query}, "${desc}")`,
   );
 }
 // --- fl-overhaul --- (Stage 3) the hit shapes: flDbg=1 (URL only) turns them on (data-fl-debug=1); without it they are off
@@ -19127,6 +19200,7 @@ await smokeBlock("fight-league", async () => {
 // thor:hit) and plays (data-fl-clip-played), a file that is not audio is refused with its message; the clip is removed again
 {
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-more").click(); // --- fight-panel ---
   const panel = page.getByTestId("fl-custom-sounds");
   const visible = await panel.isVisible().catch(() => false);
   const rights = await page.getByTestId("fl-clip-rights").innerText().catch(() => "");
@@ -19277,6 +19351,7 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
 {
   // The preset gallery: the bracket chip lists the five brackets, a card applies its format (flM=bracket, the size, the pool).
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-see-all").click(); // --- fight-panel --- (the gallery stands behind See all)
   const gallery = page.getByTestId("fl-preset-gallery");
   await gallery.getByTestId("fl-preset-format-bracket").click();
   const cards = await gallery.locator('[data-testid^="fl-preset-card-"]').count();
@@ -19320,13 +19395,11 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   check("fight league: the rigged bracket's note names the format", /Rigged \(bracket\): A · Thor wins/.test(note), `("${note}")`);
 }
 // --- end fl-overhaul ---
-// --- fl-overhaul --- (Stage 6) the creator tools: Make a clip (a standard any-KO clip of Thor vs Loki, replayed at 8× – the KO at
-// 80–90 % of the clip, the "Who wins?" caption) and the tier list card's PNG
+// --- fl-overhaul --- (Stage 6) "Make me a clip" (--- fight-panel --- Thor vs Loki as it stands, replayed at 8×: the whole fight
+// with its finale and the winner's hold, the health kept, no caption and no title) and the tier list card's PNG
 {
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
   const block = page.getByTestId("fl-clip-block");
-  await page.getByTestId("fl-clip-bucket").selectOption("standard");
-  await page.getByTestId("fl-clip-story").selectOption("any");
   const started = Date.now();
   await page.getByTestId("fl-make-clip").click();
   const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
@@ -19348,15 +19421,18 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   }
   const finish = Number(d.flFinishSec);
   const fraction = finish / clipSec;
+  const tail = clipSec - finish;
+  const label = (await page.getByTestId("fl-make-clip").innerText()).trim();
   check(
-    "fight league: Make a clip (standard, any KO) finds a seed, sets a 25 s clip with a 'Who wins?' caption and a 'Thor vs Loki' Top Text, and the replay's KO lands at 80–90 % of it",
-    /Found:/.test(text) && tookSec <= 120 && plan === "standard|any|82-88" && clipSec === 25 && /Who wins\?/.test(caption) && q.get("top") !== null && fraction >= 0.8 && fraction <= 0.9 && Math.abs(planned - fraction) < 0.02 && !!d.flWinner,
-    `("${text}" in ${tookSec.toFixed(1)} s, plan ${plan}, HP ${q.get("flHp")}, clip ${clipSec} s, planned KO ${planned}, replay KO at ${d.flFinishSec} s = ${(100 * fraction).toFixed(1)} %, winner ${d.flWinner}, top "${q.get("top")}", cap ${caption.slice(0, 80)})`,
+    "fight league: Make me a clip finds a run of the fight on the page, sets the clip to the whole of it, and writes no health, caption or title",
+    /Found:/.test(text) && tookSec <= 120 && plan === "own|any|whole" && !q.has("flHp") && !q.has("flM") && caption === "" && !q.has("top") && clipSec > 5 && clipSec < 60 && tail > 0 && tail < 8 && Math.abs(planned - fraction) < 0.02 && !!d.flWinner && label === "Another clip",
+    `("${text}" in ${tookSec.toFixed(1)} s, plan ${plan}, HP ${q.get("flHp")}, clip ${clipSec} s, planned KO ${planned}, replay KO at ${d.flFinishSec} s = ${(100 * fraction).toFixed(1)} %, winner ${d.flWinner}, top "${q.get("top")}", cap "${caption.slice(0, 80)}", button "${label}")`,
   );
 }
 {
   // The tier list card: Marvel's 1080×1350 PNG through the export's download path.
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
+  await page.getByTestId("fl-more").click(); // --- fight-panel ---
   const block = page.getByTestId("fl-tier-block");
   await page.getByTestId("fl-tier-group").selectOption("division:marvel");
   const download = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }).catch(() => null), page.getByTestId("fl-tier-list").click()]).then(([dl]) => dl);

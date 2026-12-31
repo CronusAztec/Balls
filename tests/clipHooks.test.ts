@@ -361,10 +361,13 @@ describe("the reader (lib/loop/hud.ts loopHudHouseWords)", () => {
     expect(page).toContain("if (!s.clipHook || s.loopHud) return null;");
     expect(canvas).toContain("const hookSpec = hudSpec ? null : houseHookRef.current;");
     // ... and never over a title typed in the mode's own field (String Battle, Land Claim), nor over a pyramid of one colour
-    expect(canvas).toContain('const held = !!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour);');
+    // ... nor in a fight, which asks with its fighters' names (--- heavy-rules ---); a typed title still wins there
+    expect(canvas).toContain('const held = (!!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour)) || (!!flView && !ownWords?.title?.trim())');
     expect(read("src/components/simulator/stringCircleRenderer.ts")).toContain("if (this.title) handHook(this.title);");
     expect(read("src/components/simulator/landClaimRenderer.ts")).toContain("if (typed) handHook(typed);");
-    expect(canvas.match(/houseHookRef\.current/g)!.length).toBe(2); // (set once, read once: nothing outside the house branch knows it)
+    // (set once, read once by the head, and once by Fight League's layer, which keeps its own question off without one: nothing else knows it)
+    expect(canvas).toContain("flLayer.question = !!houseHookRef.current || !!loopHudRef.current;");
+    expect(canvas.match(/houseHookRef\.current/g)!.length).toBe(3);
     // the other looks draw the loop HUD from the spec's title, as before: nothing but the house reader reads `house`
     const hud = read("src/lib/loop/hud.ts");
     expect(hud.match(/spec\.house/g)!.length).toBe(1);

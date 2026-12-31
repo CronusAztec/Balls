@@ -2,6 +2,7 @@ import { SameTimeVoices } from "./masterBus";
 import { FlSynthCache, scheduleFlRecipe } from "./flSynth";
 import { FL_TIER_PEAK, flTrimKey } from "./flRecipes";
 import { FL_RECIPE_TRIMS } from "./flRecipeTrims";
+import { flStruckRoom } from "./flStruckRoom"; // --- struck ---
 import { FL_BUSES, type FlBus, type FlResolution, type FlVoice } from "./flSoundResolve";
 
 /**
@@ -15,6 +16,10 @@ import { FL_BUSES, type FlBus, type FlResolution, type FlVoice } from "./flSound
  * through `hooks.duckBed`; a big hit ducks the bed too. Loops (a blade's hum) live on a lease that every loopStart renews and
  * fade out when it runs out (no housekeeping needed, also in an offline render); a held ability's sustain can be cut short
  * by its loopStop; a swing swishes its fighter's hum.
+ *
+ * --- struck --- A voice of the set "struck" (flStruck.ts) says a few things itself: its absolute level (`raw`), how much of it
+ * goes to the one short room every blow shares (`room`; made with the first such voice, so the other sets keep the graph they
+ * had), what it pushes down (`duck`), what it merges with (`merge`) and how long it waits after the last blow (`after`).
  */
 
 export const FL_BUS_GAIN: Readonly<Record<FlBus, number>> = { announcer: 1, match: 0.9, ability: 0.8, hit: 0.7, shoot: 0.55, swing: 0.4, ambient: 0.5 };
@@ -38,6 +43,8 @@ export const FL_STEAL_ANNOUNCER_SEC = 0.025;
 export const FL_DUCK_WEAPONS = 0.5;
 export const FL_DUCK_ABILITY = 0.71;
 export const FL_DUCK_TAIL_SEC = 0.18;
+/** --- struck --- What everything else falls to under the last blow (−14 dB). */
+export const FL_DUCK_LAST = 0.2;
 /** A loop's fade in / out (s). */
 export const FL_LOOP_FADE_IN = 0.06;
 export const FL_LOOP_FADE_OUT = 0.15;
@@ -131,12 +138,17 @@ export class FlMixer {
   private readonly rate: Partial<Record<FlBus, { start: number; n: number }>> = {};
   private readonly cache = new FlSynthCache();
   private levelScale = 1;
+  // --- struck ---
+  /** The shared room's input (null: none yet, or a context without a convolver). */
+  private roomIn: GainNode | null = null;
+  /** When the last blow of a match sounded (s; −Infinity: not yet). */
+  private lastBlowAt = -Infinity;
   /** Voices started (for the tests and the page's counters). */
   started = 0;
 
   constructor(
     private readonly ctx: BaseAudioContext,
-    out: AudioNode,
+    private readonly out: AudioNode,
     private readonly hooks: FlMixerHooks = {},
   ) {
     const bus = {} as Record<FlBus, GainNode>;
@@ -189,7 +201,8 @@ export class FlMixer {
     this.prune(now);
     let n = 0;
     for (const v of res.voices) {
-      const t = Math.max(now, p.time + v.delay);
+      let t = Math.max(now, p.time + v.delay);
+      if (v.after !== undefined) t = Math.max(t, this.lastBlowAt + v.after); // --- struck ---
       if (v.loop) {
         if (p.loopKey !== undefined && v.recipe) n += this.loopStart(p.loopKey, v, p, t) ? 1 : 0;
         continue;
@@ -225,7 +238,38 @@ export class FlMixer {
     this.voices = [];
     this.held.clear();
     this.recent.clear();
+    this.lastBlowAt = -Infinity; // --- struck ---
   }
+
+  // --- struck ---
+  /** `v`'s own gain: its trim (at the pitch it was measured at) and, for an absolute level, its bus's level taken off again. */
+  private ownGain(v: FlVoice): number {
+    return (flTrim(v.recipe!, v.trimH ?? v.h) * v.gain) / (v.raw ? FL_BUS_GAIN[v.bus] : 1);
+  }
+
+  /** Sends `from` (a voice's gain, before its bus) to the shared room, `amount` of it. */
+  private toRoom(from: GainNode, v: FlVoice, amount: number) {
+    const ctx = this.ctx;
+    if (typeof ctx.createConvolver !== "function" || typeof ctx.createBuffer !== "function") return;
+    if (!this.roomIn) {
+      const input = ctx.createGain();
+      const room = ctx.createConvolver();
+      const ir = flStruckRoom(ctx.sampleRate);
+      const buffer = ctx.createBuffer(2, ir[0].length, ctx.sampleRate);
+      buffer.getChannelData(0).set(ir[0]);
+      buffer.getChannelData(1).set(ir[1]);
+      room.normalize = false;
+      room.buffer = buffer;
+      input.connect(room);
+      room.connect(this.out);
+      this.roomIn = input;
+    }
+    const send = ctx.createGain();
+    send.gain.value = amount * FL_BUS_GAIN[v.bus] * this.levelScale;
+    from.connect(send);
+    send.connect(this.roomIn);
+  }
+  // --- end struck ---
 
   private prune(now: number) {
     if (this.voices.length > 0 && this.voices[0].end <= now) this.voices = this.voices.filter((v) => v.end > now);
@@ -265,7 +309,7 @@ export class FlMixer {
   private voice(v: FlVoice, p: FlPlayParams, t: number): boolean {
     const ctx = this.ctx;
     const what = v.clip ?? v.recipe ?? "";
-    const mergeKey = `${p.fighter}|${what}|${v.rMul}`;
+    const mergeKey = `${p.fighter}|${v.merge ?? what}|${v.rMul}`; // (--- struck --- `merge`)
     const last = this.recent.get(mergeKey);
     if (last !== undefined && Math.abs(t - last) < FL_MERGE_SEC) return false;
     const cap = FL_BUS_RATE[v.bus];
@@ -298,7 +342,7 @@ export class FlMixer {
       sources.push(s);
       end = t + sec / Math.max(0.25, p.slow);
     } else if (v.recipe) {
-      gain.gain.value = flTrim(v.recipe, v.h) * p.level * v.gain * share;
+      gain.gain.value = v.raw ? this.ownGain(v) * p.level * share : flTrim(v.recipe, v.h) * p.level * v.gain * share; // (--- struck --- `raw`)
       const r = scheduleFlRecipe(ctx, gain, v.recipe, t, {
         F: p.F,
         R: p.R * v.rMul,
@@ -314,6 +358,7 @@ export class FlMixer {
       end = r.end;
     } else return false;
     gain.connect(this.bus[v.bus]);
+    if (v.room) this.toRoom(gain, v, v.room); // --- struck ---
     const voice: Voice = { bus: v.bus, gain, sources, start: t, end, prio };
     this.voices.push(voice);
     this.voices.sort((a, b) => a.end - b.end);
@@ -330,6 +375,15 @@ export class FlMixer {
 
   /** A sting ducks the weapons (and the bed); a big hit or an ability's cast ducks the bed. */
   private duckFor(v: FlVoice, p: FlPlayParams, t: number, end: number) {
+    // --- struck --- a voice that says what it pushes down
+    if (v.duck !== undefined) {
+      if (v.duck === "last") {
+        this.lastBlowAt = t;
+        for (const b of ["hit", "shoot", "swing", "ambient", "ability"] as const) this.duckBus(b, FL_DUCK_LAST, t, end + FL_DUCK_TAIL_SEC);
+      }
+      if (v.duck !== "none") this.hooks.duckBed?.(t);
+      return;
+    }
     // (a short tick – the count, the clock – ducks nothing)
     const sting = (v.bus === "match" || v.bus === "announcer") && (!Number.isFinite(end) || end - t > 0.2);
     if (sting) {
@@ -384,7 +438,7 @@ export class FlMixer {
     }
     gain.connect(this.bus[v.bus]);
     const sources: AudioScheduledSourceNode[] = [];
-    const level = flTrim(v.recipe!, v.h) * p.level * v.gain;
+    const level = v.raw ? this.ownGain(v) * p.level : flTrim(v.recipe!, v.h) * p.level * v.gain; // (--- struck --- `raw`)
     scheduleFlRecipe(ctx, into, v.recipe!, t, { F: p.F, R: p.R, H: v.h, pan: p.pan, variant: p.variant, slow: p.slow, sustainSec: Infinity, cache: this.cache, sources });
     const loop: Loop = { gain, swishFilter, sources, level, leaseUntil: t + lease, started: t, fighter: p.fighter, recipe: v.recipe!, bus: v.bus };
     gain.gain.setValueAtTime(0, t);

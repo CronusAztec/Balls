@@ -502,6 +502,9 @@ describe("fight league story and win chance", () => {
     };
     expect(data(probeEngine({ fighters: THOR_LOKI }, 3).getFightLeagueView()).flOdds).toBe(`${flChancePercent(tl.a)},${flChancePercent(tl.b)}`);
     expect(data(probeEngine({ fighters: THOR_LOKI, damage: [1, 1.25, 1, 1, 1, 1] }, 3).getFightLeagueView()).flOdds).toBe("");
+    // --- heavy-rules --- (the ratings are the classic rules': no chance of theirs is told of a heavy fight, on the card or in the data)
+    const heavy = probeEngine({ fighters: THOR_LOKI, rules: "heavy" }, 3).getFightLeagueView();
+    expect([heavy.rules, heavy.story.oddsShown, heavy.story.chances.length, data(heavy).flOdds]).toEqual(["heavy", false, 2, ""]);
   });
 
   it("follows real fights: first blood once a match, lead changes with hysteresis, the verdict's story", { timeout: 120_000 }, () => {

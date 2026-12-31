@@ -1,4 +1,5 @@
 import type { FlDivision, FlPrimitive, FlShape, FlWeaponKind } from "@/lib/physics/modes/fightLeagueRoster";
+import { flStruckRows } from "./flStruckRecipes"; // --- struck ---
 
 /**
  * --- fl-overhaul --- (Stage 4) Fight League's sound tables – DATA in the recipe notation of flSynth.ts (`role(N) layer + …`;
@@ -1190,7 +1191,7 @@ export function flTierOf(role: string, text: string): FlTier {
 
 /** One row of every table: where it lives, its role, its text, the pitch H it plays at and its tier. */
 export interface FlRecipeEntry {
-  table: "weapon" | "primitive" | "family" | "signature" | "tint" | "match" | "announcer";
+  table: "weapon" | "primitive" | "family" | "signature" | "tint" | "match" | "announcer" | "struck" /* --- struck --- */;
   key: string;
   role: string;
   text: string;
@@ -1215,6 +1216,7 @@ export function flAllRecipes(): FlRecipeEntry[] {
   for (const [division, tint] of Object.entries(FL_DIVISION_TINTS)) if (tint) add("tint", division, tint.name, tint.recipe);
   for (const [row, text] of Object.entries(FL_MATCH_SOUNDS)) add("match", row, row, text);
   for (const [row, text] of Object.entries(FL_ANNOUNCER)) add("announcer", row, row, text);
+  for (const r of flStruckRows()) add("struck", r.key, r.role, r.text, r.h); // --- struck ---
   return out;
 }
 

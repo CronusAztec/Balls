@@ -58,6 +58,12 @@ export const IconShuffle = (p: IconProps) => (
     <path d="m15 11.5 2.5 2.5-2.5 2.5" />
   </Icon>
 );
+export const IconSwap = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 7.5h14l-3.5-3.5" />
+    <path d="M17 12.5H3l3.5 3.5" />
+  </Icon>
+);
 export const IconRecord = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="10" cy="10" r="4.5" fill="currentColor" stroke="none" />

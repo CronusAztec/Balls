@@ -23,6 +23,10 @@ import { FL_UNDERDOG, flWinChance } from "@/lib/physics/modes/fightLeagueShow";
  * the series label – can be counted over the days), the rest by the recipe context's generator. Never Math.random. The copy
  * lives under `ViralBot.recipes.fightDuel/fightUpset/fightBracket/fightBoss` (hashtags #ballfight #fightsimulation, a genre tag
  * per conference – never a reference account or a game's name – and #satisfying).
+ *
+ * --- heavy-rules --- Every recipe fights under the classic rules (flRules is never set, so a plan reads the link base's): the
+ * paces below, the win chances fight-upset states and the pinned plans (tests/botTemplates.test.ts BOT_DIGESTS) were all
+ * measured there. The page's start look plays the heavy rules (lib/clipPacing.ts FIGHT_LEAGUE_START).
  */
 
 /** Seconds of fighting per 100 HP for an average in-division duel (the divisions' median at the defaults, measured). */

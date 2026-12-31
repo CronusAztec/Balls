@@ -633,6 +633,8 @@ export interface OutcomeContext {
   /** --- fl-overhaul --- (Stage 5) Fight League's sides the finder can name (a bracket's pinned entrants) and whether a best-of is on (a series, a bracket's final). */
   flSides?: number;
   flDecider?: boolean;
+  /** --- heavy-rules --- Fight League plays its heavy rules: no fight ends in a double KO, and no win chance names an upset. */
+  flHeavy?: boolean;
   /**
    * --- colour-sort --- Colour Sort's gate rule lets balls back in (both ways, `csSortSettles()`): its sort settles at an
    * equilibrium instead of completing, so there is no first sort to search (no sorted-by, last-colour, sorted-on-bar).
@@ -675,11 +677,12 @@ export function availableOutcomes(mode: ModeId, ctx: OutcomeContext): FinderOutc
   if (mode === "orbGrid") out.push("never-settles", "resolves-at");
   if (mode === "orbGrid" && ctx.orbRhythm) out.splice(out.indexOf("never-settles"), 1); // --- orb-rhythm --- (never settles: the decay model's alone)
   // --- fight-league --- Fight League: the fight ends with a double KO
-  if (mode === "fightLeague" && (ctx.flShow ?? "single") === "single") out.push("double-ko"); // (--- fl-overhaul --- Stage 5: a show replays its double KOs)
+  if (mode === "fightLeague" && (ctx.flShow ?? "single") === "single" && !ctx.flHeavy /* --- heavy-rules --- (it cannot happen) */) out.push("double-ko"); // (--- fl-overhaul --- Stage 5: a show replays its double KOs)
   if (CLOSE_BATTLE_MODES.includes(mode) && ctx.ballCount >= 2) out.push("close"); // --- land-claim ---
   // --- fl-overhaul --- (Stage 5) Fight League's story; a series' decider, a bracket's champion (instead of a winner among its pinned entrants), a boss rush's fall
   if (mode === "fightLeague") {
-    out.push("upset", "clutch", "perfect", "comeback", "ability-finish", "lead-changes", "both-low-at", "sudden");
+    if (!ctx.flHeavy) out.push("upset"); // --- heavy-rules --- (the ratings are the classic rules')
+    out.push("clutch", "perfect", "comeback", "ability-finish", "lead-changes", "both-low-at", "sudden");
     if (ctx.flShow === "series" || (ctx.flShow === "bracket" && ctx.flDecider)) out.push("decider");
     if (ctx.flShow === "bracket" && (ctx.flSides ?? ctx.ballCount) >= 1) out.push("champion");
     if (ctx.flShow === "boss") out.push("boss-falls-at");

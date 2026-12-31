@@ -1099,6 +1099,7 @@ export class FlFxPainter {
   drawOpener(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView) {
     const field = view.field;
     const age = fr.openerAge;
+    if (view.rules === "heavy") return; // --- heavy-rules --- (no opening and no launch word: the fight starts at once, in every look)
     if (!field || !fr.pal.noir || !Number.isFinite(age) || age < FL_OPENER_MS || age >= FL_INTRO_MS + OPENER_WASH_MS) return;
     ctx.save();
     if (age < FL_OPENER_MS + OPENER_RING_MS) {

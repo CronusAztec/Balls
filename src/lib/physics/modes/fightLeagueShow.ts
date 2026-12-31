@@ -1,5 +1,7 @@
 import { FL_BY_ID, FL_CONFERENCES, FL_DIVISIONS, FL_ROSTER, conferenceOf, fightersOf, fightersOfConference, isFlConference, isFlDivision, type FlConference, type FlDivision, type FlFighterRow } from "./fightLeagueRoster";
 import { FL_STRENGTH } from "./fightLeagueRatings";
+import type { FlRules } from "./fightLeague"; // --- heavy-rules --- (a type alone: the mode imports this module)
+import { FL2_BOSS_BOUTS, FL2_FIGHT_SEC, FL2_INTERLUDE_MS, FL2_LAUNCH_MS, FL2_NEXT_MS, FL2_WIN_HOLD_MS } from "./fightLeagueRules2";
 
 /**
  * --- fl-overhaul --- (Stage 5) Fight League's match types as shows – pure maths the mode (fightLeague.ts), the panel, the
@@ -477,23 +479,32 @@ export function flStoryTags(s: { perfect: boolean; upset: boolean; comeback: boo
 /**
  * About how long a show's clip runs (s): every bout its VS card (1.5 s), a typical fight (17 s, the division medians of the
  * balance gate) and its interlude (0.8 s of finale + the card), then the last verdict's hold (4.2 s) – an 8-bracket about 2:30,
- * a 16-bracket about 5:30 (no fast-forward: a presentation rate is out of scope).
+ * a 16-bracket about 5:30 (no fast-forward: a presentation rate is out of scope). --- heavy-rules --- `rules` (absent: classic): the
+ * heavy ones launch after FL2_LAUNCH_MS, go from match to match with no card (a `series` in FL2_INTERLUDE_MS, a bracket and a boss
+ * run in FL2_NEXT_MS more) and hold the verdict FL2_WIN_HOLD_MS from the last blow.
  */
-export function flExpectedClipSec(bouts: number, cardSec = FL_CARD_SEC, fightSec = 17): number {
+export function flExpectedClipSec(bouts: number, cardSec = FL_CARD_SEC, fightSec = 17, rules?: FlRules, series = false): number {
   const n = Math.max(1, bouts);
-  return n * (1.5 + fightSec) + (n - 1) * (FL_INTERLUDE_FINALE_MS / 1000 + Math.max(0, cardSec)) + 4.2;
+  const heavy = rules === "heavy";
+  const launch = heavy ? FL2_LAUNCH_MS / 1000 : 1.5;
+  const between = heavy ? (FL2_INTERLUDE_MS + (series ? 0 : FL2_NEXT_MS)) / 1000 : FL_INTERLUDE_FINALE_MS / 1000 + Math.max(0, cardSec);
+  return n * (launch + fightSec) + (n - 1) * between + (heavy ? FL2_WIN_HOLD_MS / 1000 : 4.2);
 }
 
 /**
  * The panel's estimate of a show's clip (s) from its settings: a series about need + (need − 1) / 2 games (a Bo3 about 2.5), a
  * bracket its n − 1 bouts (a best-of final adds its expected extra games), a boss rush its waves; one match none (0).
+ * --- heavy-rules --- `rules`: the show's (absent: classic); under the heavy ones a fight lasts by its health `hp` (FL2_FIGHT_SEC),
+ * and a boss run counts the challengers a boss gets to at most (FL2_BOSS_BOUTS).
  */
-export function flShowClipEstimateSec(s: { kind: FlShowKind; bestOf: number; bracketSize: number; bossWaves: number; cardSec: number }): number {
+export function flShowClipEstimateSec(s: { kind: FlShowKind; bestOf: number; bracketSize: number; bossWaves: number; cardSec: number; hp: number; rules?: FlRules }): number {
+  const heavy = s.rules === "heavy";
+  const fightSec = heavy ? Math.max(1, s.hp) * FL2_FIGHT_SEC[s.kind === "boss" ? "boss" : "pair"] : undefined;
   const need = flSeriesNeed(s.bestOf);
   const seriesGames = need + (need - 1) / 2;
-  if (s.kind === "series") return flExpectedClipSec(seriesGames, s.cardSec);
-  if (s.kind === "bracket") return flExpectedClipSec(flBracketBouts(Math.max(2, Math.min(FL_ENTRANT_CEILING, Math.round(s.bracketSize)))) + (seriesGames - 1), s.cardSec);
-  if (s.kind === "boss") return flExpectedClipSec(Math.max(1, Math.min(FL_ENTRANT_CEILING, Math.round(s.bossWaves))), s.cardSec);
+  if (s.kind === "series") return flExpectedClipSec(seriesGames, s.cardSec, fightSec, s.rules, true);
+  if (s.kind === "bracket") return flExpectedClipSec(flBracketBouts(Math.max(2, Math.min(FL_ENTRANT_CEILING, Math.round(s.bracketSize)))) + (seriesGames - 1), s.cardSec, fightSec, s.rules);
+  if (s.kind === "boss") return flExpectedClipSec(Math.max(1, Math.min(heavy ? FL2_BOSS_BOUTS : FL_ENTRANT_CEILING, Math.round(s.bossWaves))), s.cardSec, fightSec, s.rules);
   return 0;
 }
 

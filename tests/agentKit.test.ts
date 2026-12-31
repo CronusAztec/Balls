@@ -156,7 +156,7 @@ describe("mode catalog (--- agent-cli ---)", () => {
 
   it("--- unlimited-sizes --- lists the growth caps the app AI's prompt leaves out, with their link keys and link checks", () => {
     // (PROMPT_HIDDEN keeps them out of the assistant's prompt only: they are fields of the mode's block, set by a slider and a link)
-    const hidden = [["collide", "cpRingCount", "cprc"], ["paddle", "pdMaxTempo", "pdmt"], ["fightLeague", "flBoutCap", "flBc"]] as const;
+    const hidden = [["collide", "cpRingCount", "cprc"], ["paddle", "pdMaxTempo", "pdmt"], ["fightLeague", "flBoutCap", "flBc"], ["fightLeague", "flRules", "flRu"] /* --- heavy-rules --- */] as const;
     expect([...PROMPT_HIDDEN].sort()).toEqual(hidden.map(([, key]) => key).sort());
     for (const [mode, key, url] of hidden) {
       const detail = modeDetail(mode, en)!;

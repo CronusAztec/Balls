@@ -1,6 +1,7 @@
 import type { FightLeagueView, FlFighter } from "@/lib/physics/modes/fightLeague";
 import type { FlShape } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL_MAX_SLOTS } from "@/lib/physics/modes/fightLeagueFx";
+import type { FlHouseInk } from "./houseColour"; // --- heavy-rules ---
 import { FL_DEFAULT_STAGE, arenaLook, stagePalette, type FlArenaLook, type FlStagePalette } from "./palette";
 import { GlowSprites } from "./sprites";
 import { FlTextCache } from "./text";
@@ -77,6 +78,20 @@ export interface FlHouseLabels {
   standing: string;
   /** The block's row of damage dealt. */
   damage: string;
+  // --- heavy-rules --- the head of the overhauled look. These are templates as the message has them, the names' places still in
+  // brackets ("[a] or [b]?"): the head sets a colour square before each name, so the painter splits them.
+  /** The question of two, three and four sides: [a], [b], [c], [d]. */
+  hook2: string;
+  hook3: string;
+  hook4: string;
+  /** The question of a bracket (no name) and of a boss run ([a] the boss). */
+  hookBracket: string;
+  hookBoss: string;
+  /** A boss run's verdict: [a] the boss, [n] how many it beat (a language may leave [a] out). */
+  bossWins: string;
+  /** The labels over the number at the right: the winner's health at the end, a series' games won. */
+  healthLeft: string;
+  won: string;
 }
 
 /** --- fl-noir --- The state tags of the noir stage's stats block ("[NORMAL] | [KNOCKBACK]"). */
@@ -240,6 +255,26 @@ export class FlFrame {
    * noir stage is in its intro; Infinity on the other stages and once the intro is over.
    */
   openerAge = Infinity;
+  // --- heavy-rules --- What the painters of the house look (houseBodies.ts, houseWeapons.ts, houseColour.ts, houseFx.ts,
+  // houseProjectiles.ts, houseFinish.ts) share beside the above. The rules are the view's (`view.rules`), never the look's.
+  /** The frame is in the house look (the theme "plate": `houseFrame()` is open): the house painters draw the fight, on any stage. */
+  house = false;
+  /** Reduced motion (`o.reducedMotion`): nothing moves for show – chips and wedges stand still, the weapon grows in one step. */
+  still = false;
+  /** Ms since the match in play began (`now` − its `matchStartMs`): the first frame is 0, a later match of a show starts over. */
+  openMs = 0;
+  /**
+   * Ms since the last blow of a decided match, −1 before the verdict: the finish's clock. After a knock-out whose hit stop the
+   * page's camera ran (`o.koStopMs`) it is real time, so the stop never stretches the finish; by the clock, under reduced motion,
+   * with Impact frames off or without a page camera it is `view.timeMs` − `view.finishMs`. It never goes back within a match. Under the
+   * classic rules the verdict waits FL_KO_GRACE_MS after the blow, so the first value there may be over 0.
+   */
+  endMs = -1;
+  /** Each slot's two colours in the house look, filled once a match (houseColour.ts `fillHouseInks()`). */
+  readonly inks: readonly FlHouseInk[] = Array.from({ length: FL_MAX_SLOTS }, () => ({ main: "#ffffff", second: "#ffffff" }));
+  /** What houseFinish.ts `pose()` writes for the other house painters: how far a slot's colours have gone to the look's grey (0–1) and the angle its weapons are drawn at (radians; NaN: the rules' own). */
+  readonly grey = new Float64Array(FL_MAX_SLOTS);
+  readonly pose = new Float64Array(FL_MAX_SLOTS).fill(NaN);
   /**
    * Draws a projectile-shaped sprite (`shape` of radius `pr` in `color`, the owner `f`'s palette) at (x, y) along `angle`
    * – the projectiles' painter, handed to the weapons' (orbiting cards, a bomb in the hand, a portrait's shot).

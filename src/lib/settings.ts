@@ -102,7 +102,7 @@ import { FL_BOUT_CAP_SEC } from "@/lib/physics/modes/fightLeagueShow"; // --- un
 import { ORB_GRID_PHYSICS_FIELDS, ORB_GRID_RANGES, defaultOrbGridFields, orbGridPastCeiling, readOrbGridParams, resolveOrbGridFields, writeOrbGridParams, type OgArrangement, type OgDistribution, type OgFloor, type OgMaterial, type OgPalette, type OgProperty, type OgRelease, type OgSound } from "@/lib/physics/modes/orbGrid";
 import type { OgGroup, OgMetro, OgModel, OgRhythm } from "@/lib/physics/modes/orbRhythm"; // --- orb-rhythm --- Bouncing Orbs' rhythm model, polyrhythms and metronome
 // --- fight-league --- Fight League (weapon-wielding fighter balls; the arena games' family)
-import { FIGHT_LEAGUE_RANGES, defaultFightLeagueFields, fightLeagueModeDefaults, readFightLeagueParams, resolveFightLeagueFields, writeFightLeagueParams, type FlArena, type FlMatch } from "@/lib/physics/modes/fightLeague";
+import { FIGHT_LEAGUE_RANGES, defaultFightLeagueFields, fightLeagueModeDefaults, readFightLeagueParams, resolveFightLeagueFields, writeFightLeagueParams, type FlArena, type FlMatch, type FlRules } from "@/lib/physics/modes/fightLeague";
 import type { FlSeeding } from "@/lib/physics/modes/fightLeagueShow"; // --- fl-overhaul --- (Stage 5)
 // --- fl-overhaul --- (Stage 3) the spectacle's options and its presentational numbers (never the engine's)
 import { FIGHT_LEAGUE_VISUAL_KEYS, type FlArenaStyle, type FlStage, type FlTags } from "@/lib/physics/modes/fightLeague";
@@ -1168,6 +1168,8 @@ export interface SimulatorSettings {
   flCardSec: number;
   /** --- unlimited-sizes --- A bracket's and a boss rush's bout cap (s, from 0; 0 = none: the time cap as typed; 45 by default) (URL `flBc`). */
   flBoutCap: number;
+  /** --- heavy-rules --- The rules the fight plays by: classic | heavy (URL `flRu`, only when heavy). */
+  flRules: FlRules;
   /** The VS card's win chance (simulated) (URL `flOd`). */
   flOdds: boolean;
   // --- end fl-overhaul ---
@@ -1566,6 +1568,7 @@ export function defaultSettings(mode: ModeId = "classic"): SimulatorSettings {
     pdMaxTempo: MAX_TEMPO,
     pdGoal: 0, // --- finales-in-clip --- (no goal: the link base; --- pace-as-look --- Paddle's goal of 20 is the page's start look, clipPacing's)
     flBoutCap: FL_BOUT_CAP_SEC,
+    flRules: "classic", // --- heavy-rules --- (the link base; the page's start look is clipPacing's)
     colorMatchSegments: DEFAULT_COLOR_MATCH_SEGMENTS, // --- colour-match-segments --- (the mode's own 12; out here too, past the fast-path limit)
     shatterHits: DEFAULT_SHATTER_HITS, // --- shatter-demolition --- (the mode's own: the link base; --- pace-as-look --- Shatter's pace is the page's start look, clipPacing's)
     shatterSegments: DEFAULT_SHATTER_SEGMENTS,
@@ -1577,7 +1580,7 @@ export function defaultSettings(mode: ModeId = "classic"): SimulatorSettings {
 
 
 /** The core of defaultSettings() – one object literal, kept under about 550 properties (see above). --- ring-escape --- */
-function coreDefaultSettings(mode: ModeId): Omit<SimulatorSettings, keyof RingEscapeFields | keyof BrickRebuildFields /* --- brick-rebuild --- */ | keyof PerfectFitFields /* --- perfect-fit --- */ | keyof WaveTankFields /* --- wave-tank --- */ | keyof DrawingMachineFields /* --- drawing-machine --- */ | keyof MergeRingFields /* --- merge-ring --- */ | keyof SpiralGlassFields /* --- spiral-glass --- */ | keyof SongRingFields /* --- song-ring --- */ | keyof SandPlateFields /* --- sand-plate --- */ | keyof BlueprintFields /* --- blueprint --- */ | "slowMotion" /* --- slow-motion --- */ | "multiplyRace" /* --- multiply-race --- */ | "accumulationAim" /* --- aimed-launch --- */ | "sbSteady" /* --- steady-verdict --- */ | "journeyHud" | "sgHud" /* --- templates --- (AI studio step 4b) */ | keyof GrowthCapFields | "cpRingCount" | "cpPourAt" | "cpPulse" /* --- collide-pour --- */ | "lnStrings" | "paintGuide" /* --- string-art --- --- paint-full --- */ | "ptCount" | "ptUses" /* --- portal-options --- */ | "pdMaxTempo" | "pdGoal" /* --- finales-in-clip --- */ | "flBoutCap" /* --- unlimited-sizes --- */ | "colorMatchSegments" /* --- colour-match-segments --- */ | "shatterHits" | "shatterSegments" /* --- shatter-demolition --- */ | "shatterEvenBricks" /* --- shatter-even-bricks --- */> {
+function coreDefaultSettings(mode: ModeId): Omit<SimulatorSettings, keyof RingEscapeFields | keyof BrickRebuildFields /* --- brick-rebuild --- */ | keyof PerfectFitFields /* --- perfect-fit --- */ | keyof WaveTankFields /* --- wave-tank --- */ | keyof DrawingMachineFields /* --- drawing-machine --- */ | keyof MergeRingFields /* --- merge-ring --- */ | keyof SpiralGlassFields /* --- spiral-glass --- */ | keyof SongRingFields /* --- song-ring --- */ | keyof SandPlateFields /* --- sand-plate --- */ | keyof BlueprintFields /* --- blueprint --- */ | "slowMotion" /* --- slow-motion --- */ | "multiplyRace" /* --- multiply-race --- */ | "accumulationAim" /* --- aimed-launch --- */ | "sbSteady" /* --- steady-verdict --- */ | "journeyHud" | "sgHud" /* --- templates --- (AI studio step 4b) */ | keyof GrowthCapFields | "cpRingCount" | "cpPourAt" | "cpPulse" /* --- collide-pour --- */ | "lnStrings" | "paintGuide" /* --- string-art --- --- paint-full --- */ | "ptCount" | "ptUses" /* --- portal-options --- */ | "pdMaxTempo" | "pdGoal" /* --- finales-in-clip --- */ | "flBoutCap" /* --- unlimited-sizes --- */ | "flRules" /* --- heavy-rules --- */ | "colorMatchSegments" /* --- colour-match-segments --- */ | "shatterHits" | "shatterSegments" /* --- shatter-demolition --- */ | "shatterEvenBricks" /* --- shatter-even-bricks --- */> {
   return {
     mode,
     gravity: 300,
