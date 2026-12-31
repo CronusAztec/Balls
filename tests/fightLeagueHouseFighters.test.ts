@@ -568,6 +568,22 @@ describe("a fighter's held weapon (houseWeapons.ts)", () => {
     }
   });
 
+  it("keeps a made-up fighter's still inside its square too, whatever orbits it or lies in its hand, and a ring keeps its hole", () => {
+    const row = FL_ROSTER.find((r) => r.id === "loki")!;
+    for (const kind of ["cards", "bomb"] as const)
+      for (const shape of ["fireball", "orb", "portal", "rocket", "bullet", "car", "jaws", "lasso", "boulder", "arrow", "dagger", "grenade"] as const) {
+        const { drawn } = record((ctx) => drawFighterStill(ctx, { ...row, weapons: [{ ...row.weapons[0], kind, shape }] }, 100));
+        const at = fills(drawn).flatMap((d) => d.points).flat();
+        expect([Math.min(...at) >= 0, Math.max(...at) <= 100], `${kind} ${shape}`).toEqual([true, true]);
+      }
+    // (every part has its edge as a line; a ring is a line itself, and no disc)
+    const strokes = (weapons: FlFighterRow["weapons"]) => record((ctx) => drawFighterStill(ctx, { ...row, weapons }, 100)).calls.filter((c) => c.name === "stroke").length;
+    const { parts } = thingOf("portal", 1);
+    const rings = parts.filter((p) => p.kind === "ring" && p.at[3] > 0).length;
+    expect(rings).toBeGreaterThan(0);
+    expect(strokes([{ ...row.weapons[0], kind: "cards", shape: "portal" }]) - strokes([])).toBe(3 * (parts.length + rings));
+  });
+
   it("keeps a held weapon in the hand while a giant hit is loaded: larger, not further away", () => {
     // (along the aim: where its drawing begins stays, where it ends moves out; a bomb's hand is seen while it is empty)
     const along = (id: string, giantLeft: number) => held(id, (f) => (f.weapons.forEach((w) => Object.assign(w, { angle: 0, cd: w.spec.kind === "bomb" ? w.spec.cooldown : 0 })), (f.giantLeft = giantLeft))).at.map(([x]) => x);

@@ -32,7 +32,7 @@
  * With a forced winner the hit test's own balancing lengthens a melee weapon and a breath for the chosen side and shortens them for
  * the other (`reachOf()` in fightLeague.ts): `f.rigReach`, drawn here as it hits. The other looks show the plain reach.
  *
- * Order in a frame: `drawWeapons()` of every standing fighter under all bodies, `drawShields()` over them.
+ * Order in a frame: `drawWeapons()` of every standing fighter, `drawShields()` over them, and all bodies over both.
  */
 import type { FightLeagueView, FlFighter, FlWeaponState } from "@/lib/physics/modes/fightLeague";
 import { EV_TRANSFORM, FL_BLOW_CAP, punchExtension, whipExtension } from "@/lib/physics/modes/fightLeague";
@@ -1247,6 +1247,11 @@ function tonesOf(fr: FlFrame, f: FlFighter, faint: boolean): HouseTones {
   return faint ? t.faint : t.bare;
 }
 
+/** The colour of a fighter's light, a beam weapon's wedge: the beam it fires has it too (houseProjectiles.ts). */
+export function houseLight(fr: FlFrame, f: FlFighter): string {
+  return tonesOf(fr, f, false).up[T_LIGHT];
+}
+
 /** What a weapon's drawing was made for, kept until one of them changes. */
 interface Kit {
   kind: HouseSwung | HouseHeld;
@@ -1588,9 +1593,20 @@ function drawTaut(ctx: CanvasRenderingContext2D, x: number, y: number, hx: numbe
 
 /** The tone of an object of houseThings.ts here; the rest (its grip, its tail) no thing of a still has. */
 const THING_TONE: Readonly<Record<number, number>> = { [LIT]: T_LIT, [FAR]: T_FAR, [SIDE]: T_FAR, [BONE]: T_BONE, [MAIN]: T_BODY, [SECOND]: T_SECOND, [DARK]: T_DARK, [GROUND]: T_GROUND, [AMBER]: T_EMBER };
-/** What the shots' painter draws in a match, for a still: the same parts at the first form, in ball radii along +x. */
-const thrownShapes = (shape: FlShape): Shape[] =>
-  thingOf(shape, 1).parts.map(({ kind, tone, at }) => [kind === "poly" ? P(...at) : kind === "half" ? `M${at[0] - at[2]},${at[1]}A${at[2]},${at[2]} 0 0 1 ${at[0] + at[2]},${at[1]}Z` : disc(at[0], at[1], at[2]), THING_TONE[tone]]);
+/** What a thing's hit radius is in a still, in radii of the ball: one that orbits, and a bomb. */
+const STILL_CARD_R = 0.22 / 0.95;
+const STILL_BOMB_R = 0.3;
+/** What the shots' painter draws in a match, for a still: the same parts at the first form, in ball radii along +x, for a hit radius of `hit`. */
+const thrownShapes = (shape: FlShape, hit: number): Shape[] => {
+  const { k, parts } = thingOf(shape, 1);
+  return parts.map(({ kind, tone, at: own }): Shape => {
+    const at = own.map((v) => v * k * hit);
+    if (kind === "poly") return [P(...at), THING_TONE[tone]];
+    if (kind === "half") return [`M${at[0] - at[2]},${at[1]}A${at[2]},${at[2]} 0 0 1 ${at[0] + at[2]},${at[1]}Z`, THING_TONE[tone]];
+    if (kind === "ring" && at[3] > 0) return [disc(at[0], at[1], (at[2] + at[3]) / 2), THING_TONE[tone], at[2] - at[3]];
+    return [disc(at[0], at[1], at[2]), THING_TONE[tone]];
+  });
+};
 /** A still's aim: up to the right; what orbits stands at three places round it. */
 export const STILL_AIM = -0.62;
 const STILL_ORBIT = 0.8;
@@ -1614,7 +1630,7 @@ export function drawStillWeapon(ctx: CanvasRenderingContext2D, row: Pick<FlFight
     ctx.restore();
   };
   if (s.kind === "cards" || s.kind === "bomb") {
-    const list = parts(thrownShapes(s.shape));
+    const list = parts(thrownShapes(s.shape, s.kind === "bomb" ? STILL_BOMB_R : STILL_CARD_R));
     if (s.kind === "bomb") piece(list, STILL_AIM, 1.62, -STILL_AIM);
     else for (let i = -1; i <= 1; i++) piece(list, STILL_AIM + i * STILL_ORBIT, 1.75, s.shape === "dagger" ? 0 : Math.PI / 2);
     return;

@@ -12,6 +12,7 @@ import type { FlFrame } from "@/components/simulator/fightLeague/frame";
 import { HOUSE_BEND, HOUSE_CAST_MS, HOUSE_CHIP_MS, HOUSE_CRACKS, HOUSE_NUMBER_MS, HOUSE_WEDGE_MS, HOUSE_WORD_MS, designPx, houseNumberPx, houseNumberText, type HouseFx } from "@/components/simulator/fightLeague/houseFx";
 import type { FlFxPainter } from "@/components/simulator/fightLeague/fx";
 import type { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
+import { houseLight } from "@/components/simulator/fightLeague/houseWeapons";
 import type { FlProjectilesPainter } from "@/components/simulator/fightLeague/projectiles";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { CLIP, clipMix } from "@/lib/clipLook";
@@ -900,6 +901,23 @@ describe("an ability", () => {
     const b = s.view.beams.find((v) => !v.active)!;
     return Object.assign(b, { active: true, owner: 0, team: s.a.team, ability: true, born: s.now, until: s.now + 1000, width: 40 * s.px, x0: s.a.x, y0: s.a.y, x1: s.field.cx + s.field.half, y1: s.a.y }, more);
   };
+
+  it("fires a weapon's beam in the colour of the wedge it leaves, and an ability's in its caster's", () => {
+    for (const id of ["superman", "darkseid", "frieza", "homelander", "buzz"]) {
+      const s = quiet(false, `${HEAVY}&fl1=${id}&fl2=loki`);
+      const colours = (ability: boolean) => {
+        for (const b of s.view.beams) b.active = false;
+        beam(s, { ability, born: s.now - 200 });
+        return s.at(0, "drawUnder").map((d) => d.colour);
+      };
+      const plain = colours(false);
+      const light = houseLight(s.inner.fr, s.a);
+      expect(light, id).not.toBe(s.inner.fr.inks[0].main);
+      expect(plain, id).toContain(light);
+      expect(plain, id).not.toContain(s.inner.fr.inks[0].main);
+      expect(colours(true), id).toContain(s.inner.fr.inks[0].main);
+    }
+  });
 
   it("closes a ring on its caster over the last 300 ms before it comes, in the caster's colour", () => {
     const s = quiet();

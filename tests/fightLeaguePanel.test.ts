@@ -19,7 +19,7 @@ import { FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flFold, searchFighters } from "@/lib/physics/modes/fightLeagueSearch";
 import { defaultSettings, settingsToSearchParams, uncappedEngaged, type SimulatorSettings } from "@/lib/settings";
 import { flClipBridge, flClipGone, flOwnClipSec, type FlMadeClip } from "@/components/simulator/fightLeague/makeClip";
-import { fightLengthKey, flClipSecFor } from "@/components/simulator/fightLeague/useFightLength";
+import { fightLengthKey, flClipSecFor, flUnendedSec } from "@/components/simulator/fightLeague/useFightLength";
 import { showUncap, uncapLines, type UncapInfo } from "@/components/simulator/uncapRenderer";
 import { clipStartSettings } from "@/lib/clipPacing";
 import { startSettings } from "@/lib/studioLooks";
@@ -339,6 +339,14 @@ describe("the fight's length and the made clip", () => {
     const key = fightLengthKey(s);
     for (const patch of [{ flHp: 141 }, { flFighterB: "hulk" }, { flBestOf: 3 }, { flRules: "classic" }, { ballRadius: 13 }] as Partial<SimulatorSettings>[]) expect(fightLengthKey({ ...s, ...patch }), JSON.stringify(patch)).not.toBe(key);
     expect(fightLengthKey({ ...s, recordingDuration: 9, flDmgNumbers: false, flHud: false, flTags: "on", flShake: 2, flSound: "kinds", flAnnouncer: false })).toBe(key);
+  });
+
+  it("say a number for a show whose runs all outlast the measurement: its estimate, and no less than the time it was followed for", () => {
+    const show = (patch: Partial<SimulatorSettings>) => flUnendedSec({ ...start(), flMatch: "bracket", flBracketSize: 32, flHp: 300, ...patch });
+    expect(show({ flRules: "heavy" })!).toBeGreaterThan(900);
+    expect(show({ flRules: "classic" })!).toBeGreaterThanOrEqual(900);
+    expect(show({ flBracketSize: 4, flHp: 40 })).toBe(900);
+    expect(flUnendedSec(start())).toBeNull();
   });
 
   it("go with the run: another seed or another fight takes the clip and its length away", () => {

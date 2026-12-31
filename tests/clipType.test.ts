@@ -256,6 +256,20 @@ describe("the fit rules", () => {
     expect(wrapTwo(ctx, "   ", 300)).toEqual([]);
   });
 
+  it("breaks the names of a side after a plus only: no name stands on two lines", () => {
+    const { ctx } = measurer();
+    ctx.font = font(100);
+    const win = "Leatherface + Mr. Incredible + Sonic win.";
+    expect(wrapTwo(ctx, win, 1300)).toEqual(["Leatherface + Mr.", "Incredible + Sonic win."]);
+    expect(wrapTwo(ctx, win, 1400, true)).toEqual(["Leatherface +", "Mr. Incredible + Sonic win."]);
+    expect(wrapTwo(ctx, win, 1300, true)).toBeNull();
+    expect(fitLines(ctx, win, font, 100, 100, 72, 8, 1300, true).lines).toEqual(["Leatherface +", "Mr. Incredible + Sonic win."]);
+    expect(wrapTwo(ctx, win, 5000, true)).toEqual([win]);
+    // (names no size holds whole break as any words do)
+    const long = "aaaa bbbb cccc dddd eeee ffff + g win.";
+    expect(fitLines(ctx, long, font, 100, 100, 72, 8, 400, true)).toEqual(fitLines(ctx, long, font, 100, 100, 72, 8, 400));
+  });
+
   it("sets a line at its one-line size when it fits, else on two lines from the two-line size down by the step to the floor", () => {
     const { ctx } = measurer();
     // 20 glyphs with the spaces: 10 em

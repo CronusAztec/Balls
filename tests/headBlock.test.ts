@@ -663,6 +663,21 @@ describe("the head block drawn", () => {
     endHead();
   });
 
+  it("keeps each winner's name on one line of a fight's verdict; any other verdict breaks as before", () => {
+    const g = headPlace(1080, 1920).geometry;
+    const lines = (text: string, slide: boolean) => {
+      const frame = beginHead(emptyHead());
+      handVerdict(text, "", "#b3b7c1", 1, slide);
+      const found = headLayout(ctxOf(), frame, g).lines;
+      endHead();
+      return found;
+    };
+    expect(lines("Leatherface + Mr. Incredible + Sonic win.", true)).toEqual(["Leatherface +", "Mr. Incredible + Sonic win."]);
+    expect(lines("Wonder Woman + Iron Man + Omni-Man win.", true)[0].endsWith(" +")).toBe(true);
+    expect(lines("Thor wins.", true)).toEqual(["Thor wins."]);
+    expect(lines("Leatherface + Mr. Incredible + Sonic win.", false)[0]).toBe("Leatherface + Mr.");
+  });
+
   it("fades the hook and the verdict in by their alpha, and never the counter", () => {
     const canvas = fakeCanvas(1080, 1920);
     const alphas: Record<string, number> = {};

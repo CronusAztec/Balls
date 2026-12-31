@@ -476,6 +476,24 @@ describe("the first frame", () => {
     expect(nearest["1v1"]).toBeCloseTo(1.2, 9);
   });
 
+  it("draws every weapon and shield before the first body, so that none covers a health number", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const order: string[] = [];
+    const real = { drawWeapons: HouseWeapons.prototype.drawWeapons, drawShields: HouseWeapons.prototype.drawShields };
+    for (const part of ["drawWeapons", "drawShields"] as const)
+      vi.spyOn(HouseWeapons.prototype, part).mockImplementation(function (this: HouseWeapons, ...a) {
+        order.push(part);
+        return real[part].apply(this, a);
+      });
+    const body = HouseBodies.prototype.drawFighter;
+    vi.spyOn(HouseBodies.prototype, "drawFighter").mockImplementation(function (this: HouseBodies, ...a) {
+      order.push("body");
+      return body.apply(this, a);
+    });
+    frameOf(engineOf(`${HEAVY}&fl1=wonderwoman&fl2=harley`, 7), new FightLeagueLayer());
+    expect(order).toEqual(["drawWeapons", "drawWeapons", "drawShields", "drawShields", "body", "body"]);
+  });
+
   it("shows every raised weapon whole on frame 0 too: it leans in at a wall, a ring of blades turns, and only then the view stands back", { timeout: 60_000 }, () => {
     vi.stubGlobal("document", fakeDocument());
     const painters = { drawWeapons: HouseWeapons.prototype.drawWeapons, drawShields: HouseWeapons.prototype.drawShields };
