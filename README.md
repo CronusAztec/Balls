@@ -2769,7 +2769,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `maze` | four racers mid-maze, every racer's trail in its own colour mapping the way it came | 6 | 7.2 s | `mzn=4&mzto=1&mzbg=0&mzhud=0&mzfo=1&mzd=25` | x 0.4 · y 0.45 · zoom 1.6 |
 | `conveyor` | balls bouncing in the rings, two on their way out through the gaps, the next one on the belt | 1 | 9 s | `cvi=2` | zoom 1.05 |
 | `orbGrid` | the orbs' wave at its peak | 3 | 12.5 s | `ogC=44&ogR=43&ogD=corner&ogS=0.8&ogB=0.882&ogRhythm=corner&ogCycle=26&ogHud=0` | x 0.506 · y 0.567 · zoom 1.25 |
-| `fightLeague` | Thor's hammer landing on Loki: the burst between the two fighters, the HP numbers in the discs | 1 | 11 s | – | x 0.42 · y 0.45 · zoom 2 |
+| `fightLeague` | Thor's hammer, grown to its full size, landing on Loki in the last seconds of the fight | 18 | 11.8 s | `r=12&flSnd=struck&flRu=heavy&flOd=0&flHp=140` | – |
 | `landClaim` | half the wall taken: the columns a mosaic of the four teams' colours | 3 | 11.5 s | `teams=France,Brazil,Spain,Colombia…&lcm=claim&lch=0&tsb=0&tn=0&lcb=1` | x 0.5 · y 0.587 · zoom 1.25 |
 | `starChords` | the five stars just closed together: every chord drawn, the inner circles round the middle | 1 | 12.3 s | `dur=16&lh=0` | – |
 | `hoops` | all eight beads up at the top spin, lined up level across the face-on hoops (g/ω² under the centre) | 1 | 18 s | `lh=1&hpw0=0.56&hpr=18&hprt=0&hpb=1` | zoom 1.2 |

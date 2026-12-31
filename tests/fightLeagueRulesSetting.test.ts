@@ -69,6 +69,7 @@ import {
 import { MODE_IDS } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
+import { startSettings } from "@/lib/studioLooks";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
@@ -633,9 +634,19 @@ describe("the struck sound set, the start look and the words", () => {
     expect(cues).toBeGreaterThan(50);
   });
 
-  it("starts a new visitor's fight as before: the mode has a start look of its own, still empty", () => {
-    expect(clipStartSettings("fightLeague")).toEqual({});
+  it("starts a new visitor's fight under the heavy rules, Thor against Loki, and leaves the link base on the classic ones", () => {
+    expect(clipStartSettings("fightLeague")).toEqual({ flRules: "heavy", flSound: "struck", flHp: 140, ballRadius: 12, flOdds: false });
     expect(clipPacingDefaults("fightLeague")).toEqual({});
+    const start = startSettings("fightLeague");
+    expect([start.themeId, start.clipHook, start.flFighterA, start.flFighterB, start.flMatch, start.flBestOf]).toEqual(["plate", true, "thor", "loki", "1v1", 1]);
+    const base = defaultSettings("fightLeague");
+    expect([base.flRules, base.flSound, base.flHp, base.flOdds]).toEqual(["classic", "signature", 100, true]);
+    // its link opens the same page, every value written out
+    const link = settingsToSearchParams(start);
+    expect([link.get("flRu"), link.get("flSnd"), link.get("flHp"), link.get("r"), link.get("flOd")]).toEqual(["heavy", "struck", "140", "12", "0"]);
+    expect(settingsFromSearchParams(link)).toEqual(start);
+    // a bare link stays the fight it was
+    expect(settingsFromSearchParams(new URLSearchParams("mode=fightLeague"))).toEqual(base);
   });
 
   it("hands the head its words with the names' places still in, in every language", () => {

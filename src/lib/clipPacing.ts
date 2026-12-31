@@ -194,6 +194,7 @@ const LOOK_ONLY_FIELDS: ReadonlySet<string> = new Set([
   "cpSquishy", "cpPulse", // collide
   "rainbowLines", // lines
   "sbBadge", // --- string-battle-first-look --- (round four M1.1, D4: String Battle's start look leaves its badge off; the engine never reads it)
+  "flSound", "flOdds", // --- heavy-rules --- (Fight League's start look: the struck sounds and no win chance line; the fight reads neither)
   "mzTrailOwn", // --- maze-own-trails --- (round four M1.2, D12: the Maze's start look paints each racer's own colour; the engine only hands it to the drawing)
   // --- plate-redesign --- the theme, its colours and its background: the same run in every theme (tests/startLookPlate.test.ts), so
   // a visitor who picks Neon on a start look keeps its Find target and its paced ending, and Reset Category still knows the run
@@ -463,15 +464,21 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   // within ± 0.5 s (a tie: the one nearest the median); in brackets the runs within ± 0.5 s of 80, then those of the page's 30.
   // Every field of the run at the value the look plays, the fields the engine reads (a link base's own included, as for Ball
   // Drop's), so another run keeps the page's 30 and a reload, a card, a theme or a glow keeps the look's.
-  // Fight League's link base, which its start look, card and Thunder Duel play (the duel's 25 s clip and its stage and arena
-  // style are the picture's): Thor against Loki, one bout, the KO finale's slow motion on – it is part of the run's length
-  // (--- heavy-rules --- measured under the classic rules, so the heavy ones, another run, keep the page's 30 until they are)
+  // Fight League's link base, which a bare link and every fight shared before the heavy rules play: Thor against Loki, one bout,
+  // the KO finale's slow motion on – it is part of the run's length. (--- heavy-rules ---) And the start look's duel, its card's
+  // too, under the heavy rules at 140 health and ball size 12: no slow finale there, so its switches are no part of the run
   fightLeague: [
     {
       look: "link",
       run: { flFighterA: "thor", flFighterB: "loki", flMatch: "1v1", flBestOf: 1, flHp: 100, flTimeCap: 90, flBoutCap: 45, flArena: "square", flSeek: 1.1, flSuddenDeath: true, flSlowMo: true, slowMotion: true, flRules: "classic", flSpeedA: 1, flSpeedB: 1, flDamageA: 1, flDamageB: 1, flAttackA: 1, flAttackB: 1, flCastA: 1, flCastB: 1 },
       sec: 17,
     }, // (22 of 80, in Chromium 21; 30 s: 0) KO at 10.5–19.1 s, median 16.2 s
+    // --- heavy-rules ---
+    {
+      look: "start",
+      run: { flRules: "heavy", flFighterA: "thor", flFighterB: "loki", flMatch: "1v1", flBestOf: 1, flHp: 140, ballRadius: 12, flTimeCap: 90, flArena: "square", flSeek: 1.1, flSuddenDeath: true, flSpeedA: 1, flSpeedB: 1, flDamageA: 1, flDamageB: 1, flAttackA: 1, flAttackB: 1, flCastA: 1, flCastB: 1 },
+      sec: 14.5,
+    }, // (26 of 80; 30 s: 0) KO at 9.2–17.1 s, median 13.5 s
   ],
   // Song Ring's link base (its start look, card and Aurora Song): the tune, the lap, the speed, the balls and the help (the live
   // notes are its sound alone)
@@ -906,8 +913,20 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
 }
-/** --- heavy-rules --- Fight League's start look: still the mode's own values. The heavy rules are switched on for a visitor's own fight here, and nowhere else. */
-const FIGHT_LEAGUE_START: Partial<SimulatorSettings> = Object.freeze({});
+/**
+ * --- heavy-rules --- Fight League's start look: Thor against Loki under the heavy rules (fightLeagueRules2.ts), with the struck
+ * sounds, 140 health and larger bodies. The last blow at 9.2–17.1 s on every one of 80 runs (seeds 1–40 in both worlds), median
+ * 13.5 s, and the clip ends 2.0 s after it (the link base's classic rules: 10.5–19.1 s, median 16.2 s). The link base stays on the
+ * classic rules, so every shared link, preset and project file, and the bot's own fights (lib/bot/fightRecipes.ts), play the
+ * fight they played. The pairing, one fight of two, is the link base's own, so it is not repeated here.
+ */
+const FIGHT_LEAGUE_START: Partial<SimulatorSettings> = Object.freeze({
+  flRules: "heavy" as const,
+  flSound: "struck" as const,
+  flHp: 140,
+  ballRadius: 12,
+  flOdds: false,
+});
 /** --- conveyor-count --- (Lane E, E6) Conveyor Belt's start look: a ball every 2 s, so ALL OUT! lands inside the 30 s clip. */
 const CONVEYOR_START: Partial<SimulatorSettings> = Object.freeze({ cvInterval: 2 } as const);
 /** --- ctf-flag-run --- (Lane E, E6) Capture the Flag's start look: three squares a side at ball speed 600. */
