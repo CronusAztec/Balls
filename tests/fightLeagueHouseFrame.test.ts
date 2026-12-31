@@ -11,7 +11,8 @@ import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE_FAN, FL_HOUSE_LOST_MS, flHouseB
 import { HouseBodies } from "@/components/simulator/fightLeague/houseBodies";
 import { HouseFx } from "@/components/simulator/fightLeague/houseFx";
 import { HouseProjectiles } from "@/components/simulator/fightLeague/houseProjectiles";
-import { FL_HOUSE_CORE, FL_HOUSE_CUT, FL_HOUSE_FINISH, FL_HOUSE_OPENING, FL_HOUSE_STILL, HouseFinish, flHouseCleared, flHouseCutReach, flHouseExtent, flHouseOpeningAngle, flHouseOpeningZoom, flHouseRow, flHouseSwing, flHouseThings } from "@/components/simulator/fightLeague/houseFinish";
+import { HouseWeapons } from "@/components/simulator/fightLeague/houseWeapons";
+import { FL_HOUSE_CORE, FL_HOUSE_CUT, FL_HOUSE_FINISH, FL_HOUSE_OPENING, FL_HOUSE_STILL, HouseFinish, flHouseCleared, flHouseCutReach, flHouseExtent, flHouseOpeningAngle, flHouseOpeningLean, flHouseOpeningZoom, flHouseRow, flHouseSwing, flHouseThings } from "@/components/simulator/fightLeague/houseFinish";
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { noteFightLeagueCard } from "@/components/simulator/liveMarkHud";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -19,7 +20,7 @@ import { CinematicCamera } from "@/components/simulator/cameraRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
-import { FL_BLOW_CAP, flWinnerShownMs, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
+import { EV_POP, FL_BLOW_CAP, flWinnerShownMs, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_HITSTOP_FACTOR } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { FL2_INTERLUDE_MS, FL2_NEXT_MS } from "@/lib/physics/modes/fightLeagueRules2";
@@ -79,6 +80,39 @@ function recorder(): { ctx: FakeContext; g: CanvasRenderingContext2D; shapes: Sh
     };
   }
   return { ctx, g: ctx as unknown as CanvasRenderingContext2D, shapes };
+}
+/** A canvas that keeps every point of the shapes drawn on it, turned and moved as they are. */
+function tracer(): { g: CanvasRenderingContext2D; points: number[][] } {
+  const ctx = fakeCanvas(SIDE, SIDE).ctx as unknown as Record<string, unknown>;
+  const points: number[][] = [];
+  let pen: number[][] = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  const kept: number[][] = [];
+  const by = (b: number[]) => {
+    m = [m[0] * b[0] + m[2] * b[1], m[1] * b[0] + m[3] * b[1], m[0] * b[2] + m[2] * b[3], m[1] * b[2] + m[3] * b[3], m[0] * b[4] + m[2] * b[5] + m[4], m[1] * b[4] + m[3] * b[5] + m[5]];
+  };
+  const at = (x: number, y: number) => pen.push([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+  const ring = (x: number, y: number, rx: number, ry: number) => {
+    for (let i = 0; i < 12; i++) at(x + rx * Math.cos((i * Math.PI) / 6), y + ry * Math.sin((i * Math.PI) / 6));
+  };
+  Object.assign(ctx, {
+    save: () => kept.push(m),
+    restore: () => (m = kept.pop() ?? m),
+    translate: (x: number, y: number) => by([1, 0, 0, 1, x, y]),
+    rotate: (a: number) => by([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]),
+    scale: (x: number, y: number) => by([x, 0, 0, y, 0, 0]),
+    beginPath: () => (pen = []),
+    moveTo: at,
+    lineTo: at,
+    quadraticCurveTo: (a: number, b: number, x: number, y: number) => (at((a + x) / 2, (b + y) / 2), at(x, y)),
+    bezierCurveTo: (a: number, b: number, c: number, d: number, x: number, y: number) => (at((a + c + 2 * x) / 4, (b + d + 2 * y) / 4), at(x, y)),
+    arc: (x: number, y: number, r: number) => ring(x, y, r, r),
+    ellipse: ring,
+    rect: (x: number, y: number, w: number, h: number) => (at(x, y), at(x + w, y), at(x, y + h), at(x + w, y + h)),
+    fill: () => points.push(...pen),
+    stroke: () => points.push(...pen),
+  });
+  return { g: ctx as unknown as CanvasRenderingContext2D, points };
 }
 /** One frame of a fight in the house look: the stage, the overlay and what the head block was handed. */
 function frameOf(engine: PhysicsEngine, layer = new FightLeagueLayer(), over: Partial<FightLeagueRenderOptions> = {}) {
@@ -306,10 +340,13 @@ describe("the question", () => {
     expect(long.fighters.map((f) => flHouseName(long, f))).toEqual(["Obi-Wan", "Vader"]);
     const short = viewOf("1v1", [FL_ROSTER.find((r) => r.name === "Darth Vader")!, row("loki")]);
     expect(short.fighters.map((f) => flHouseName(short, f))).toEqual(["Darth Vader", "Loki"]);
+    const words = (a: string, b: string) => textOf(viewOf("1v1", [FL_ROSTER.find((r) => r.name === a)!, FL_ROSTER.find((r) => r.name === b)!]), "en");
+    expect([words("Leatherface", "Ghostface"), words("Wonder Woman", "Mr. Incredible")]).toEqual(["■Leatherface or ■Ghostface?", "■Wonder Woman or ■Mr. Incredible?"]);
     for (const r of FL_ROSTER) {
       const name = flHouseShortName(r);
       expect(name.length, r.name).toBeLessThanOrEqual(r.name.length);
       expect(name[0], r.name).toBe(name[0].toUpperCase());
+      expect(["Leather", "Wonder", "Incredible"], r.name).not.toContain(name); // (another word, or half a name)
       expect(name.length > 2 && name === name.toUpperCase() && name !== r.name, `${r.name}: ${name}`).toBe(false);
     }
   });
@@ -421,6 +458,43 @@ describe("the first frame", () => {
           }
     // (a duel still opens as near as the design has it)
     expect(nearest["1v1"]).toBeCloseTo(1.2, 9);
+  });
+
+  it("shows every raised weapon whole on frame 0 too: it leans in at a wall, a ring of blades turns, and only then the view stands back", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const painters = { drawWeapons: HouseWeapons.prototype.drawWeapons, drawShields: HouseWeapons.prototype.drawShields };
+    let points: number[][] = [];
+    for (const part of ["drawWeapons", "drawShields"] as const)
+      vi.spyOn(HouseWeapons.prototype, part).mockImplementation(function (this: HouseWeapons, _ctx, fr, view, f, x, y) {
+        const traced = tracer();
+        const n = painters[part].call(this, traced.g, fr, view, f, x, y);
+        points.push(...traced.points);
+        return n;
+      });
+    const zooms: Record<string, number> = {};
+    for (const [query, seed] of [["", 2], ["&fl1=batman&fl2=naruto", 3], ["&flM=ffa3&fl1=goku&fl2=sonic&fl3=deadpool", 2], ["&flM=ffa3&fl1=sephiroth&fl2=kratos&fl3=godzilla", 1], ["&flM=2v2&fl1=thor&fl2=superman&fl3=jason&fl4=elsa", 1], ["&flM=3v3&fl1=thor&fl2=vader&fl3=ironman&fl4=cloud&fl5=hulk&fl6=palpatine", 2], ["&flM=ffa4&flA=circle&fl1=thor&fl2=aragorn&fl3=godzilla&fl4=jason", 4]] as const) {
+      points = [];
+      const layer = new FightLeagueLayer();
+      const { view } = frameOf(engineOf(`${HEAVY}&flHp=140&r=12${query}`, seed), layer);
+      const { zoomK, zoomX, zoomY } = inside(layer).fr;
+      const field = view.field!;
+      expect(points.length, query).toBeGreaterThan(20);
+      for (const [px, py] of points) {
+        const x = zoomX + (px - zoomX) * zoomK - field.cx;
+        const y = zoomY + (py - zoomY) * zoomK - field.cy;
+        expect((field.kind === "circle" ? Math.hypot(x, y) : Math.max(Math.abs(x), Math.abs(y))) / field.half, `${query} ${seed}`).toBeLessThanOrEqual(1);
+      }
+      zooms[query] = zoomK;
+    }
+    expect(zooms[""]).toBeGreaterThan(1.1); // (the design's 1.2 where the weapons leave it room)
+    expect(Math.max(...Object.values(zooms))).toBeCloseTo(1.2, 9);
+    // a weapon with room above it stands where the design has it; one under the top wall leans to the middle
+    const lean = new Float64Array(6);
+    const { view } = frameOf(engineOf(`${HEAVY}&flM=3v3&r=12&fl1=vader&fl3=vader&fl5=vader`, 2));
+    flHouseOpeningLean(view, view.field!, lean);
+    const left = view.fighters.filter((f) => f.x < view.field!.cx).sort((a, b) => a.y - b.y);
+    expect(lean[left[left.length - 1].slot]).toBe(0);
+    expect(lean[left[0].slot]).toBeGreaterThan(0.3);
   });
 
   it("raises every weapon, pulls it back, and lets it down to the angle of the rules, without a jump", () => {
@@ -765,6 +839,34 @@ describe("the last two seconds", () => {
     const cut = (ms: number) => ((finish.lastMs = ms), filled(finish, frameFor(view, true), view));
     expect(cut(0)).toEqual(cut(399));
     expect(cut(400)).toEqual([]);
+  });
+
+  it("shows no burst of a decoy that ends after the last blow: the winner stands alone from 1100 on", { timeout: 60_000 }, () => {
+    vi.stubGlobal("document", fakeDocument());
+    const drawChips = HouseFx.prototype.drawChips;
+    const late: number[] = [];
+    for (const seed of [9, 11, 25]) {
+      const engine = engineOf(`${HEAVY}&flHp=140&r=12&fl1=thor&fl2=loki`, seed);
+      const view = engine.getFightLeagueView();
+      run(engine, 120, () => view.finished);
+      const ko = view.lastKoMs;
+      expect(view.fighters[view.winnerTeam].row.id, `${seed}`).toBe("loki");
+      let drawn = 0;
+      const spy = vi.spyOn(HouseFx.prototype, "drawChips").mockImplementation(function (this: HouseFx, _ctx, fr, v) {
+        const rec = recorder();
+        drawChips.call(this, rec.g, fr, v);
+        drawn += rec.shapes.filter((s) => s.name === "fill").length;
+      });
+      const layer = new FightLeagueLayer();
+      while (view.timeMs < ko + 2000) {
+        run(engine, 1 / 60);
+        if (view.timeMs >= ko + 1100) frameOf(engine, layer);
+      }
+      spy.mockRestore();
+      expect(drawn, `${seed}`).toBe(0);
+      late.push(...view.events.filter((e) => e.kind === EV_POP && e.t > ko + 1100).map((e) => e.t - ko));
+    }
+    expect(late.length).toBeGreaterThan(0); // (there were some: the page drew them over the winner)
   });
 
   it("closes on the winner, at most 2.7 times and whole in the arena with its weapon, turns that once more, and says who won: with a stop and without one", { timeout: 60_000 }, () => {

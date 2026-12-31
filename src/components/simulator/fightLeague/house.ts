@@ -121,10 +121,12 @@ export const FL_HOUSE_NAME = { whole: 9, duel: 16 } as const;
 /**
  * A fighter's short name as a proper name: the part of its full name that its `short` spells ("Obi-Wan" of Obi-Wan Kenobi), else the
  * `short` with a capital first letter ("Mando"); two letters stay a pair of capitals ("DK"). A name of nine letters or fewer, or
- * one with no short form, is itself.
+ * one with no short form, is itself. FL_HOUSE_NAMES has the few whose `short` alone is another word or half a name.
  */
+export const FL_HOUSE_NAMES: Readonly<Record<string, string>> = { Leatherface: "Leatherface", "Wonder Woman": "Wonder Woman", "Mr. Incredible": "Mr. Incredible" };
 export function flHouseShortName(row: { name: string; short?: string }): string {
   const { name, short } = row;
+  if (FL_HOUSE_NAMES[name]) return FL_HOUSE_NAMES[name];
   if (!short || name.length <= FL_HOUSE_NAME.whole) return name;
   const at = name.toLowerCase().indexOf(short.toLowerCase());
   if (at >= 0) return name.slice(at, at + short.length);

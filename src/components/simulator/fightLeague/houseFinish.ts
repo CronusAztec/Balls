@@ -30,11 +30,11 @@ import type { FlFrame } from "./frame";
 import { flHouseWinner } from "./house";
 import type { HouseBodies } from "./houseBodies";
 import type { FlHouseInk } from "./houseColour";
-import { houseTurned } from "./houseWeapons";
+import { houseAside, houseTurned } from "./houseWeapons";
 
 /**
- * The first moments of a fight. The view starts `zoom` nearer, less where a body would stand out over the wall (`flHouseOpeningMost()`), and settles in `zoomMs`, about the arena's middle. Every weapon is drawn
- * raised (radians: `left` for the fighters in the left half, `right` for the others), pulls back by `back` over `backMs`, then comes down to the rules' angle
+ * The first moments of a fight. The view starts `zoom` nearer, less where a body or a weapon would stand out over the wall (`flHouseOpeningMost()`), and settles in `zoomMs`, about the arena's middle. Every weapon is drawn
+ * raised (radians: `left` for the fighters in the left half, `right` for the others), leans in from there where the wall is near (`flHouseOpeningLean()`), pulls back by `back` over `backMs`, then comes down to the rules' angle
  * in `downMs` more. Paint alone: the balls are launched at FL2_LAUNCH_MS and the hit tests read the weapon's own angle throughout.
  */
 export const FL_HOUSE_OPENING = { zoom: 0.2, zoomMs: 500, left: -1.35, right: -1.79, back: 0.3, backMs: 420, downMs: 240 } as const;
@@ -52,35 +52,121 @@ export function flHouseOpeningZoom(openMs: number): number {
 /** What a body takes up from its middle (radii): its disc with the ground's ring, the corners of the crests (to the sides and up; those of the widest and of the tallest). */
 const DISC = 1.07;
 const CREST = [1.31, -1.07, 1.02, -1.72] as const;
-/** The part of the arena's half side a body may reach to in the first frame. */
+/** The part of the arena's half side a body and a weapon may reach to in the first frame. */
 const OPEN_ROOM = 0.985;
 
-/** How near the opening's view may be: as near as every standing body with its crest is still whole inside the arena, 1.2 at most and 1 at least. */
-export function flHouseOpeningMost(view: Pick<FightLeagueView, "fighters">, field: Pick<FlField, "kind" | "cx" | "cy" | "half">): number {
-  const room = OPEN_ROOM * field.half;
-  let most = 1 + FL_HOUSE_OPENING.zoom;
-  for (const f of view.fighters) {
-    if (!f.alive) continue;
-    const x = Math.abs(f.x - field.cx);
-    const y = f.y - field.cy;
-    const round = field.kind === "circle";
-    let out = round ? Math.hypot(x, y) + DISC * f.r : Math.max(x, Math.abs(y)) + DISC * f.r;
-    if (f.row.look && f.row.look.crest !== "none")
-      for (let i = 0; i < CREST.length; i += 2) {
-        const cx = x + CREST[i] * f.r;
-        const cy = y + CREST[i + 1] * f.r;
-        out = Math.max(out, round ? Math.hypot(cx, cy) : Math.max(cx, -cy));
-      }
-    most = Math.min(most, room / out);
+/** How far a raised weapon may lean in from its place (radians: past level), and in what steps it is tried. */
+const LEAN_MOST = 1.9;
+const LEAN_STEP = 0.1;
+/** Two hands' angles from their aim, as they are drawn at rest, and half of a hand's breadth (radii). */
+const HANDS = 0.62;
+const HAND = 0.5;
+/** What a weapon as it is first drawn is longer or shorter than what `weaponExtent()` keeps for it (radii; the others: `RAISED_ELSE`), and half the breadth of a point and of a bow. */
+const RAISED: Partial<Record<FlFighter["weapons"][number]["spec"]["kind"], number>> = { sword: -0.3, tail: -0.3, whip: -0.3, hammer: -0.35, chain: -0.15, gun: 0, shotgun: 0, fists: 0, claws: 0, cards: 0.06, shield: 0, bomb: 0.2, staff: 0.15 };
+const RAISED_ELSE = -0.15;
+const POINT = 0.25;
+const BOW = 1.05;
+
+type OpenField = Pick<FlField, "kind" | "cx" | "cy" | "half">;
+
+/** How far from the arena's middle a point is that lies `dx`, `dy` radii from `f`'s (world px, towards the nearest wall). */
+function outAt(f: FlFighter, field: OpenField, dx: number, dy: number): number {
+  const x = f.x - field.cx + dx * f.r;
+  const y = f.y - field.cy + dy * f.r;
+  return field.kind === "circle" ? Math.hypot(x, y) : Math.max(Math.abs(x), Math.abs(y));
+}
+
+/** How far from the arena's middle a weapon's end is that points at `a`: `long` from the ball's middle, `half` of its breadth to each side. */
+const endAt = (f: FlFighter, field: OpenField, a: number, long: number, half: number) =>
+  Math.max(outAt(f, field, long * Math.cos(a) - half * Math.sin(a), long * Math.sin(a) + half * Math.cos(a)), outAt(f, field, long * Math.cos(a) + half * Math.sin(a), long * Math.sin(a) - half * Math.cos(a)));
+
+/** How far from the arena's middle `f`'s weapons reach (world px) with the first one raised to `up`. */
+function weaponsOut(f: FlFighter, field: OpenField, up: number, e: FlHouseExtent): number {
+  const side = f.x < field.cx ? 1 : -1;
+  let out = 0;
+  for (const w of f.weapons) {
+    const { kind, style, count } = w.spec;
+    if (kind === "fists" && style === "contact") continue; // (a ball's own point looks at the foe)
+    weaponExtent(f, w, e);
+    const a = up + houseAside(f, w) * side;
+    const long = e.long + (RAISED[kind] ?? RAISED_ELSE);
+    const half = kind === "sword" || kind === "cards" ? POINT : kind === "bow" ? BOW : e.half;
+    const hands = kind === "fists" || kind === "claws";
+    const ends = kind === "cards" ? Math.max(1, count) : style === "double" ? 2 : 1;
+    for (let k = 0; k < ends; k++) {
+      const at = a + (k * TWO_PI) / ends;
+      if (hands) out = Math.max(out, endAt(f, field, at - HANDS, long, HAND), endAt(f, field, at + HANDS, long, HAND));
+      else out = Math.max(out, endAt(f, field, at, long, half));
+    }
   }
+  return out;
+}
+
+/** How near the opening's view may be for `f`'s body with its crest alone: 1.2 at most. */
+function bodyMost(f: FlFighter, field: OpenField): number {
+  const x = Math.abs(f.x - field.cx);
+  const y = f.y - field.cy;
+  const round = field.kind === "circle";
+  let out = round ? Math.hypot(x, y) + DISC * f.r : Math.max(x, Math.abs(y)) + DISC * f.r;
+  if (f.row.look && f.row.look.crest !== "none")
+    for (let i = 0; i < CREST.length; i += 2) {
+      const cx = x + CREST[i] * f.r;
+      const cy = y + CREST[i + 1] * f.r;
+      out = Math.max(out, round ? Math.hypot(cx, cy) : Math.max(cx, -cy));
+    }
+  return Math.min(1 + FL_HOUSE_OPENING.zoom, (OPEN_ROOM * field.half) / out);
+}
+
+/**
+ * How far each raised weapon leans in from its place (radians, into `lean` by slot): towards the arena's middle, by as little as
+ * keeps it inside the walls in the first frame and through the pull back; a ring of blades turns to either side, so that none points at the near wall.
+ */
+export function flHouseOpeningLean(view: Pick<FightLeagueView, "fighters">, field: OpenField, lean: Float64Array): void {
+  const { left, right, back, zoom } = FL_HOUSE_OPENING;
+  const e: FlHouseExtent = { long: 0, half: 0, round: false };
+  const room = OPEN_ROOM * field.half;
+  let near = 1 + zoom;
+  for (const f of view.fighters) if (f.alive) near = Math.min(near, bodyMost(f, field));
+  near = Math.max(1, near);
+  for (const f of view.fighters) {
+    if (f.slot >= lean.length) continue;
+    lean[f.slot] = 0;
+    const first = f.weapons[0];
+    if (!f.alive || !first) continue;
+    const isLeft = f.x < field.cx;
+    const way = isLeft ? 1 : -1;
+    const ring = first.spec.kind === "cards";
+    const most = ring ? Math.PI / Math.max(1, first.spec.count) : LEAN_MOST;
+    let best = Infinity;
+    for (let step = 0; best > room && step * LEAN_STEP <= most + 1e-9; step++)
+      for (let turn = 1; turn >= (ring && step > 0 ? -1 : 1); turn -= 2) {
+        const by = way * turn * step * LEAN_STEP;
+        const up = (isLeft ? left : right) + by;
+        // (the view has come most of its way back when the weapon has been pulled back)
+        const out = Math.max(near * weaponsOut(f, field, up, e), (1 + 0.1 * (near - 1)) * weaponsOut(f, field, up - way * back, e));
+        if (out < best - 1e-6) {
+          best = out;
+          lean[f.slot] = by;
+        }
+      }
+  }
+}
+
+/** How near the opening's view may be: as near as every standing body with its crest, and every weapon raised as it leans (`lean`), is still whole inside the arena, 1.2 at most and 1 at least. */
+export function flHouseOpeningMost(view: Pick<FightLeagueView, "fighters">, field: OpenField, lean: Float64Array): number {
+  const { left, right, zoom } = FL_HOUSE_OPENING;
+  const e: FlHouseExtent = { long: 0, half: 0, round: false };
+  let most = 1 + zoom;
+  for (const f of view.fighters)
+    if (f.alive) most = Math.min(most, bodyMost(f, field), (OPEN_ROOM * field.half) / Math.max(1e-9, weaponsOut(f, field, (f.x < field.cx ? left : right) + (lean[f.slot] ?? 0), e)));
   return Math.max(1, most);
 }
 
-/** The angle a weapon is drawn at `openMs` into a match, whose rules hold it at `angle` (`left`: its fighter stands in the left half; `still`: raised, without the pull back). NaN once it is the rules'. */
-export function flHouseOpeningAngle(openMs: number, angle: number, left: boolean, still = false): number {
+/** The angle a weapon is drawn at `openMs` into a match, whose rules hold it at `angle` (`left`: its fighter stands in the left half; `still`: raised, without the pull back; `lean`: how far in it leans). NaN once it is the rules'. */
+export function flHouseOpeningAngle(openMs: number, angle: number, left: boolean, still = false, lean = 0): number {
   const o = FL_HOUSE_OPENING;
   if (!(openMs >= 0) || openMs >= o.backMs + o.downMs) return NaN;
-  const up = (left ? o.left : o.right) + (still ? 0 : (left ? -1 : 1) * o.back * settle(openMs / o.backMs));
+  const up = (left ? o.left : o.right) + lean + (still ? 0 : (left ? -1 : 1) * o.back * settle(openMs / o.backMs));
   let turn = (up - angle) % TWO_PI; // (down the shorter way round)
   if (turn > Math.PI) turn -= TWO_PI;
   else if (turn < -Math.PI) turn += TWO_PI;
@@ -160,48 +246,58 @@ export interface FlHouseExtent {
   round: boolean;
 }
 
+/** Writes what `f`'s weapon `w` alone takes up into `out`. */
+function weaponExtent(f: Pick<FlFighter, "reachK" | "sizeK" | "form">, w: FlFighter["weapons"][number], out: FlHouseExtent): void {
+  const grown = FL2_STEPS[Math.max(1, Math.min(3, f.form)) - 1].size;
+  const s = w.spec;
+  const reach = s.reach * f.reachK;
+  const size = s.size * f.sizeK;
+  let half = 0.4;
+  let l = 1.5 + 1.5 * grown; // (what is held: a staff, a bow, a book)
+  switch (s.kind) {
+    case "sword":
+    case "tail":
+      l = 1.3 + reach;
+      break;
+    case "hammer":
+    case "chain":
+      l = 1.2 + reach + 1.1 * size;
+      half = Math.max(half, 1.1 * size);
+      break;
+    case "whip":
+      l = Math.max(l, 1 + 0.6 * reach);
+      break;
+    case "gun":
+    case "shotgun":
+      l = 1.1 + 1.8 * grown;
+      break;
+    case "fists":
+    case "claws":
+      l = 1.3 + 1.8 * Math.max(size, 0.4);
+      half = 0.75 * l; // (a hand to each side of the aim)
+      break;
+    case "cards":
+      l = reach + 1.2 * size + 0.4;
+      break;
+    case "shield":
+      l = 1.8;
+      break;
+  }
+  out.long = l;
+  out.half = half;
+  out.round = s.kind === "cards" || s.kind === "shield" || s.style === "double";
+}
+
 /** Writes `f`'s extent into `out` (the painter's own object, so that a frame makes none). */
 export function flHouseExtent(f: Pick<FlFighter, "weapons" | "reachK" | "sizeK" | "form">, out: FlHouseExtent = { long: 0, half: 0, round: false }): FlHouseExtent {
   let long = 1.35;
   let half = 0.4;
   let round = false;
-  const grown = FL2_STEPS[Math.max(1, Math.min(3, f.form)) - 1].size;
   for (const w of f.weapons) {
-    const s = w.spec;
-    const reach = s.reach * f.reachK;
-    const size = s.size * f.sizeK;
-    let l = 1.5 + 1.5 * grown; // (what is held: a staff, a bow, a book)
-    switch (s.kind) {
-      case "sword":
-      case "tail":
-        l = 1.3 + reach;
-        break;
-      case "hammer":
-      case "chain":
-        l = 1.2 + reach + 1.1 * size;
-        half = Math.max(half, 1.1 * size);
-        break;
-      case "whip":
-        l = Math.max(l, 1 + 0.6 * reach);
-        break;
-      case "gun":
-      case "shotgun":
-        l = 1.1 + 1.8 * grown;
-        break;
-      case "fists":
-      case "claws":
-        l = 1.3 + 1.8 * Math.max(size, 0.4);
-        half = Math.max(half, 0.75 * l); // (a hand to each side of the aim)
-        break;
-      case "cards":
-        l = reach + 1.2 * size + 0.4;
-        break;
-      case "shield":
-        l = 1.8;
-        break;
-    }
-    if (s.kind === "cards" || s.kind === "shield" || s.style === "double") round = true;
-    long = Math.max(long, l);
+    weaponExtent(f, w, out);
+    long = Math.max(long, out.long);
+    half = Math.max(half, out.half);
+    round ||= out.round;
   }
   out.long = long;
   out.half = half;
@@ -327,6 +423,8 @@ export class HouseFinish {
   private readonly falls = new Falls();
   /** How near the opening's view of the match in play may be (`flHouseOpeningMost()`), told once, from the places its fighters start at. */
   private openMost = 1;
+  /** How far each slot's raised weapon leans in, told with it (`flHouseOpeningLean()`). */
+  private readonly openLean = new Float64Array(FL_MAX_SLOTS);
   private openRun = -1;
   private openMatch = -1;
   private readonly extent: FlHouseExtent = { long: 0, half: 0, round: false };
@@ -360,7 +458,8 @@ export class HouseFinish {
     if (view.generation !== this.openRun || view.matchSerial !== this.openMatch) {
       this.openRun = view.generation;
       this.openMatch = view.matchSerial;
-      this.openMost = flHouseOpeningMost(view, field);
+      flHouseOpeningLean(view, field, this.openLean);
+      this.openMost = flHouseOpeningMost(view, field, this.openLean);
     }
     const zoom = fr.still ? 1 : 1 + ((this.openMost - 1) / FL_HOUSE_OPENING.zoom) * (flHouseOpeningZoom(fr.openMs) - 1);
     if (zoom > 1) {
@@ -370,7 +469,7 @@ export class HouseFinish {
     }
     for (const f of view.fighters) {
       const w = f.weapons[0];
-      if (w && f.alive && f.slot < fr.pose.length) fr.pose[f.slot] = flHouseOpeningAngle(fr.openMs, w.angle, f.x < field.cx, fr.still);
+      if (w && f.alive && f.slot < fr.pose.length) fr.pose[f.slot] = flHouseOpeningAngle(fr.openMs, w.angle, f.x < field.cx, fr.still, this.openLean[f.slot] ?? 0);
     }
   }
 

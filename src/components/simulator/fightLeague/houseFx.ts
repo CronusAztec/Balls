@@ -1326,6 +1326,7 @@ export class HouseFx {
       const e = view.events[s % FL_EVENT_CAP];
       const age = fr.now - e.t;
       if (!(age >= 0 && age < POP_MS)) continue; // (an event may be told ahead of its time)
+      if (view.matchOver && e.t > (view.byTime ? view.finishMs : view.lastKoMs) + 1000 / 60) continue; // (what goes in the last blow's own step bursts with it; later nothing does: the winner stands alone at the end)
       if (e.kind !== EV_POP && ((e.kind !== EV_BLOCK && e.kind !== EV_CLASH) || age >= WARD_MS)) continue;
       const r = view.fighters[e.slot]?.r ?? fr.unit;
       const cut = behindBodies(ctx, fr, view, e.x, e.y, 1.1 * r, null);

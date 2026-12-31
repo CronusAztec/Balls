@@ -1148,7 +1148,7 @@ const POSE_ASIDE = 1.35;
 const POSE_TAIL = -2.33;
 
 /** Where `w` stands in a pose against the fighter's first weapon (radians; the foe is on the side of the positive ones). Hands keep both sides of what they hold by themselves (`drawSwung()`), and what orbits stands all round. */
-function asideOf(f: FlFighter, w: FlWeaponState): number {
+export function houseAside(f: FlFighter, w: FlWeaponState): number {
   const first = f.weapons[0];
   if (w === first || w.spec.kind === "cards" || barehanded(w) || barehanded(first)) return 0;
   if (w.spec.kind === "tail") return POSE_TAIL;
@@ -1174,7 +1174,7 @@ function angleOf(fr: FlFrame, view: FightLeagueView, f: FlFighter, w: FlWeaponSt
   const done = fr.endMs >= 0;
   const from = kind === "tail" ? FL2_LAUNCH_MS : downFrom; // (a tail swings behind its ball only once that is off)
   const t = Math.max(0, Math.min(1, done ? (fr.still ? 0 : 1 - (fr.endMs - restFrom) / (restTo - restFrom)) : (fr.openMs - from) / (downTo - from)));
-  const aside = asideOf(f, w) * (done || !view.field || fr.x(f) < view.field.cx ? 1 : -1);
+  const aside = houseAside(f, w) * (done || !view.field || fr.x(f) < view.field.cx ? 1 : -1);
   // (one blade of an orbit is as good as the next)
   const round = kind === "cards" ? TWO_PI / Math.max(1, w.spec.count) : TWO_PI;
   const at = point ? (done ? 0 : w.angle) : pose + aside;
