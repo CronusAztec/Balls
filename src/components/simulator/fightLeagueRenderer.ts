@@ -59,7 +59,7 @@ import { DEFAULT_FL_SHOW_LABELS } from "./fightLeague/frame";
 import { FB_DOUBLE_KO, FB_DRAW, FB_WIN, PK_BOMB, flWinnerShownMs } from "@/lib/physics/modes/fightLeague"; // (--- fl-overhaul --- Stage 7: PK_BOMB)
 // --- plate-redesign --- the chrome of the house look (fightLeague/house.ts): the places, the health bars, the head block's words
 import { handCounter, handHook, handHookParts, handVerdict, keepHeadColumn, type HeadHookPart } from "@/lib/recording/headBlock";
-import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE, FL_HOUSE_STAGE_FAN, FL_HOUSE_TALL, FlHouseHudPainter, flHouseBeaten, flHouseBout, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseLayout, flHouseMatchup, flHouseName, flHouseSide, flHouseWinner, type FlHouseLayout } from "./fightLeague/house";
+import { DEFAULT_FL_HOUSE_LABELS, FL_HOUSE_STAGE, FL_HOUSE_STAGE_FAN, FL_HOUSE_STAGE_FAN_Y, FL_HOUSE_TALL, FlHouseHudPainter, flHouseBeaten, flHouseBout, flHouseClock, flHouseCounter, flHouseHealthLeft, flHouseHook, flHouseLayout, flHouseMatchup, flHouseName, flHouseSide, flHouseWinner, type FlHouseLayout } from "./fightLeague/house";
 import { textFont } from "./clipType";
 import { houseFrame } from "./ringHouseRenderer";
 // --- heavy-rules --- the house look's own painters of the fight (each file's head is its contract)
@@ -1023,7 +1023,7 @@ export class FightLeagueLayer {
       this.houseFx.drawAbilityWord(ctx, fr, view, at);
     }
     // (on the stage the line stands in the middle, between the badge's two corners)
-    if (!this.tall) this.drawFanLine(ctx, L.fanMade, ox + (this.clip ? fan.x : 0.5) * S, oy + fan.y * S, fan.px * S, (this.clip ? fan.w : FL_HOUSE_STAGE_FAN) * S, this.clip ? "left" : "center");
+    if (!this.tall) this.drawFanLine(ctx, L.fanMade, ox + (this.clip ? fan.x : 0.5) * S, oy + (this.clip ? fan.y : FL_HOUSE_STAGE_FAN_Y) * S, fan.px * S, (this.clip ? fan.w : FL_HOUSE_STAGE_FAN) * S, this.clip ? "left" : "center");
     // (the schedule of the moments is still read, for the page's data; `quiet`: nothing of it is drawn)
     this.cards.drawCentre(ctx, fr, view, L, this.hudLayout(view, S, this.tall), ox, oy);
     this.handHouse(view, L);

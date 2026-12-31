@@ -254,6 +254,22 @@ describe("the stage's own picture in a square or wide frame", () => {
       }
     }
   });
+
+  it("lifts the fan-made line clear of the stage's foot, under the ability's word; a clip, whose frame goes on below, keeps its line", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    const baseline = (clip: boolean) => {
+      const layer = new FightLeagueLayer();
+      layer.tall = false;
+      layer.clip = clip;
+      return frameOf(engine, layer).chrome.shapes.filter((s) => s.name === "fillText")[0].args[1] / SIDE;
+    };
+    const { fan, word } = flHouseLayout(false);
+    expect(baseline(true)).toBeCloseTo(fan.y, 6);
+    // (the tails of its letters reach about a quarter of its size under the baseline)
+    expect(baseline(false) + 0.25 * fan.px).toBeLessThan(1 - 0.25 * fan.px);
+    expect(baseline(false) - 0.76 * fan.px).toBeGreaterThan(word.y + 0.25 * word.px);
+  });
 });
 
 describe("the health bars", () => {

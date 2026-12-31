@@ -86,6 +86,8 @@ export const FL_HOUSE_STRIP: FlHouseLayout = layoutOf(780, [72, 29, 636], [1, 20
 
 /** How wide the fan-made line may run (of the square) on the stage's own strip, whose badge keeps the picture's bottom corners at 18 px or more: it stands in the middle there. */
 export const FL_HOUSE_STAGE_FAN = 0.4;
+/** Its baseline there (of the square): the stage ends at the square's foot, where a clip's frame goes on under it, so the line stands clear of that edge. */
+export const FL_HOUSE_STAGE_FAN_Y = 764 / 780;
 
 /** The places of a frame: `tall` where the head block has a bar of its own above the square (`headPlace().strip` false). */
 export function flHouseLayout(tall: boolean): FlHouseLayout {
