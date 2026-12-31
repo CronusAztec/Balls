@@ -4164,10 +4164,10 @@ export default function Simulator() {
   const [makeAtLoad] = useState(() => wantsMadeClip(searchParams.toString()));
   const madeAtLoad = useRef(false);
   useEffect(() => {
-    if (!makeAtLoad || madeAtLoad.current || !engineReady || viralBot.disabled) return;
+    if (!makeAtLoad || madeAtLoad.current || !engineReady || viralBot.disabled || (settings.mode === "fightLeague" && !dailyAtLoad) /* (--- fight-panel --- its own press, below) */) return;
     madeAtLoad.current = true;
     if (!dailyAtLoad) void makeClip(false); // (a daily challenge's link plays the challenge)
-  }, [makeAtLoad, engineReady, viralBot.disabled, makeClip, dailyAtLoad]);
+  }, [makeAtLoad, engineReady, viralBot.disabled, makeClip, dailyAtLoad, settings.mode]);
   // --- end make-clip ---
   // --- find-answers --- (round three, fix) the page's searches, counted as they start, and the one the Find block's own
   // button started (0: none), so the answer of that very search, and of no other, brings the stage back (below)
@@ -4484,6 +4484,13 @@ export default function Simulator() {
       }),
     [isSearching, isRecording, settings, update],
   );
+  // --- fight-panel --- `?make=1` on Fight League is the panel's own Make me a clip: the address's matchup and rules stay, and an
+  // address that names no more than the mode gets the start look first (after the listener above, which answers the request)
+  useEffect(() => {
+    if (!makeAtLoad || madeAtLoad.current || !engineReady || makeBlocked || settings.mode !== "fightLeague") return;
+    if (settingsToSearchParams(settings).toString() === "mode=fightLeague") update(startSettings("fightLeague"));
+    else madeAtLoad.current = flClipBridge.request({ bucket: "own", story: "any" });
+  }, [makeAtLoad, engineReady, makeBlocked, settings, update]);
   useEffect(() => {
     if (!flClipPending) return;
     setFlClipPending(null);

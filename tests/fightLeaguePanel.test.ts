@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as React from "react";
 import { createElement } from "react";
@@ -15,11 +17,12 @@ import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, FL_ROSTER, type FlFighterRow } from
 import { searchKeyShown, sectionKeyShown, type PanelShown } from "@/components/simulator/panelKeys";
 import { FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flFold, searchFighters } from "@/lib/physics/modes/fightLeagueSearch";
-import { defaultSettings, uncappedEngaged, type SimulatorSettings } from "@/lib/settings";
+import { defaultSettings, settingsToSearchParams, uncappedEngaged, type SimulatorSettings } from "@/lib/settings";
 import { flClipBridge, flClipGone, flOwnClipSec, type FlMadeClip } from "@/components/simulator/fightLeague/makeClip";
 import { fightLengthKey, flClipSecFor } from "@/components/simulator/fightLeague/useFightLength";
 import { showUncap, uncapLines, type UncapInfo } from "@/components/simulator/uncapRenderer";
 import { clipStartSettings } from "@/lib/clipPacing";
+import { startSettings } from "@/lib/studioLooks";
 
 /*
  * --- fight-panel --- The Fight League panel: its fighters (the groups of the picker, the words for the weapons, the search in
@@ -287,6 +290,26 @@ describe("the rows and More fight settings", () => {
     const solid = panel(fight()).match(/<button[^>]*bg-accent[^>]*>/g) ?? [];
     expect(solid).toHaveLength(1);
     expect(solid[0]).toContain('data-testid="fl-make-clip"');
+  });
+});
+
+describe("one Make me a clip", () => {
+  const code = (file: string) => fs.readFileSync(path.join(process.cwd(), "src/components/simulator", file), "utf8");
+
+  it("the page's own button is left out in Fight League, whose block has its own", () => {
+    expect(code("Controls.tsx")).toMatch(/const makeRow = \(\) =>\s+props\.makeClip && s\.mode !== "fightLeague" && \(/);
+    expect(code("Controls.tsx")).toContain("clipOff={props.isRecording || !!props.makeClip?.disabled}"); // (what blocks the one blocks the other)
+  });
+
+  it("?make=1 asks for the clip of the fight in the address, after the page has begun to listen", () => {
+    const page = code("Simulator.tsx");
+    const own = page.indexOf('else madeAtLoad.current = flClipBridge.request({ bucket: "own", story: "any" });');
+    expect(own).toBeGreaterThan(page.indexOf("flClipBridge.onRequest((request) =>"));
+    expect(page).toContain('if (settingsToSearchParams(settings).toString() === "mode=fightLeague") update(startSettings("fightLeague"));');
+    expect(page).toMatch(/viralBot\.disabled \|\| \(settings\.mode === "fightLeague" && !dailyAtLoad\)/);
+    // the start look is more than the bare mode, so it is put on once
+    expect(settingsToSearchParams(startSettings("fightLeague")).toString()).toContain("flRu=heavy");
+    expect(settingsToSearchParams(defaultSettings("fightLeague")).toString()).toBe("mode=fightLeague");
   });
 });
 

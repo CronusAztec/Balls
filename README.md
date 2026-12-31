@@ -1500,8 +1500,9 @@ one planner. Everything is client-side or runs on your own machine / runner – 
   starter block's three steps, so a phone's sheet shows it without a scroll; on a phone or an upright tablet with a group
   open, a tap on the Mode tab brings the Mode block back from its top; --- mode-order --- round four S4.2, the owner's D3: the
   Mode block reads the mode card, Make me a clip, the Looks row, the three steps with Continue where you left off at their end,
-  the mode's own controls, then the Make it yours fold), a button on the ready screen and `?make=1` on a
-  studio address. `src/lib/bot/makeClip.ts` picks one of two kinds, and both keep the page's mode. A mode with a ready
+  the mode's own controls, then the Make it yours fold) and `?make=1` on a
+  studio address. (--- fight-panel --- Fight League has one button, its block's own: it keeps the matchup and the rules on the
+  page, and `?make=1` there is the same press.) `src/lib/bot/makeClip.ts` picks one of two kinds, and both keep the page's mode. A mode with a ready
   template of its own that ends resolved gets a template's clip: `useViralBot`'s `makeClip` plans it (the template's
   Simple look, the resolved ending) and opens it as Open in simulator does, with its settings, its hook, its melody, its
   seed pinned and the clip length its run needs. (--- make-clip-start --- round two A7) The other 21 modes (no template,

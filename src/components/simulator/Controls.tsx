@@ -2250,8 +2250,9 @@ export default function Controls(props: ControlsProps) {
   // (round three S1.2) It is the first thing under the mode card while no other group is open, ahead of the Looks row and
   // the three steps: under the Looks row a 360 × 640 phone's sheet did not show it without a scroll, and a 390 × 844
   // one cut its line off.
+  // (--- fight-panel --- Fight League has its own in its block, which keeps the matchup and the rules on the page: not two)
   const makeRow = () =>
-    props.makeClip && (
+    props.makeClip && s.mode !== "fightLeague" && (
       <div className="space-y-1.5">
         <MakeClipButton make={props.makeClip} variant="secondary" block testId="make-clip" /* --- plate-redesign --- (outlined: the stage holds the one solid button) */ />
         {/* (--- make-clip-start --- round two A7) what the press does: a template's clip adds a hook, a start clip plays the mode's own
