@@ -270,6 +270,29 @@ describe("the stage's own picture in a square or wide frame", () => {
     expect(baseline(false) + 0.25 * fan.px).toBeLessThan(1 - 0.25 * fan.px);
     expect(baseline(false) - 0.76 * fan.px).toBeGreaterThan(word.y + 0.25 * word.px);
   });
+
+  it("starts the fan-made line of a tall stage under the square's canvas at every size; a clip's line stays where it is", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START);
+    const layer = new FightLeagueLayer();
+    layer.tall = true;
+    frameOf(engine, layer);
+    const { fan } = flHouseLayout(true);
+    const baseline = (side: number, dy: number, onStage?: boolean) => {
+      const bar = recorder();
+      layer.paintExportBackdrop(bar.g, side, Math.round((side * 16) / 9), { sx: 0, sy: 0, side: SIDE, dx: 0, dy, dw: side, dh: side, sourceWidth: SIDE, sourceHeight: SIDE }, onStage);
+      const lines = bar.shapes.filter((s) => s.name === "fillText");
+      expect(lines).toHaveLength(1);
+      return lines[0].args[1];
+    };
+    // (320: a 1366x768 laptop's stage, one canvas px a page px; the square's canvas ends up to a px under the layer's whole px)
+    for (const [side, dy] of [[238, 93], [320, 125], [496, 194], [641, 251], [1080, 420]]) {
+      const top = baseline(side, dy, true) - 0.76 * fan.px * side;
+      expect(top, `${side}`).toBeGreaterThanOrEqual(dy + side + 1);
+      expect(top, `${side}`).toBeLessThan(dy + side + 3);
+      expect(baseline(side, dy), `${side}`).toBeCloseTo(dy + fan.y * side, 6);
+    }
+  });
 });
 
 describe("the health bars", () => {
