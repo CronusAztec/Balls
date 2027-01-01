@@ -221,6 +221,20 @@ export function flHouseHook(view: HeadView, words: FlHouseLabels, inks: readonly
   return flHouseParts(n >= 4 ? words.hook4 : n === 3 ? words.hook3 : words.hook2, sides, n > 2 ? Math.ceil(n / 2) : 0);
 }
 
+// --- fight-question ---
+/**
+ * The same question as one line of text, for a clip's title and caption (Simulator.tsx `clipKitOf`): the painter's own parts, joined, a
+ * second line after a space. "" without a fighter on the page.
+ */
+export function flHouseQuestion(view: HeadView, words: FlHouseLabels): string {
+  return flHouseHook(view, words, [])
+    .map((part) => part.text)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+// --- end fight-question ---
+
 /**
  * The number at the right while the fight is on, or null: a series' games won, from the first win on; how many the boss has
  * beaten, from 0 on (its question asks for that number), a win counted from its blow on. A duel has none: its health is in the bodies and the bars.

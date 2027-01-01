@@ -154,6 +154,8 @@ export type ControlSection = "ball" | "wall" | "visual" | "sound" | "recording" 
 
 export interface ControlsProps {
   settings: SimulatorSettings;
+  /** --- fight-question --- The question the run on the stage asks by itself ("" before the engine is there). */
+  ownQuestion?: string;
   update: (patch: Partial<SimulatorSettings>) => void;
   onResetSection: (section: ControlSection) => void;
   isRecording: boolean;
@@ -1389,7 +1391,7 @@ export default function Controls(props: ControlsProps) {
       {durationControl()}
       {/* --- fast-render --- the fast export's frame rate */}
       <FastExportFpsControl t={t} search={search} matches={matches} settings={s} update={update} disabled={props.fastExport?.state.status === "running"} />
-      <LoopSection t={t} search={search} matches={matches} settings={s} update={update} /> {/* --- loop-foundation --- */}
+      <LoopSection t={t} search={search} matches={matches} settings={s} update={update} ownQuestion={props.ownQuestion /* --- fight-question --- */} /> {/* --- loop-foundation --- */}
       {props.clipCheck && foldRow("check", "clipCheck", <ClipCheck search={search} matches={matches} check={props.clipCheck} onFix={(sec) => update({ recordingDuration: sec })} />) /* --- clip-check --- (round five S4.1) */}
       {props.batch && foldRow("batch", "batchRender", <BatchSection t={t} search={search} matches={matches} batch={props.batch} />) /* --- batch-render --- */}
       {props.bot && foldRow("bot", "viralBot", <BotSection t={t} search={search} matches={matches} bot={props.bot} />) /* --- viral-bot --- */}

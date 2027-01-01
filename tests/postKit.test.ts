@@ -296,7 +296,7 @@ describe("what a clip is offered with", () => {
   it("comes from the page for a recording, a fast export, a batch clip and a cut", () => {
     const sim = read("src/components/simulator/Simulator.tsx");
     expect(sim).toContain("...made.kit, watermarked: recorder.isWatermarked()");
-    expect(sim).toContain("...clipKitRef.current(s), watermarked: result.watermarked");
+    expect(sim).toContain("...clipKitRef.current(s, exported.engine), watermarked: result.watermarked");
     expect(read("src/components/simulator/useBatchRender.ts")).toContain("...outcome.kit, watermarked: result.watermarked");
     expect(read("src/components/simulator/clipEditor/ClipEditorDialog.tsx")).toContain("setPublishClipKit(cutClip.id, { ...kit, watermarked: result.watermarked || kit?.watermarked });");
     expect(read("src/components/simulator/sections/PublishSection.tsx")).toContain("question: x.question");

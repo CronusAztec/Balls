@@ -26,6 +26,8 @@ export interface LoopSectionProps {
   matches: Matcher;
   settings: SimulatorSettings;
   update: (patch: Partial<SimulatorSettings>) => void;
+  /** --- fight-question --- The question the run on the stage asks by itself: a fight's names its fighters (the others': the mode's message). */
+  ownQuestion?: string;
 }
 
 /** --- plate-redesign --- The question's own rows, shown in the house look in the place of the loop HUD's three. */
@@ -35,7 +37,7 @@ export const LOOP_HUD_KEYS = ["loopHud", "loopHudTitle", "loopHudSubtitle"];
 /** Search keys of the controls rendered here (added to SECTION_KEYS.recording in Controls.tsx). */
 export const LOOP_KEYS = ["exportWholeLoops", "loopHud", "loopHudTitle", "loopHudSubtitle", ...CLIP_HOOK_KEYS];
 
-export default function LoopSection({ t, search, matches, settings: s, update }: LoopSectionProps) {
+export default function LoopSection({ t, search, matches, settings: s, update, ownQuestion }: LoopSectionProps) {
   const titleId = useId();
   const subtitleId = useId();
   // --- plate-redesign ---
@@ -43,11 +45,12 @@ export default function LoopSection({ t, search, matches, settings: s, update }:
   const house = isHouseLook(s);
   const [switchKey, titleKey, lineKey] = house ? CLIP_HOOK_KEYS : LOOP_HUD_KEYS;
   const shown = house ? showsClipHook(s) : s.loopHud;
-  const own = house && hooks.has(s.mode) && (s.mode !== "illusion" || s.ilType === "lines" || s.ilType === "whitespace") ? hooks(s.mode) : t("loopHudPlaceholder"); // (Circle Illusion's other two types have questions of their own)
+  const first = (s.mode === "fightLeague" && ownQuestion) || (hooks.has(s.mode) ? hooks(s.mode) : ""); // --- fight-question ---
+  const own = house && hooks.has(s.mode) && (s.mode !== "illusion" || s.ilType === "lines" || s.ilType === "whitespace") ? first : t("loopHudPlaceholder"); // (Circle Illusion's other two types have questions of their own)
   // --- end plate-redesign ---
   // --- second-opening ---
   const alts = useTranslations("ClipHooksAlt");
-  const lines = { first: hooks.has(s.mode) ? hooks(s.mode) : "", alt: alts.has(s.mode) ? alts(s.mode) : "" };
+  const lines = { first, alt: alts.has(s.mode) ? alts(s.mode) : "" };
   const other = otherOpeningOf(s, lines);
   // --- end second-opening ---
   return (

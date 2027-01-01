@@ -87,6 +87,8 @@ export interface ExportResultState {
 export interface OpeningRun {
   clipSec: number;
   raceKey?: string;
+  /** --- fight-question --- The question the run asks by itself (Simulator.tsx ownQuestionOf): a fight's names its fighters. */
+  own?: string;
 }
 
 export type ExportResultAction =

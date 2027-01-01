@@ -204,6 +204,7 @@ import { flClipKoFraction, flClipRecordingSec, planFlClip, type FlClipPlan } fro
 import { flShowClipEstimateSec } from "@/lib/physics/modes/fightLeagueShow";
 import { flClipBridge, flClipGone, flOwnClipSec, measureFlKoSec } from "./fightLeague/makeClip";
 import { fightLengthKey } from "./fightLeague/useFightLength"; // --- fight-panel ---
+import { DEFAULT_FL_HOUSE_LABELS, flHouseQuestion } from "./fightLeague/house"; // --- fight-question ---
 // --- end fl-overhaul ---
 import { LC_HUD_BAND, landClaimClipSec, landClaimSettingsOf } from "@/lib/physics/modes/landClaim"; // --- land-claim --- (--- low-findings-2 --- LC_HUD_BAND: the loop HUD stacks under it)
 import { COLOUR_SORT_ENGINE_KEYS, COLOUR_SORT_HUD_KEYS, colourSortCounterTemplate, colourSortSettingsOf, colourSortTotal } from "@/lib/physics/colourSortSettings"; // --- colour-sort ---
@@ -2134,12 +2135,20 @@ export default function Simulator() {
   // and the finder read it whenever they run, whatever render made them
   // --- post-kit --- what a clip's words and notes in the Publish block follow, as the run was made: the question it shows (Circle
   // Illusion's rings and nested circles have their own), whether its sound holds a loaded song, and a frame wider than tall
-  const clipKitOf = (look: SimulatorSettings): ClipKit => {
+  // --- fight-question --- the question the clip asks by itself: the mode's (`ClipHooks.<mode>`), and in Fight League the fight's own
+  // ("Thor or Loki?"), as the painter writes it, read off the engine that played the run. Without one (a race: an arena each) the mode's
+  const ownQuestionOf = (look: SimulatorSettings, engine: PhysicsEngine | null): string => {
+    const fight = look.mode === "fightLeague" && look.arenaCount < 2 && engine?.isFightLeagueMode() ? flHouseQuestion(engine.getFightLeagueView(), labels.fightLeague?.house ?? DEFAULT_FL_HOUSE_LABELS) : "";
+    return fight || modeQuestion(t, look) /* --- question-gene --- */;
+  };
+  const clipKitOf = (look: SimulatorSettings, engine: PhysicsEngine | null = engineRef.current): ClipKit => {
     const size = resolutionToSize(look.recordingResolution);
-    return { question: clipQuestionOf(look, modeQuestion(t, look) /* --- question-gene --- */), ownMusic: (!!musicTrack && look.musicVolume > 0) || (look.sliceSong && !!sliceSongInfo), wide: size.width > size.height };
+    return { question: clipQuestionOf(look, ownQuestionOf(look, engine)), ownMusic: (!!musicTrack && look.musicVolume > 0) || (look.sliceSong && !!sliceSongInfo), wide: size.width > size.height };
   };
   const clipKitRef = useRef(clipKitOf);
   clipKitRef.current = clipKitOf;
+  const ownQuestionRef = useRef(ownQuestionOf); // --- fight-question ---
+  ownQuestionRef.current = ownQuestionOf;
   const readClipRun = useCallback((): ClipRun => {
     const look = themeLookRef.current;
     return {
@@ -3438,7 +3447,7 @@ export default function Simulator() {
         wholeLoops: s.exportWholeLoops, // --- loop-foundation --- (a looping run: whole cycles)
         loopHud: loopHudRef.current.spec ? (engine) => loopHudFrameOf(engine, opening?.line) : undefined, // --- loop-foundation ---
       });
-      batchJob?.settle(result ? { result, kit: clipKitRef.current(s) /* --- post-kit --- */ } : { cancelled: true }); // --- batch-render --- the batch names, downloads and zips its files
+      batchJob?.settle(result ? { result, kit: clipKitRef.current(s, exported.engine) /* --- post-kit --- */ } : { cancelled: true }); // --- batch-render --- the batch names, downloads and zips its files
       const fileBase = opening ? OPENING_BASE_NAME : EXPORT_BASE_NAME; // --- second-opening --- (two files to tell apart)
       if (!result) {
         setFastExport({ status: "cancelled" });
@@ -3446,10 +3455,10 @@ export default function Simulator() {
       } else {
         if (!batchJob) downloadExport(result.blob, result.format.extension, fileBase); // --- batch-render --- (not for a batch job)
         if (!batchJob) trackClipExport({ kind: "fast", mode: s.mode, res: s.recordingResolution, secs: result.durationSec, watermark: result.watermarked ? "free" : "pro" }); // --- analytics --- (a batch counts its ZIP instead)
-        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${fileBase}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */, ...clipKitRef.current(s), watermarked: result.watermarked /* --- post-kit --- */, verdictSec: result.verdictSec, ...(opening ? { question: opening.line, words: openedWith(madeClipWords({ mode: s.mode, seed }, lastMadeRef.current), opening.line) } : {}) /* --- second-opening --- (its words open with its own line) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
+        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${fileBase}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */, ...clipKitRef.current(s, exported.engine), watermarked: result.watermarked /* --- post-kit --- */, verdictSec: result.verdictSec, ...(opening ? { question: opening.line, words: openedWith(madeClipWords({ mode: s.mode, seed }, lastMadeRef.current), opening.line) } : {}) /* --- second-opening --- (its words open with its own line) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
-        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number" || !!opening /* --- second-opening --- (its button is gone, as that card's) */, cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */, run: { clipSec, raceKey: exportRaceKey }, opening: opening?.line /* --- second-opening --- */ })); // --- export-result --- (a batch's clip sets none)
+        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number" || !!opening /* --- second-opening --- (its button is gone, as that card's) */, cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */, run: { clipSec, raceKey: exportRaceKey, own: ownQuestionRef.current(s, exported.engine) /* --- fight-question --- */ }, opening: opening?.line /* --- second-opening --- */ })); // --- export-result --- (a batch's clip sets none)
       }
     } catch (err) {
       batchJob?.settle({ error: err instanceof Error ? err.message : String(err) }); // --- batch-render ---
@@ -5571,8 +5580,12 @@ export default function Simulator() {
   // (the notes: the column beside the frame from 1024 px, the sheet the row's clock opens below. The strip's head, the state
   // line, a finished run's block, the run's facts, Find, the notes and today's run at the foot)
   // (--- export-result --- the last clip's result: over the stage's foot below 1024 px, in the notes column from there up)
+  // --- fight-question --- the stage's own question for the panel's field: read after every render, once the engine has the settings
+  const [stageQuestion, setStageQuestion] = useState("");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- (the same words again are no update)
+  useEffect(() => setStageQuestion(ownQuestionOf(s, engineRef.current)));
   // --- second-opening --- offered on a fast export of the page's own settings whose picture says a question, while the page can export
-  const openingLines: OpeningLines = { first: t.has(`ClipHooks.${s.mode}`) ? t(`ClipHooks.${s.mode}`) : "", alt: t.has(`ClipHooksAlt.${s.mode}`) ? t(`ClipHooksAlt.${s.mode}`) : "" };
+  const openingLines: OpeningLines = { first: exportResult?.run?.own ?? "", alt: t.has(`ClipHooksAlt.${s.mode}`) ? t(`ClipHooksAlt.${s.mode}`) : "" };
   const otherLine = exportResult?.run && !exportResult.opening && exportResultLinked && !fastRunning && !fastExportPanel.disabled && !handPlayed ? otherOpeningOf(s, openingLines) : null;
   const clipResult = exportResult && <ExportResult result={exportResult} onOtherOpening={otherLine ? () => void startFastExport(undefined, { line: otherLine, from: exportResult }) : null} onCopyLink={exportResultLinked && !exportResult.opening /* (the link opens with the page's line) */ ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} onNewRun={isStarted && finished && !isRecording && runEnd?.pinned ? newRun : null} next={isStarted && finished && !isRecording && !!runEnd} />;
   const notesBlock = (
@@ -5893,6 +5906,7 @@ export default function Simulator() {
       <ProjectDropZone label={t("Controls.projectDropHere")} onFile={projectFiles.importFile} disabled={projectFiles.panel.importLocked} lockedLabel={t("Controls.projectImportLocked")} /* --- project-files --- (the whole studio takes a dropped project file; --- review fix (recording-export) --- not while a render runs) */>
         <Controls
           settings={settings}
+          ownQuestion={stageQuestion /* --- fight-question --- */}
           update={update}
           onResetSection={onResetSection}
           isRecording={isRecording}
