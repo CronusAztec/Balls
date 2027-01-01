@@ -215,12 +215,12 @@ describe("Surprise me", () => {
     }
   });
 
-  // --- fight-open --- what was measured as one-sided (fightLeagueOpen.ts; the fights themselves: tests/fightLeagueBalanceHeavy.test.ts)
+  // --- fight-open --- what was measured as one-sided (fightLeagueOpen.ts; the fights themselves: tests/fightLeagueDeals.test.ts)
   it("deals an open contest under the heavy rules, in a duel and in teams, and still every fighter it may deal", () => {
     const divisions = FL_DIVISIONS.filter((d) => d !== "wildcard").map((d) => FL_ROSTER.filter((r) => r.division === d && !r.custom).map((r) => r.id));
     const may = divisions.flat().filter((id) => id !== "mario" && id !== "captainamerica").sort();
     // (a row whose id the roster no longer has would drop out of these counts)
-    expect(divisions.flatMap((ids) => ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => !flOpenDuel(a, b)).map((b) => flOpenDuel(b, a))))).toEqual(new Array(120).fill(false));
+    expect(divisions.flatMap((ids) => ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => !flOpenDuel(a, b)).map((b) => flOpenDuel(b, a))))).toEqual(new Array(134).fill(false));
     for (const format of ["duel", "team"] as const) {
       const s = fight({ flRules: "heavy", ...flFormatPatch(format, { flRules: "heavy" }), flFighterA: "gerald" });
       const roll = dice(11);

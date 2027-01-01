@@ -14,8 +14,6 @@
 import { describe, expect, it } from "vitest";
 import { FL2_SERIES_HP } from "@/lib/physics/modes/fightLeagueRules2";
 import { FL_CONFERENCES, FL_DIVISION_LABELS, fightersOf } from "@/lib/physics/modes/fightLeagueRoster";
-import { flDeal, flFormatPatch } from "@/components/simulator/sections/fightLeaguePanel"; // --- fight-open ---
-import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { breathe, median, probeRun, probeSettings } from "./flProbes";
 
@@ -113,36 +111,4 @@ describe("fight league balance under the heavy rules (per division round robin, 
       console.log(`heavy famous pairs in ${what} (the first name's share, from either slot)\n  ${lines.join("\n  ")}`);
       expect(fails).toEqual([]);
     });
-
-  // --- fight-open --- "Surprise me": what it deals is a contest (fightLeagueOpen.ts; its lists were measured on other seeds)
-  it("deals open contests from the panel's Surprise me, in a duel and in teams of two, in both arenas", { timeout: 120_000 }, async () => {
-    const DEALS = 10;
-    const FIGHTS = 24;
-    const lines: string[] = [];
-    const shares: number[] = [];
-    let n = 300_000;
-    for (const format of ["duel", "team"] as const)
-      for (const arena of ["square", "circle"] as const) {
-        const page = { ...defaultSettings("fightLeague"), flRules: "heavy", flFighterA: "gerald", ...flFormatPatch(format, { flRules: "heavy" }) } as SimulatorSettings;
-        let roll = 1;
-        const random = () => (roll = (roll * 48271) % 2147483647) / 2147483647;
-        for (let i = 0; i < 20; i++) random();
-        for (let i = 0; i < DEALS; i++) {
-          const s = { ...page, ...flDeal(page, random) };
-          const ids = format === "duel" ? [s.flFighterA, s.flFighterB] : [s.flFighterA, s.flFighterB, s.flFighterC, s.flFighterD];
-          const { config, modeSettings } = probeSettings({ rules: "heavy", hp: s.flHp, timeCap: 60, match: s.flMatch, fighters: [...ids, "random", "random"].slice(0, 4), arena }, { ballRadius: s.ballRadius });
-          let won = 0;
-          for (let k = 0; k < FIGHTS; k++) {
-            const v = probeRun(createEngineForSettings(config, "fightLeague", modeSettings, seedOf(n++)), 200_000);
-            won += v.winnerTeam === 0 ? 1 : v.winnerTeam === 1 ? 0 : 0.5;
-          }
-          shares.push(won / FIGHTS);
-          lines.push(`${ids.join(" ")} (${arena}) ${percent(won / FIGHTS)}`);
-          await breathe();
-        }
-      }
-    console.log(`heavy deals of Surprise me (the first side's share of ${FIGHTS})\n  ${lines.join("\n  ")}`);
-    // (of random teams and pairs about one in six is one-sided; the lists leave a few teams that fit together better than their sum)
-    expect(shares.filter((x) => x < 0.2 || x > 0.8).length, lines.join(", ")).toBeLessThanOrEqual(0.1 * shares.length);
-  });
 });

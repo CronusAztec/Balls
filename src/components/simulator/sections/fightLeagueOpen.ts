@@ -4,29 +4,29 @@
  * headless; it changes no rule and no damage factor, and any pair can still be picked by hand.
  *
  * - A duel (140 health, ball size 12): every pair of a division in the square and in the circle, both slot orders, 24 fights each
- *   and 76 more on other seeds for a pair outside 36 to 64 %. 120 of 512 pairs gave one side more than 78 % in one of the two arenas.
+ *   and up to 260 for a pair near the line. 134 of 512 pairs gave one side more than 78 % in one of the two arenas.
  * - Two against two (170 health, ball size 10): how much a fighter adds to its team has little to do with its duels. It was fitted on
- *   800 fights of random teams a division and arena. The strong add and the weak take
- *   at least 0.3 (log-odds).
+ *   800 fights of random teams a division and arena. The strong add and the weak take at least 0.3 (log-odds).
  */
 
 /** The one-sided duels of each division, each pair once: a fighter and the foes it is not dealt with. */
 const ONE_SIDED: Readonly<Record<string, string>> = {
   spiderman: "hulk deadpool thanos wolverine", hulk: "venom", ironman: "thanos",
-  aquaman: "flash joker darkseid", darkseid: "wonderwoman joker", flash: "superman", joker: "wonderwoman",
-  sonic: "link littlemac kirby samus shadow", shadow: "captainfalcon bowser link littlemac", bowser: "samus", captainfalcon: "littlemac",
-  yuumi: "ahri jinx lux yasuo", lux: "jinx yasuo", garen: "leesin",
-  ken: "akuma chunli kazuya ryu liukang raiden scorpion", kazuya: "subzero chunli", raiden: "ryu akuma",
-  laracroft: "doomslayer kratos arthurmorgan", pacman: "arthurmorgan cloud zeus", zeus: "doomslayer kratos",
+  aquaman: "flash joker darkseid", wonderwoman: "joker darkseid flash", superman: "flash batman", darkseid: "joker",
+  shadow: "captainfalcon sonic bowser link littlemac", sonic: "link littlemac kirby samus", samus: "link bowser", captainfalcon: "littlemac",
+  lux: "garen leesin yuumi jinx yasuo", yuumi: "ahri jinx yasuo", garen: "leesin",
+  ken: "akuma chunli kazuya ryu liukang raiden scorpion", kazuya: "subzero chunli", raiden: "ryu akuma", ryu: "subzero",
+  arthurmorgan: "pacman laracroft cloud", zeus: "pacman doomslayer kratos", laracroft: "doomslayer kratos", cloud: "pacman",
   itachi: "luffy saitama zoro", luffy: "naruto",
   mandalorian: "vader obiwan",
-  aragorn: "geralt voldemort harrypotter", dumbledore: "harrypotter gandalf", gandalf: "harrypotter", hermione: "legolas",
-  predator: "jaws kingkong godzilla", jaws: "trex",
+  aragorn: "geralt voldemort harrypotter legolas", harrypotter: "gandalf dumbledore legolas", legolas: "geralt hermione", dumbledore: "gandalf",
+  predator: "jaws kingkong godzilla", alien: "godzilla kingkong", jaws: "trex",
   jacksparrow: "robocop rambo johnwick", johnwick: "rambo neo", neo: "robocop",
-  eleven: "zuko walterwhite daenerys aang nightking", nightking: "omniman aang jonsnow zuko", homelander: "jonsnow walterwhite aang", omniman: "walterwhite jonsnow", walterwhite: "zuko",
+  eleven: "zuko walterwhite daenerys aang nightking", nightking: "omniman aang jonsnow zuko", homelander: "jonsnow walterwhite aang",
+  omniman: "walterwhite jonsnow", walterwhite: "zuko",
   pikachu: "charizard greninja snorlax lucario gengar", lucario: "snorlax charizard gengar", snorlax: "gengar charizard",
-  levi: "nezuko tanjiro", bakugo: "tanjiro", gojo: "sukuna",
-  peely: "creeper enderman noob jonesy", crewmate: "enderman",
+  tanjiro: "levi bakugo nezuko", gojo: "sukuna", levi: "nezuko",
+  peely: "creeper enderman noob steve jonesy", crewmate: "enderman",
   leatherface: "ghostface pennywise", michaelmyers: "pennywise",
   buzz: "mrincredible shrek", pussinboots: "woody toothless",
   homer: "bugsbunny popeye jerry spongebob", spongebob: "jerry rick",
