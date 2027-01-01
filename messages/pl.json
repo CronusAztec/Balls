@@ -2489,7 +2489,7 @@
     "flBestOfOne": "1 mecz",
     "flBestOfN": "Bo{n}",
     "flEntrants": "Uczestnicy",
-    "flEntrantsTip": "Kto startuje, po przecinku. Identyfikator dodaje tego zawodnika, a random dowolnego. random:[dywizja lub gatunek] losuje z tej grupy, a division:[id] dodaje ją całą. Przykład: thor, random:games, division:dc. Puste pole oznacza dywizję zawodnika A, a u Geralda Komiks A. Nieznane nazwy są pomijane.",
+    "flEntrantsTip": "Kto startuje, po przecinku. Identyfikator dodaje tego zawodnika, a random dowolnego. random:[dywizja lub gatunek] losuje z tej grupy, a division:[dywizja] dodaje całą dywizję. Przykład: thor, random:games, division:dc. Puste pole oznacza dywizję zawodnika A, a u Geralda Komiks A. Nieznane nazwy są pomijane.",
     "flBracketSize": "Rozmiar drabinki",
     "flBracketSizeTip": "Liczba uczestników drabinki. Zwykły zakres suwaka to 2–16, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 256. Rozmiar, który nie jest potęgą dwójki, daje wolne losy najwyżej rozstawionym. Każda walka to pojedynek z nagłą śmiercią, ograniczony przez opcję Limit czasu walki. Do wygranych dotyczy tylko finału.",
     "flSeeding": "Rozstawienie",

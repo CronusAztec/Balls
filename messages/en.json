@@ -2489,7 +2489,7 @@
     "flBestOfOne": "1 match",
     "flBestOfN": "Bo{n}",
     "flEntrants": "Entrants",
-    "flEntrantsTip": "Who enters, separated by commas. An id adds that fighter, random anyone. random:[division or genre] draws from that group, division:[id] adds all of it. Example: thor, random:games, division:dc. Left empty, they come from fighter A's division, for Gerald from Comics A. Unknown names are left out.",
+    "flEntrantsTip": "Who enters, comma-separated. An id adds that fighter, random anyone. random:[division or genre] draws from it, division:[division] adds a whole division. Example: thor, random:games, division:dc. Left empty, they come from fighter A's division, for Gerald from Comics A. Unknown names are left out.",
     "flBracketSize": "Bracket Size",
     "flBracketSizeTip": "Entrants of the bracket. The slider's usual range is 2 to 16, and a typed number goes past it. A run builds at most 256. A size that is not a power of two gives byes to the top seeds. Each bout is a duel with sudden death, capped by the Bout Time Cap. Best Of applies to the final only.",
     "flSeeding": "Seeding",
