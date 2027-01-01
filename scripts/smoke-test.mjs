@@ -19398,9 +19398,12 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
 // --- fl-overhaul --- (Stage 6) "Make me a clip" (--- fight-panel --- Thor vs Loki as it stands, replayed at 8×: the whole fight
 // with its finale and the winner's hold, the health kept, no caption and no title) and the tier list card's PNG
 {
+  await page.setViewportSize({ width: 1366, height: 768 }); // (a laptop: the answer's line lay under the panel's foot)
   await page.goto(`${BASE}/en/simulator/?mode=fightLeague`, { waitUntil: "networkidle" });
   const block = page.getByTestId("fl-clip-block");
   const started = Date.now();
+  await page.getByTestId("fl-make-clip").scrollIntoViewIfNeeded();
+  const pageWas = await page.evaluate(() => window.scrollY);
   await page.getByTestId("fl-make-clip").click();
   const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
   const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
@@ -19412,6 +19415,12 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   await page.waitForTimeout(400); // (the URL mirrors the settings after the render)
   const q = new URLSearchParams(page.url().split("?")[1] || "");
   const caption = q.get("cap") || "";
+  const answer = await page.evaluate(() => {
+    const line = document.querySelector('[data-testid="fl-clip-status"]');
+    const r = line?.getBoundingClientRect();
+    return { text: line?.textContent?.trim() ?? "", seen: !!r && [r.top + 2, r.bottom - 2].every((y) => line.contains(document.elementFromPoint(r.left + 4, y))), pageY: window.scrollY };
+  });
+  check("fight league: Make me a clip's answer is in view on a laptop, and the page stays where it was", /Press Start/.test(answer.text) && answer.seen && answer.pageY === pageWas, JSON.stringify(answer));
   let d = {};
   if (/Found:/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -19428,6 +19437,7 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
     /Found:/.test(text) && tookSec <= 120 && plan === "own|any|whole" && !q.has("flHp") && !q.has("flM") && caption === "" && !q.has("top") && clipSec > 5 && clipSec < 60 && tail > 0 && tail < 8 && Math.abs(planned - fraction) < 0.02 && !!d.flWinner && label === "Another clip",
     `("${text}" in ${tookSec.toFixed(1)} s, plan ${plan}, HP ${q.get("flHp")}, clip ${clipSec} s, planned KO ${planned}, replay KO at ${d.flFinishSec} s = ${(100 * fraction).toFixed(1)} %, winner ${d.flWinner}, top "${q.get("top")}", cap "${caption.slice(0, 80)}", button "${label}")`,
   );
+  await page.setViewportSize({ width: 1400, height: 900 });
 }
 {
   // The tier list card: Marvel's 1080×1350 PNG through the export's download path.
