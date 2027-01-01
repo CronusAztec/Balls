@@ -2481,6 +2481,17 @@ dialog.ui-dialog[open] {
       overflow: hidden;
       clip-path: inset(50%);
     }
+    /* (the folded row says neither the name nor a word of the clip being done: a small tick stands before its length and size) */
+    .studio .export-result:not([data-whole]) .export-result-name + .export-result-other + .export-result-sub .export-result-meta::before {
+      content: "";
+      width: 5px;
+      height: 9px;
+      flex: none;
+      margin: -3px 1px 0 3px;
+      border: solid var(--color-ok);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
     .studio .export-result:not([data-whole]) .export-result-note + .export-result-other {
       position: absolute;
       width: 1px;
