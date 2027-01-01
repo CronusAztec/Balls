@@ -1,9 +1,10 @@
 {
-  "about": "--- plain-planned-words --- --- tone-sweep --- The planner's lines under ViralBot as they read before round five (messages/*.json at 4c5ac48e), by their key under ViralBot: every line that took its emoji out (round five M2.1), and the two lines the tone sweep rewrote (round five M1.1: the post's common hashtags and its posting-time line, listed in toneSweep), and with them since 30 December 2026 the note's line on replies (it named a first hour that no source supports). tests/botTemplates.test.ts puts them back to plan the clips its digests were recorded on, so a digest still proves the planner plans byte for byte as before; its tests then hold the copy as it is to the same clips: in plain words with the tone sweep's lines put back, and with the copy as it is but for the post's hashtags, caption and note. Not read by the site or the toolbox.",
+  "about": "--- plain-planned-words --- --- tone-sweep --- The planner's lines under ViralBot as they read before round five (messages/*.json at 4c5ac48e), by their key under ViralBot: every line that took its emoji out (round five M2.1), and the two lines the tone sweep rewrote (round five M1.1: the post's common hashtags and its posting-time line, listed in toneSweep), and with them since 30 December 2026 the note's line on replies (it named a first hour that no source supports) and since 1 January 2027 its line on a resolved ending, the recipes' descriptions and Fight Duel's post question that joined two clauses with a dash. tests/botTemplates.test.ts puts them back to plan the clips its digests were recorded on, so a digest still proves the planner plans byte for byte as before; its tests then hold the copy as it is to the same clips: in plain words with the tone sweep's lines put back, and with the copy as it is but for the post's hashtags, caption and note. Not read by the site or the toolbox.",
   "toneSweep": [
     "hashtags.common",
     "post.noteTime",
-    "post.noteReplies"
+    "post.noteReplies",
+    "post.noteResolved"
   ],
   "en": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -89,7 +90,16 @@
     "ownPayoffs.journey": "Home! 🏠",
     "hashtags.common": "#bouncingball #physicssimulation #satisfying #oddlysatisfying #simulation #asmr #satisfyingvideos",
     "post.noteTime": "Post at {time} on {platform}, when your audience is online.",
-    "post.noteReplies": "Reply to comments in the first hour."
+    "post.noteReplies": "Reply to comments in the first hour.",
+    "post.noteResolved": "Resolved ending: it loops – watch the rewatch rate and the sends.",
+    "recipes.pipEscape.keywords": "Gerald the bouncing ball with a face escapes rotating rings – a new struggle every day in this satisfying physics simulation.",
+    "recipes.powerLayers.keywords": "A ball smashes a rainbow stack of layers and hits harder with every bounce – a satisfying layer-breaking simulation.",
+    "recipes.dropSymphony.keywords": "Balls of different sizes fall through a board of pegs and every hit plays a note – a physics symphony.",
+    "recipes.territory.keywords": "Two colours fight for the board in a capture-the-flag physics simulation – pick a side before it starts.",
+    "recipes.squareRace.keywords": "A marble-style square race down a physics track with pegs, bumpers and swaps – recurring racers every episode.",
+    "recipes.mazeRace.keywords": "Coloured balls race through rotating rings with one gap each – which one finds the exit first?",
+    "recipes.fightDuel.postQuestion": "Did you call it – {a} or {b}?",
+    "recipes.fightBracket.keywords": "A ball fight bracket: eight fighters of one genre, seven bouts, one champion – all simulated."
   },
   "pl": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -176,7 +186,16 @@
     "ownPayoffs.journey": "W domu! 🏠",
     "hashtags.common": "#bouncingball #symulacja #fizyka #satysfakcjonujace #oddlysatisfying #asmr #physicssimulation",
     "post.noteTime": "Opublikuj o {time} na {platform}, gdy twoi widzowie są online.",
-    "post.noteReplies": "Odpowiadaj na komentarze w pierwszej godzinie."
+    "post.noteReplies": "Odpowiadaj na komentarze w pierwszej godzinie.",
+    "post.noteResolved": "Zakończenie rozstrzygnięte: klip się zapętla – obserwuj ponowne obejrzenia i udostępnienia.",
+    "recipes.pipEscape.keywords": "Gerald, odbijająca się piłka z buźką, ucieka z obracających się pierścieni – codziennie nowe wyzwanie w satysfakcjonującej symulacji fizyki.",
+    "recipes.powerLayers.keywords": "Piłka rozbija tęczowy stos warstw i z każdym odbiciem uderza mocniej – satysfakcjonująca symulacja przebijania warstw.",
+    "recipes.dropSymphony.keywords": "Piłki różnej wielkości spadają przez planszę z kołkami, a każde uderzenie gra nutę – symfonia fizyki.",
+    "recipes.territory.keywords": "Dwa kolory walczą o planszę w symulacji fizyki typu zdobądź flagę – wybierz stronę, zanim się zacznie.",
+    "recipes.squareRace.keywords": "Wyścig kwadratów w stylu wyścigu kulek po torze z kołkami, odbijaczami i zamianami – ci sami zawodnicy w każdym odcinku.",
+    "recipes.mazeRace.keywords": "Kolorowe piłki ścigają się przez obracające się pierścienie z jedną szczeliną – która pierwsza znajdzie wyjście?",
+    "recipes.fightDuel.postQuestion": "Kogo wybrałeś – {a} czy {b}?",
+    "recipes.fightBracket.keywords": "Drabinka walk kulek: ośmiu wojowników z jednego gatunku, siedem walk, jeden mistrz – wszystko w symulacji."
   },
   "es": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -262,6 +281,12 @@
     "ownPayoffs.journey": "¡En casa! 🏠",
     "hashtags.common": "#bouncingball #simulacion #fisica #satisfactorio #oddlysatisfying #asmr #physicssimulation",
     "post.noteTime": "Publica a las {time} en {platform}, cuando tu público está conectado.",
-    "post.noteReplies": "Responde a los comentarios durante la primera hora."
+    "post.noteReplies": "Responde a los comentarios durante la primera hora.",
+    "post.noteResolved": "Final resuelto: se repite en bucle – mira las reproducciones repetidas y los envíos.",
+    "recipes.pipEscape.keywords": "Gerald, la pelota con cara, escapa de anillos giratorios – un reto nuevo cada día en esta simulación física tan satisfactoria.",
+    "recipes.powerLayers.keywords": "Una pelota rompe una pila arcoíris de capas y golpea más fuerte en cada rebote – una simulación de romper capas muy satisfactoria.",
+    "recipes.dropSymphony.keywords": "Pelotas de distintos tamaños caen por un tablero de clavos y cada golpe toca una nota – una sinfonía física.",
+    "recipes.territory.keywords": "Dos colores luchan por el tablero en una simulación física de capturar la bandera – elige bando antes de que empiece.",
+    "recipes.squareRace.keywords": "Una carrera de cuadrados al estilo de las carreras de canicas por una pista con clavos, rebotadores e intercambios – los mismos corredores en cada episodio."
   }
 }

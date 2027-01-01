@@ -585,6 +585,8 @@ const GLASS_WITH_SERIES_TAGS = [3393907217, 512740862] as const;
 // in the post's hashtags, caption and note alone (the tone-sweep test).
 // --- sourced-guide --- The note's line on replies joined the tone sweep's when it stopped naming a first hour (a week, as Instagram's
 // FAQ says): put back the same way, so the digests stand as they were recorded.
+// --- plain-sentences --- (1.24.1) So did its line on a resolved ending, and the fixture holds the descriptions and the post question that
+// lost their spaced dash: the plain-words test lists those word for word (DESCRIPTIONS, QUESTIONS).
 const TONE_SWEEP_LINES: readonly string[] = (RECORDED_COPY_LINES as unknown as { toneSweep: string[] }).toneSweep;
 /** The copy as it is with the recorded lines put back: all of them (the copy the digests were recorded on), or those named. */
 function recordedCopy(locale: "en" | "pl", only?: readonly string[]): BotCopy {
@@ -750,9 +752,29 @@ describe("the bot's own look", () => {
       "multipliers-board pl": "Wynik końcowy: więcej czy mniej niż 500?",
       "maze-race pl": "Blaze, Wave, Volt czy Moss: kto pierwszy na zewnątrz?",
       "string-battle pl": "Kto wygra: Blaze, Wave, Volt czy Moss?",
+      // (--- plain-sentences --- 1.24.1: a comma where it had that dash)
+      "fight-duel en": "Did you call it, Sasuke or Goku?",
       "ring-escape search": "Escape or not?",
       "power-layers search": "How many hits to break through? Guess.",
     };
+    /** The post's description lines whose spaced dash became a full stop or a comma (docs/COPY-STYLE.md), each by the words round it. */
+    const DESCRIPTIONS: readonly (readonly [string, string])[] = [
+      [" – a new struggle every day", ". A new struggle every day"],
+      [" – codziennie nowe wyzwanie", ". Codziennie nowe wyzwanie"],
+      [" – a satisfying layer-breaking", ". A satisfying layer-breaking"],
+      [" – satysfakcjonująca symulacja", ". Satysfakcjonująca symulacja"],
+      [" – a physics symphony", ". A physics symphony"],
+      [" – symfonia fizyki", ". Symfonia fizyki"],
+      [" – pick a side", ". Pick a side"],
+      [" – wybierz stronę", ". Wybierz stronę"],
+      [" – recurring racers every episode", ". The same racers return every episode"],
+      [" – ci sami zawodnicy", ". Ci sami zawodnicy"],
+      [" – which one finds the exit", ". Which one finds the exit"],
+      [" – która pierwsza znajdzie", ". Która pierwsza znajdzie"],
+      [" – all simulated", ", all simulated"],
+      [" – wszystko w symulacji", ", wszystko w symulacji"],
+    ];
+    const described = (text: string) => DESCRIPTIONS.reduce((line, [was, is]) => line.replace(was, is), text);
     /** The lines drawn at another size than the recorded ones: Polish String Battle's hook in its new words, a step larger (it was 1). */
     const SIZES: Readonly<Record<string, { role: string; size: number }>> = { "string-battle pl": { role: "hook", size: 1.1 } };
     const WORDS = new Set(["hook", "shareUrl", "post", "captionRoles", "reasons", "captions"]);
@@ -791,11 +813,11 @@ describe("the bot's own look", () => {
       // the post: its question as listed or less its emoji, its caption the recorded one with that question and the hook, the rest the same
       const question = QUESTIONS[where] ?? plainOf(then.post.question);
       expect([where, now.post.question]).toEqual([where, question]);
-      expect([where, now.post.caption]).toEqual([where, then.post.caption.replace(then.post.question, question).replace(then.hook, now.hook)]);
+      expect([where, now.post.caption]).toEqual([where, then.post.caption.replace(then.post.question, question).replace(then.hook, now.hook).replace(then.post.keywords, described(then.post.keywords))]);
       // (a cliffhanger's note names the answer to pin: the verdict as drawn, with no full stop after its own mark, "UCIEKŁA!")
       const closed = (text: string) => (/[.!?…]$/u.test(text) ? text : `${text}.`);
       expect([where, now.post.note]).toEqual([where, then.post.note.replace(`${then.payoff.text}.`, closed(now.payoff.text))]);
-      expect([where, { ...now.post, question: "", caption: "", note: "" }]).toEqual([where, { ...then.post, question: "", caption: "", note: "" }]);
+      expect([where, { ...now.post, question: "", caption: "", note: "" }]).toEqual([where, { ...then.post, keywords: described(then.post.keywords), question: "", caption: "", note: "" }]);
       expect([where, wordsOf(now).filter((t) => /\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3/u.test(t))]).toEqual([where, []]);
     };
     const { recipes, searched, day } = planRecipes();
