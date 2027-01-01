@@ -5437,7 +5437,7 @@
     "scopeTip": "Esta pelota: solo la pelota implicada (las dos en un choque; la que rebotó por última vez en pulsos, compases y segundos). Todas: cada pelota. Los valores del mundo (gravedad, giro, hueco…) siempre afectan a toda la escena.",
     "notInMode": "Este modo no usa este valor: aquí la regla se ignora.",
     "triggerNotInMode": "En este modo nada activa este disparador: aquí la regla nunca se aplica.",
-    "formulaExample": "Ejemplo: v * (1 + 0.1 * sin(n / 3)) – v valor, n veces activada, t segundos, b pulsos, r aleatorio 0–1; + − * / ^ ( ), sin cos tan abs sqrt pow min max floor ceil round log exp clamp, pi, e.",
+    "formulaExample": "Ejemplo: v * (1 + 0.1 * sin(n / 3)). Nombres: v valor, n veces activada, t segundos, b pulsos, r aleatorio 0–1. También + − * / ^ ( ), sin cos tan abs sqrt pow min max floor ceil round log exp clamp, pi, e.",
     "formulaError": {
       "empty": "Escribe una fórmula, p. ej. v * 1.05.",
       "tooLong": "La fórmula es demasiado larga (200 caracteres como máximo).",
@@ -5449,7 +5449,7 @@
     },
     "paramOf": "Valor de la regla {n}",
     "triggerOf": "Disparador de la regla {n}",
-    "everyOf": "Cada cuántas – regla {n}",
+    "everyOf": "Cada cuántas (regla {n})",
     "opOf": "Operación de la regla {n}",
     "amountOf": "Cantidad de la regla {n}",
     "amountSliderOf": "Control de cantidad de la regla {n}",
@@ -5470,7 +5470,7 @@
   "Publish": {
     "intro": "Comparte el clip terminado en TikTok, Instagram y YouTube con el menú de compartir o una descarga. Para enviarlo con un clic, conecta tus cuentas a través de un relay o, en YouTube, con tu propio ID de cliente de Google.",
     "guide": "Guía: qué dicen las plataformas, con fuentes",
-    "noClip": "Todavía no hay clip. Graba un vídeo, haz una exportación rápida, un lote o el render del planificador de clips – cada clip terminado aparece aquí – o elige un archivo de vídeo.",
+    "noClip": "Todavía no hay clip. Graba un vídeo o haz una exportación rápida, un lote o el render del planificador de clips. Cada clip terminado aparece aquí. También puedes elegir un archivo de vídeo.",
     "sources": {
       "recording": "Grabación",
       "fast": "Exportación rápida",
@@ -5670,7 +5670,7 @@
     "duelOffNote": "La cámara lenta está desactivada en Pelota y física, así que los cortes del duelo van a velocidad normal.",
     "mpOffNote": "La cámara lenta está desactivada en Pelota y física, así que los multiplicadores no muestran el rótulo Cámara lenta y la partida va a velocidad normal.",
     "bullseyePointer": "Desactiva Cámara lenta en Pelota y física para que cada tiro vaya a velocidad normal.",
-    "finderLimited": "Sin límites: una simulación pesada – solo se probaron {count} semillas, un trozo de cada fotograma a la vez.",
+    "finderLimited": "Sin límites: una simulación pesada. Solo se probaron {count} semillas, un trozo de cada fotograma a la vez.",
     "canvasRealTime": "x[ratio] tiempo real",
     "canvasArenaFull": "Arena llena",
     "canvasBalls": "[count] bolas",
@@ -6230,7 +6230,7 @@
     "canvasDraw": "Empate.",
     "canvasShare": "[pct]% del tablero",
     "canvasTiles": "Casillas",
-    "finderFixed": "Una batalla de Territorio dura siempre exactamente {duration} s – su cuenta atrás – sea cual sea la semilla: la semilla decide quién gana. Cambia la Cuenta atrás en el bloque Territorio para dar con el objetivo, o busca un ganador.",
+    "finderFixed": "Una batalla de Territorio dura siempre exactamente {duration} s, lo que dura su cuenta atrás, sea cual sea la semilla. La semilla decide quién gana. Cambia la Cuenta atrás en el bloque Territorio para dar con el objetivo, o busca un ganador.",
     "fixedRunLength": "Siempre {duration} s: la cuenta atrás; cambia la Cuenta atrás o busca un ganador"
   },
   "SiteRedesign": {
@@ -6946,8 +6946,8 @@
     "canvasBalls": "[count] bolas",
     "canvasMore": "+[count] más",
     "canvasBlocks": "Bloques",
-    "finderFixed": "Una batalla de robo dura siempre exactamente {duration} s – su duración – sea cual sea la semilla: la semilla decide quién gana. Cambia la Duración en el bloque Conquista de terreno para dar con el objetivo, o busca un ganador.",
-    "fixedRunLength": "Siempre {duration} s – la duración; cámbiala o busca un ganador",
+    "finderFixed": "Una batalla de robo dura siempre exactamente {duration} s, su duración fijada, sea cual sea la semilla. La semilla decide quién gana. Cambia la Duración en el bloque Conquista de terreno para dar con el objetivo, o busca un ganador.",
+    "fixedRunLength": "Siempre {duration} s, la duración. Cámbiala o busca un ganador.",
     "pyramidTitle": "una pirámide, bloque a bloque",
     "pyramidSubtitle": "cada bola que golpea una columna le arranca el bloque de arriba / cada octavo bloque arrancado añade otra bola",
     "pyramidCounter": "{count, plural, one {{count} bloque} other {{count} bloques}}"
@@ -7137,7 +7137,7 @@
     "beatMachineStairs": "{count} peldaños. {count} notas. una frase",
     "beatMachineStairsFact": "Cada salto es el mismo arco y dura exactamente un pulso: la gravedad y la velocidad de salida se calculan a partir del tempo, la caída de un peldaño y la altura del arco. Tras el último peldaño, la bola vuelve arriba por la pista y aterriza en el primer peldaño justo cuando empieza la siguiente frase.",
     "funnelSpin": "mira cómo el anillo de {count} acelera al caer",
-    "funnelSpinFact": "Una canica que rueda por un embudo conserva casi todo su giro mientras el rozamiento le quita energía y la deja bajar. El mismo giro en un círculo más cerrado es una vuelta más rápida – por eso una patinadora gira más deprisa al recoger los brazos – así que cada anillo da vueltas unas once veces más rápido abajo que en el borde.",
+    "funnelSpinFact": "Una canica que rueda por un embudo conserva casi todo su giro mientras el rozamiento le quita energía y la deja bajar. El mismo giro en un círculo más cerrado es una vuelta más rápida. Por eso una patinadora gira más deprisa al recoger los brazos. Aquí cada anillo da vueltas unas once veces más rápido abajo que en el borde.",
     "brickRebuild": "rompimos el logo: {count} ladrillos, y luego volvimos a poner cada uno en su sitio",
     "brickRebuildFact": "Uno de cada cuatro ladrillos rotos añade otra bola, así que la ronda empieza despacio y se vuelve exponencial: un puñado de bolas se convierte en cientos, los últimos ladrillos de las esquinas son los que más aguantan y luego la imagen se recompone color a color.",
     "brickRebuildCapsules": "de {count} bolas a cientos",
