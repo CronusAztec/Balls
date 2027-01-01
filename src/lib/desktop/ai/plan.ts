@@ -1,4 +1,4 @@
-import { HASHTAG_ASK, LIMITS, hashtagsToPost } from "@/lib/publish/platforms";
+import { HASHTAG_ASK, LIMITS } from "@/lib/publish/platforms";
 import type { AgentTask } from "./agent";
 import type { JsonSchema } from "./jsonSchema";
 import { HASHTAG_MAX_CHARS, fitText, normaliseHashtags } from "./normalise";
