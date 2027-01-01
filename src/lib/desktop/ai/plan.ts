@@ -1,4 +1,4 @@
-import { HASHTAG_ASK, LIMITS } from "@/lib/publish/platforms";
+import { HASHTAG_ASK, LIMITS, hashtagsUnder } from "@/lib/publish/platforms";
 import type { AgentTask } from "./agent";
 import type { JsonSchema } from "./jsonSchema";
 import { HASHTAG_MAX_CHARS, fitText, normaliseHashtags } from "./normalise";
@@ -129,7 +129,7 @@ export function platformGuidance(platform: string): string {
     case "youtube":
       return `YouTube Shorts: a searchable title (2–${LIMITS.youtube.title} characters) and a description with keywords and #Shorts.`;
     default:
-      return `${platform}: a short caption with a question and 2–4 hashtags.`;
+      return `${platform}: a short caption with a question and ${HASHTAG_ASK}.`;
   }
 }
 
@@ -199,8 +199,11 @@ export function checkPlanResult(result: PlanResult, options: PlanOptions): strin
   return errors;
 }
 
-/** Obvious slips fixed before the checks: trimmed texts, hashtags with "#", "now" spelt loosely. */
-export function normalisePlanResult(result: unknown): unknown {
+/**
+ * Obvious slips fixed before the checks: trimmed texts, hashtags with "#", "now" spelt loosely. --- post-kit --- On a TikTok or
+ * Instagram channel (`channels`: their platforms) a text and its hashtags keep to five, whatever the model wrote.
+ */
+export function normalisePlanResult(result: unknown, channels: readonly Pick<PostizChannel, "id" | "platform">[] = []): unknown {
   if (!result || typeof result !== "object" || Array.isArray(result)) return result;
   const r = result as Record<string, unknown>;
   if (!Array.isArray(r.proposals)) return result;
@@ -217,6 +220,8 @@ export function normalisePlanResult(result: unknown): unknown {
           if ("text" in ch) ch.text = fitText(ch.text, PLAN_TEXT_MAX);
           if ("title" in ch) ch.title = fitText(ch.title, LIMITS.youtube.title);
           if ("hashtags" in ch) ch.hashtags = normaliseHashtags(ch.hashtags);
+          const channel = channels.find((x) => x.id === ch.integrationId);
+          if (channel && Array.isArray(ch.hashtags)) ch.hashtags = hashtagsUnder(familyOf(channel.platform), typeof ch.text === "string" ? ch.text : "", ch.hashtags as string[]); // --- post-kit ---
           return ch;
         });
       return p;
@@ -261,7 +266,7 @@ export function planTask(options: PlanOptions): AgentTask<PlanResult> {
     ),
     finalHint: `{"proposals":[{"clipId":"<a listed clip id>","channels":[{"integrationId":"<a listed channel id>","text":"<caption>","title":"<YouTube only>","hashtags":["#…"]}],"when":"now" or "<ISO UTC time>","reason":"<one sentence>"}]} – at most ${options.perDay} proposal(s)`,
     checkFinal: (result) => checkPlanResult(result, { ...options, clips }),
-    normaliseFinal: normalisePlanResult,
+    normaliseFinal: (result) => normalisePlanResult(result, options.channels),
     maxSteps: 4,
     temperature: 0.6,
     maxTokens: 1500,

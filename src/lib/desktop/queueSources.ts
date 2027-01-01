@@ -4,6 +4,8 @@ import { RECIPES, type BotPlatform } from "@/lib/bot/playbook";
 // --- insights --- a clip's genes from its source (the main process only sanitises them: it never loads these modules)
 import { bucketKept, genesFromPlan, genesFromSettings, genesOfCut, sanitizeGenes, type ClipGenes, type GeneSource, type GenesMeta } from "@/lib/insights/genes";
 import { drawsClipQuestion } from "@/lib/clipQuestion"; // --- question-gene ---
+import { captionWords } from "@/lib/bot/output"; // --- post-kit ---
+import { hashtagsToPost } from "@/lib/publish/platforms"; // --- post-kit ---
 import { drawnHookOf, scoreRecipeFor } from "@/lib/insights/score"; // --- insights --- (review fix) the hook a clip draws, the recipe that plays it
 import { SONGS } from "@/lib/audio/songs"; // --- insights --- (review fix) the melodies a re-render can select again
 import { blueprintGameOf, blueprintSettingsOf } from "@/lib/physics/modes/blueprint"; // --- insights --- (Mode Lab's game through the mode, never lib/blueprint itself)
@@ -150,14 +152,15 @@ export function rerenderSource(item: Pick<LibraryItem, "fileName" | "meta">, set
   return { name: item.fileName.replace(/\.[^.]+$/, ""), source: { kind: "link", link: meta.link }, settings, seed, meta: { title: meta.title, platform: meta.platform, ...copy, link: meta.link, genes }, cut: isCutJob(meta.queueJobId) ? null : (meta.cut ?? null) };
 }
 
-/** A clip of the viral bot's plan. */
+/** A clip of the viral bot's plan. --- post-kit --- Its words once (the planner's caption asks the question already) and the hashtags its platform takes beside them. */
 export function planSource(plan: ClipPlan): BatchClipSource {
+  const copy = { hook: plan.hook, caption: captionWords(plan), hashtags: hashtagsToPost(plan.platform, plan.post.hashtags) };
   return {
     name: plan.id,
     source: { kind: "plan", planId: plan.id, recipe: plan.recipe, melodyId: plan.melodyId },
     settings: plan.settings,
     seed: plan.seed,
-    meta: { title: plan.hook, platform: plan.platform, hook: plan.hook, caption: [plan.post.caption, plan.post.question].filter(Boolean).join("\n\n"), hashtags: plan.post.hashtags, link: plan.shareUrl, genes: genesFromPlan(plan, plan, { source: "plan", recipe: recipeOf(plan) }) /* --- insights --- */ },
+    meta: { title: plan.hook, platform: plan.platform, ...copy, link: plan.shareUrl, genes: genesFromPlan(plan, plan, { source: "plan", recipe: recipeOf(plan), copy }) /* --- insights --- */ },
   };
 }
 

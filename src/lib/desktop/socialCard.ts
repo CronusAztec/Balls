@@ -180,7 +180,7 @@ export function utf8Bytes(text: string): number {
 
 /** The clip's default text for a channel: its caption and hashtags, cut to the platform's limit. */
 export function defaultTextFor(meta: Pick<LibraryMeta, "caption" | "hashtags" | "title">, platform: string): string {
-  const text = postText(meta);
+  const text = postText(meta, familyOf(platform)); // --- post-kit --- (the channel's platform, not the clip's)
   const limit = captionLimitOf(platform);
   if (limit === null || text.length <= limit) return text;
   return text.slice(0, limit).replace(/\s+\S*$/, "");

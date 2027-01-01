@@ -1000,11 +1000,13 @@ function checkReply(s: PanelState, role: CrewRole, c: PanelClip | null, raw: unk
   if (role === "researcher") value = normaliseResearch(value, s.digest?.sources.map((x) => x.id) ?? []);
   if (role === "producer") {
     const drawn: Record<string, string> = {};
+    const platforms: Record<string, string> = {}; // --- post-kit ---
     for (const k of s.picked?.keeps ?? []) {
       const x = clipOf(s, k.id)!;
       drawn[k.id] = drawnHookText(x.clip) || x.clip.hook || k.id;
+      platforms[k.id] = x.clip.platform;
     }
-    value = normaliseProducer(value, drawn);
+    value = normaliseProducer(value, drawn, platforms);
   }
   const errors = validateJson(brief.final, value);
   if (errors.length) return { value, errors };

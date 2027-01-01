@@ -19,12 +19,16 @@ import { PublishController, sendPlan } from "@/lib/publish/controller";
 import { defaultDraft } from "@/lib/publish/copy";
 import { coverFileName, coverPicture, coverSecOf, cutMarks, type CoverDeps } from "@/lib/publish/cover";
 import { postNotes, tiktokMarkNote, POST_NOTES } from "@/lib/publish/notes";
-import { HASHTAG_ASK, LIMITS, POST_RULES, PUBLISH_PLATFORMS, hashtagsToPost } from "@/lib/publish/platforms";
+import { HASHTAG_ASK, LIMITS, POST_RULES, PUBLISH_PLATFORMS, hashtagsToPost, hashtagsUnder } from "@/lib/publish/platforms";
 import type { FetchLike } from "@/lib/publish/youtube";
 import { startSettings } from "@/lib/studioLooks";
-import { ROLE_SPECS } from "@/lib/crew/roles";
+import { ROLE_SPECS, normaliseProducer } from "@/lib/crew/roles";
 import { normaliseCopyResult, normaliseMakeVideosResult } from "@/lib/desktop/ai/normalise";
-import { planTask, platformGuidance } from "@/lib/desktop/ai/plan";
+import { normalisePlanResult, planTask, platformGuidance, type PlanResult } from "@/lib/desktop/ai/plan";
+import { planSource } from "@/lib/desktop/queueSources";
+import { postText } from "@/lib/desktop/publish";
+import { defaultTextFor, hashtagCount } from "@/lib/desktop/socialCard";
+import { toQueueProposals } from "@/lib/desktop/autopilot";
 import { PlanStore, copyTask, makeVideosTask, type StudioPorts } from "@/lib/desktop/ai/studio";
 import { defaultSettings } from "@/lib/settings";
 
@@ -145,6 +149,8 @@ describe("hashtags within five", () => {
       plan: planTask({ clips: [], outcomes: [], channels: [], perDay: 1, now: 0, quietFrom: "22:00", quietTo: "07:00", language: "en" } as unknown as Parameters<typeof planTask>[0]).system,
       tiktok: platformGuidance("tiktok"),
       instagram: platformGuidance("instagram"),
+      facebook: platformGuidance("facebook"),
+      planOfAll: planTask({ clips: [], outcomes: [], channels: [{ id: "a", platform: "facebook", name: "F", disabled: false }], perDay: 1, now: 0, quietFrom: "22:00", quietTo: "07:00", language: "en" } as unknown as Parameters<typeof planTask>[0]).system.replace(HASHTAG_ASK, ""),
     };
     for (const [name, text] of Object.entries(prompts)) {
       // every count of hashtags a prompt states, in either dash: one, and the same one
@@ -158,6 +164,47 @@ describe("hashtags within five", () => {
     expect(copied.items.map((i) => i.hashtags.length)).toEqual([5, 5, 10]);
     const made = normaliseMakeVideosResult({ clips: [{ planId: "p", name: "n", ...item("reels") }], summary: "" }, []) as { clips: { hashtags: string[] }[] };
     expect(made.clips[0].hashtags).toEqual(ten.slice(0, 5));
+    // the crew's producer
+    const words = normaliseProducer({ clips: [{ planId: "r", ...item("reels") }, { planId: "s", ...item("shorts") }], summary: "" }, { r: "h", s: "h" }, { r: "reels", s: "shorts" }) as { clips: { hashtags: string[] }[] };
+    expect(words.clips.map((c) => c.hashtags.length)).toEqual([5, 10]);
+    expect(read("src/lib/crew/panel.ts")).toContain("normaliseProducer(value, drawn, platforms)");
+  });
+
+  it("keeps an auto-posting plan to it, with the hashtags its text holds already", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `#tag${i}`);
+    const channels = [["tt", "tiktok"], ["ig", "instagram-standalone"], ["yt", "youtube"]].map(([id, platform]) => ({ id, platform, name: id, disabled: false })) as unknown as Parameters<typeof planTask>[0]["channels"];
+    const task = planTask({ clips: [], outcomes: [], channels, perDay: 1, now: 0, quietFrom: "22:00", quietTo: "07:00", language: "en" } as unknown as Parameters<typeof planTask>[0]);
+    const answer = (text: string) => ({ proposals: [{ clipId: "c", when: "now", reason: "r", channels: channels.map((c) => ({ integrationId: c.id, text, hashtags: ten })) }] });
+    const counts = (text: string) => toQueueProposals((task.normaliseFinal!(answer(text)) as PlanResult).proposals, channels)[0].channels.map((c) => hashtagCount(c.text));
+    expect(counts("Which one?")).toEqual([5, 5, 10]);
+    expect(counts("Which one? #Tag1 #other")).toEqual([5, 5, 11]);
+    // (a channel it does not know keeps the list)
+    expect((normalisePlanResult(answer("x")) as PlanResult).proposals[0].channels[0].hashtags).toHaveLength(10);
+    expect(hashtagsUnder("tiktok", "#a #b #c #d #e #f", ["#g"])).toEqual([]);
+    expect(hashtagsUnder("reels", "see #ballescape", ["#ball", "#ballescape", "#x"])).toEqual(["#ball", "#x"]);
+  });
+
+  it("writes a bot clip's post once into the app's Library and the posting card: one question, one list of hashtags", () => {
+    for (const platform of ["tiktok", "reels", "shorts"] as const)
+      for (const ending of ["resolved", "cliffhanger"] as const) {
+        const plan = planTemplate("get-out-classic-gerald", 7, platform, { copy: en.ViralBot, locale: "en", ending, search: false });
+        const meta = planSource(plan).meta!;
+        expect(meta.caption).not.toContain("#");
+        expect(meta.genes!.hashtagCount).toBe(meta.hashtags!.length);
+        expect(postText(meta as never), platform).toBe(captionToPaste(plan)); // (what the caption file holds)
+        // the same clip saved by an older app: the list and the question stood twice
+        const old = { ...meta, caption: `${plan.post.caption}\n\n${plan.post.question}`, hashtags: plan.post.hashtags };
+        for (const m of [meta, old] as unknown as Parameters<typeof defaultTextFor>[0][]) {
+          for (const channel of ["tiktok", "instagram", "instagram-standalone", "youtube"]) {
+            const text = defaultTextFor(m, channel);
+            expect(text.split(plan.post.question), channel).toHaveLength(2);
+            expect(hashtagCount(text), channel).toBe(channel === "youtube" ? m.hashtags.length : 5);
+          }
+          expect(postText(m)).toBe(captionToPaste(plan));
+        }
+      }
+    // a caption with words of its own after the list keeps them
+    expect(postText({ title: "T", caption: "A\n\n#a #b\n\nB", hashtags: ["#a", "#b"] })).toBe("A\n\nB\n\n#a #b");
   });
 });
 

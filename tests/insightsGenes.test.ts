@@ -143,7 +143,7 @@ describe("the genes' closed lists", () => {
 describe("genes from a plan, an AI clip, a link and the page's seed", () => {
   it("gives a bot plan's clip its recipe, family, ending, bucket, score and the nine checklist values", () => {
     const genes = planSource(plan).meta!.genes!;
-    expect(genes).toMatchObject({ v: 1, source: "plan", recipe: "pip-escape", family: plan.family, mode: plan.mode, ending: plan.ending, bucket: plan.bucket, episode: plan.episode, planScore: plan.score, hookKey: "recipes.pipEscape", melody: plan.melodyId, hashtagCount: plan.post.hashtags.length, cut: null, features: null, tiktokPrivacy: null });
+    expect(genes).toMatchObject({ v: 1, source: "plan", recipe: "pip-escape", family: plan.family, mode: plan.mode, ending: plan.ending, bucket: plan.bucket, episode: plan.episode, planScore: plan.score, hookKey: "recipes.pipEscape", melody: plan.melodyId, hashtagCount: 5 /* --- post-kit --- (the clip's own copy: as many as TikTok takes) */, cut: null, features: null, tiktokPrivacy: null });
     expect(genes.durationSec).toBeCloseTo(plan.timing.clipSec, 2);
     expect(Object.keys(genes.checklist ?? {})).toEqual([...GENE_CHECKLIST]);
     for (const reason of plan.reasons) expect(genes.checklist?.[reason.id]).toBeCloseTo(reason.points / reason.max, 3);
@@ -619,7 +619,7 @@ describe("the TikTok audience at approval", () => {
   // --- insights --- (review fix) the copy genes of the text the card approved, not of the clip's caption at render time
   it("counts the hashtags and the question of the text approved: the TikTok channel's, else the first channel's", () => {
     const genes = planSource(plan).meta!.genes!;
-    expect(genes.hashtagCount).toBe(plan.post.hashtags.length);
+    expect(genes.hashtagCount).toBe(planSource(plan).meta!.hashtags!.length); // --- post-kit --- (the five its copy has)
     // the autopilot's own words for TikTok (its planner's text and hashtags), a YouTube description beside them
     const approved = genesAtApproval(genes, [channel("youtube", { __type: "youtube" }, "Pip vs the rings? #a #b #c"), channel("tiktok", { __type: "tiktok", privacy_level: "PUBLIC_TO_EVERYONE" }, "Ring 3 was close.\n\n#physics #satisfying")]);
     expect(approved).toMatchObject({ hashtagCount: 2, captionQuestion: false, tiktokPrivacy: "public", hookKey: genes.hookKey, recipe: genes.recipe, planScore: genes.planScore });

@@ -70,6 +70,13 @@ export const HASHTAG_ASK = `3-${POST_RULES.hashtags} hashtags`;
 export function hashtagsToPost(platform: string, tags: readonly string[]): string[] {
   return FEW_HASHTAG_PLATFORMS.includes((platform === "reels" ? "instagram" : platform) as PublishPlatform) ? tags.slice(0, POST_RULES.hashtags) : [...tags];
 }
+
+/** The hashtags that go under a text: the ones it does not hold yet, as many as the platform still takes with those it does. */
+export function hashtagsUnder(platform: string, text: string, tags: readonly string[]): string[] {
+  const held = (text.match(/(?<!\S)#[^\s#]+/g) ?? []).map((tag) => tag.toLowerCase());
+  const open = tags.filter((tag) => !held.includes(tag.toLowerCase()));
+  return hashtagsToPost(platform, [...held, ...open]).slice(held.length);
+}
 // --- end post-kit ---
 
 /** The pages the quick share opens on a desktop, where the clip is uploaded by hand. */

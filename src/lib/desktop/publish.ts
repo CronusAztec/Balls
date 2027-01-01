@@ -1,3 +1,4 @@
+import { hashtagsUnder } from "@/lib/publish/platforms"; // --- post-kit ---
 import type { LibraryItem } from "./contract";
 
 /*
@@ -63,9 +64,23 @@ export function onPublishTargetsChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The post text of a clip: its caption and hashtags (what "Copy post text" copies). */
-export function postText(meta: Pick<LibraryItem["meta"], "caption" | "hashtags" | "title">): string {
-  const caption = meta.caption?.trim() || meta.title;
-  const tags = meta.hashtags.filter(Boolean).join(" ");
+/**
+ * The post text of a clip: its caption and hashtags (what "Copy post text" copies). --- post-kit --- As many hashtags as
+ * `platform` takes (the one the clip was made for, when none is named), and none twice: a bot clip saved before 1.24.1 has its
+ * whole list and its question in its caption too.
+ */
+export function postText(meta: Pick<LibraryItem["meta"], "caption" | "hashtags" | "title"> & { platform?: string | null }, platform: string | null = meta.platform ?? null): string {
+  const list = meta.hashtags.filter(Boolean);
+  const caption = wordsBeside(meta.caption?.trim() || meta.title, list.join(" "));
+  const tags = hashtagsUnder(platform ?? "", caption, list).join(" ");
   return tags ? `${caption}\n\n${tags}` : caption;
+}
+
+/** A caption without the hashtag list in it, and without the words after the list when they stand before it too. */
+function wordsBeside(caption: string, list: string): string {
+  const at = list ? caption.indexOf(`\n\n${list}`) : -1;
+  if (at < 0) return caption;
+  const head = caption.slice(0, at).trim();
+  const rest = caption.slice(at + 2 + list.length).trim();
+  return !rest || head.includes(rest) ? head : `${head}\n\n${rest}`;
 }

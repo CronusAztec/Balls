@@ -281,7 +281,7 @@ describe("queue sources", async () => {
     expect(page).toMatchObject({ name: "glass-42", seed: 42, source: { kind: "seed" } });
     const bot = planSource(plan);
     expect(bot).toMatchObject({ name: plan.id, seed: plan.seed, source: { kind: "plan", recipe: plan.recipe }, meta: { platform: "tiktok", hook: plan.hook, link: plan.shareUrl } });
-    expect(bot.meta?.hashtags).toEqual(plan.post.hashtags);
+    expect(bot.meta?.hashtags).toEqual(plan.post.hashtags.slice(0, 5)); // --- post-kit --- (as many as TikTok takes)
     const ai = aiClipSource({ planId: plan.id, name: "Pip Monday", title: "Pip!", hook: "Day 1", caption: "Will Pip make it?", hashtags: ["#pip", "#physics", "#asmr"], platform: "shorts" }, plan);
     expect(ai).toMatchObject({ name: "Pip Monday", settings: plan.settings, seed: plan.seed, meta: { platform: "shorts", caption: "Will Pip make it?" } });
     const specs = expandBatch([ai], { resolutions: ["1080x1920"], fps: [60], codecs: ["h264"], presets: [presetForPlatform("shorts")] });
