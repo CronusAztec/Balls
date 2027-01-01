@@ -23,8 +23,8 @@
           "kind": "fixed",
           "text": {
             "en": "A recording that its Clip Length ends before the run is over now says so on its result, as a fast export does.",
-            "pl": "Nagranie, które kończy się przed końcem przebiegu, mówi o tym teraz w swoim wyniku, tak jak szybki eksport.",
-            "es": "Una grabación que termina antes que la partida lo dice ahora en su resultado, igual que una exportación rápida."
+            "pl": "Gdy Długość klipu kończy nagranie przed końcem przebiegu, jego wynik teraz o tym mówi, tak jak przy szybkim eksporcie.",
+            "es": "Cuando la Duración del clip corta una grabación antes de que acabe la partida, su resultado lo dice ahora, igual que en una exportación rápida."
           }
         },
         {
