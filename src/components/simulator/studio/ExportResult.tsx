@@ -39,8 +39,8 @@ import { StageModeContext, stepToMode } from "./StageStrip";
  * (solid once the run is over, when no other button in view is: `lead`) and the other ways on as text links. It takes the run
  * end's place there, as it takes the dock's on a phone, and gives it back once closed. Below 1024 px it is the one row it was.
  * --- check-on-result --- A fast export that stopped before its run's end says so in one line, with a link to Clip check
- * (lib/insights/clipCheck.ts clipCutsRun: a fact about the file, never a fault, and nothing is held back for it). Any other clip
- * has no such line. On a phone's row the line stands in the file name's place, underlined as what a press opens, and the tap that
+ * (lib/insights/clipCheck.ts clipCutsRun: a fact about the file, never a fault, and nothing is held back for it). --- recording-cut ---
+ * So does a recording its Clip Length ended before the run did. One the visitor stopped, a whole-loop cut and a race have no such line. On a phone's row the line stands in the file name's place, underlined as what a press opens, and the tap that
  * shows the done line whole shows the name and the link too. A folded row keeps its links in the Tab order: the focus on one opens
  * the row (it was a tap alone, and neither link could be reached from the keyboard).
  * --- second-opening --- A fast export whose picture opens with a question offers Same run, other opening: the same run exported once
@@ -74,7 +74,7 @@ export interface ExportResultState {
   speeds?: readonly number[];
   /** (1.21.1) The run-end card's Export this run made it: a press from the keyboard goes on to the result (below). */
   runEnd?: boolean;
-  /** --- check-on-result --- The clip stopped before its run ended (absent: it did not, or it is not known, a recording). */
+  /** --- check-on-result --- The clip stopped before its run ended (absent: it did not, or nobody asked: a recording the visitor stopped, a race). */
   cut?: boolean;
   /** --- second-opening --- What a fast export needs to render the same run again: the length asked for and its race's key. */
   run?: OpeningRun;
@@ -93,7 +93,7 @@ export interface OpeningRun {
 
 export type ExportResultAction =
   | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean; runEnd?: boolean; cut?: boolean; run?: OpeningRun; opening?: string /* --- second-opening --- */ }
-  | { type: "recording"; blob: Blob; seed: number | null; linkKey: string; speeds?: readonly number[] }
+  | { type: "recording"; blob: Blob; seed: number | null; linkKey: string; speeds?: readonly number[]; cut?: boolean /* --- recording-cut --- */ }
   /** A new clip is being made (a fast export, a recording, a batch's job): the last one's result goes. */
   | { type: "start" }
   /** --- export-result --- (S2 review) A run begins (Start, Restart Simulation, New run, a mode picked and played): the result goes. */
@@ -113,7 +113,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
       return { source: "fast", name: `${action.opening ? OPENING_BASE_NAME : EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, ...(action.runEnd ? { runEnd: true } : {}), ...(action.cut ? { cut: true } : {}) /* --- check-on-result --- */, ...(action.run ? { run: action.run } : {}), ...(action.opening ? { opening: action.opening } : {}) /* --- second-opening --- */, blob: action.blob };
     case "recording": {
       const extension = recordingExtension(action.blob.type); // (the recorder's own download name: never .mp4 for VP9 in MP4)
-      return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, ...(action.speeds?.some((speed) => speed !== 1) ? { speeds: action.speeds } : {}), blob: action.blob };
+      return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, ...(action.speeds?.some((speed) => speed !== 1) ? { speeds: action.speeds } : {}), ...(action.cut ? { cut: true } : {}) /* --- recording-cut --- */, blob: action.blob };
     }
     case "ended":
       return state && state.seed === action.seed && state.linkKey === action.linkKey ? state : null;

@@ -3055,9 +3055,15 @@ export default function Simulator() {
     else if (!clipSpeedsRef.current.includes(simSpeed)) clipSpeedsRef.current = [...clipSpeedsRef.current, simSpeed];
   }, [isRecording, simSpeed]);
 
+  // --- clip-check --- what this page plays a run with beside its settings: its world, song, melody, On beat and Picture Paint's picture
+  const clipCheckPageOf = useCallback(
+    (engine: PhysicsEngine): ClipCheckPage => ({ physicsConfig: { ...engine.config }, rhythmBeat: rhythmBeatRef.current, melody: audioRef.current?.getCustomNotes() ?? [], onBeat: videoBeatsRef.current.onBeatConfig, paintPicture: !!paintPicture }),
+    [paintPicture],
+  );
   // --- record-tap --- (round three S3.3) `quietIfEmpty`: the recording ends because the page takes other settings (a mode change,
   // a preset, Reset All, an Undo across modes); a clip with nothing in it is then dropped without a word
-  const stopRecordingAndDownload = useCallback(async (quietIfEmpty = false) => {
+  // --- recording-cut --- `cut`: its own timer ended it before the run did, and its result says so (onClipEnd below asks the engine)
+  const stopRecordingAndDownload = useCallback(async (quietIfEmpty = false, cut = false) => {
     wholeLoopCutRef.current = null; // --- loop-foundation ---
     if (recordTimerRef.current) {
       clearTimeout(recordTimerRef.current);
@@ -3074,6 +3080,7 @@ export default function Simulator() {
       // finder as its find lands, for a run no frame has noted yet (a find in the frame the recording or a changed look began in)
       const made = clipRunOf(clipRunRef.current, readClipRun(), engineRef.current?.getElapsedMs() ?? 0);
       clipRunRef.current = null;
+      const cutShort = cut && made.seed === readClipRun().seed; // --- recording-cut --- (a run a Find put on the stage meanwhile is not the clip's)
       const speeds = clipSpeedsRef.current; // --- export-result --- (1.21.1)
       const blob = await recorder.stopRecording();
       // --- record-tap --- a clip of 0 bytes is never downloaded, counted or offered: after a Stop or at the clip's end the page says
@@ -3083,7 +3090,7 @@ export default function Simulator() {
       if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
       if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
       if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */, words: madeClipWords(made, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, ...made.kit, watermarked: recorder.isWatermarked() /* --- post-kit --- */, verdictSec: recorder.verdictAt() }); // --- social-publish ---
-      if (clip) setExportResult((last) => exportResultReducer(last, { speeds, type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
+      if (clip) setExportResult((last) => exportResultReducer(last, { speeds, cut: cutShort /* --- recording-cut --- */, type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
     }
     setIsRecording(false);
   }, [readClipRun]);
@@ -3239,11 +3246,14 @@ export default function Simulator() {
         recordTimerRef.current = setTimeout(onClipEnd, extra);
         return;
       }
-      void stopRecordingAndDownload();
+      // --- recording-cut --- the clip stops here and its run goes on. Not said of a whole-loop cut, nor of a race (this engine is one arena)
+      const look = themeLookRef.current;
+      const engine = engineRef.current;
+      void stopRecordingAndDownload(false, !cut && look.arenaCount < 2 && !!engine && clipCutsRun(look, clipCheckPageOf(engine), engine));
     };
     recordTimerRef.current = setTimeout(onClipEnd, 1000 * settings.recordingDuration);
     if (stopAsked) void stopRecordingAndDownload(); // --- record-tap --- (in the same task as the start's end: no Stop is dropped)
-  }, [isRecording, isStarted, isPaused /* --- record-tap --- (S4.1) */, finished, recordingSupported, settings, start, stopRecordingAndDownload, restartRun, loopHudFrameOf]);
+  }, [isRecording, isStarted, isPaused /* --- record-tap --- (S4.1) */, finished, recordingSupported, settings, start, stopRecordingAndDownload, restartRun, loopHudFrameOf, clipCheckPageOf /* --- recording-cut --- */]);
 
   // Stop the recording shortly after the run finishes.
   useEffect(() => {
@@ -3338,11 +3348,6 @@ export default function Simulator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isStarted, finished]);
   const exportResultLinked = useMemo(() => exportResult !== null && settingsToSearchParams(settings).toString() === exportResult.linkKey, [exportResult, settings]);
-  // --- clip-check --- what this page plays a run with beside its settings: its world, song, melody, On beat and Picture Paint's picture
-  const clipCheckPageOf = useCallback(
-    (engine: PhysicsEngine): ClipCheckPage => ({ physicsConfig: { ...engine.config }, rhythmBeat: rhythmBeatRef.current, melody: audioRef.current?.getCustomNotes() ?? [], onBeat: videoBeatsRef.current.onBeatConfig, paintPicture: !!paintPicture }),
-    [paintPicture],
-  );
   // --- whole-run-export --- (round four S2.3) `untilSec`: the length of the finished run the run-end card's Export this run
   // renders (only that caller passes it): the file lasts the whole run (lib/runLink.ts exportSecondsOf), never less than the
   // Clip Length. The bar's button hands its click event here and the batch nothing: both keep the Clip Length.

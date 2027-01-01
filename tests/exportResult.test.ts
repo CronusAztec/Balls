@@ -68,6 +68,19 @@ describe("the export result", () => {
     expect(page).toContain("cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine)");
   });
 
+  // --- recording-cut ---
+  it("marks a recording its Clip Length ended before the run, and only from its own timer", () => {
+    const recorded = (cut?: boolean) => exportResultReducer(null, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: 3, linkKey: "k", cut });
+    expect(recorded(true)?.cut).toBe(true);
+    for (const other of [recorded(false), recorded()]) expect(other && "cut" in other).toBe(false);
+    const page = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
+    // the timer's last branch asks the engine, but for a whole-loop cut and a race; every other stop hands nothing over
+    const end = page.slice(page.indexOf("const onClipEnd = () => {"), page.indexOf("recordTimerRef.current = setTimeout(onClipEnd, 1000 * settings.recordingDuration)"));
+    expect(end).toContain("stopRecordingAndDownload(false, !cut && look.arenaCount < 2 && !!engine && clipCutsRun(look, clipCheckPageOf(engine), engine))");
+    expect(page.match(/stopRecordingAndDownload\((?:true|false), /g)).toHaveLength(1);
+    expect(page).toContain("const cutShort = cut && made.seed === readClipRun().seed;");
+  });
+
   it("replaces the last result with the next clip's", () => {
     const fast = exportResultReducer(null, fastClip());
     const recording = exportResultReducer(fast, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: 3, linkKey: "k" });

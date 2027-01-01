@@ -148,8 +148,8 @@ export interface ExportedRun {
 }
 
 /**
- * Whether a fast export stopped before its run's end, as its result says it (studio/ExportResult.tsx). Read off the export's own
- * engine, so nothing is played a second time. False for a run whose end is in the file, for a loop, for a run that can never
+ * Whether a clip stopped before its run's end, as its result says it (studio/ExportResult.tsx). Read off the engine that played it (a
+ * fast export's own; the stage's as a recording's timer ends it), so nothing is played a second time. False for a run whose end is in the file, for a loop, for a run that can never
  * end, and for one that ends with its clip whatever the length (Bouncing Orbs, a Capture the Flag game's time limit).
  */
 export function clipCutsRun(settings: SimulatorSettings, page: ClipCheckPage, run: ExportedRun): boolean {
