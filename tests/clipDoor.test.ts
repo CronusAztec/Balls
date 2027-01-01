@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOUSE_LOOK_FIELDS, clipAtDoor, doorLook, planAtDoor, startAtDoor } from "@/lib/bot/clipDoor";
+import { HOUSE_LOOK_FIELDS, clipAtDoor, doorLook, isPlannerLook, planAtDoor, startAtDoor } from "@/lib/bot/clipDoor";
 import { drain, endHoldsSec, planTemplateSteps, type ClipPlan } from "@/lib/bot/planner";
 import { readyTemplates, templatePlayOf } from "@/lib/bot/templates";
 import { clipFindTarget, pageFindSec } from "@/lib/clipPacing";
@@ -167,6 +167,42 @@ describe("a clip on a page whose visitor chose a look", () => {
     expect(plain.captions).toEqual(plan.settings.captions);
   });
 });
+
+// --- planned-link-look ---
+describe("a clip made after an old planned link was opened", () => {
+  const opened = (plan: ClipPlan) => settingsFromSearchParams(new URL(plan.shareUrl).searchParams);
+
+  it("is in the house look, as on a fresh visit, whichever of the planner's looks the link has", () => {
+    const next = planOf("who-wins-ctf");
+    const fresh = clipAtDoor(next);
+    for (const id of ["get-out-classic", "fill-grow", "smash-target"]) {
+      const plan = planOf(id);
+      const page = { settings: opened(plan) };
+      expect([page.settings.themeId, isPlannerLook(page.settings)], id).toEqual(["neon", true]);
+      expect(doorLook(page), id).toBe("house");
+      expect(clipAtDoor(next, page), id).toEqual(fresh);
+      const start = startSettings("pendulum");
+      expect(startAtDoor(start, page), id).toBe(start);
+      // the same over the Simple look's background
+      const simple = { settings: { ...page.settings, backgroundColors: ["#05070a", "#141a24"] } };
+      expect(doorLook(simple), id).toBe("house");
+      // the opened link itself stays as it is
+      expect(settingsFromSearchParams(settingsToSearchParams(page.settings)).themeId, id).toBe("neon");
+    }
+  });
+
+  it("a theme the visitor picks on that page is theirs again, Neon too", () => {
+    const old = opened(planOf("get-out-classic"));
+    for (const theme of ["neon", "pastel"]) {
+      const picked = applyTheme(old, theme);
+      expect(isPlannerLook(picked), theme).toBe(false);
+      expect(doorLook({ settings: picked }), theme).toBe("theme");
+      expect(clipAtDoor(planOf("who-wins-ctf"), { settings: picked }).themeId, theme).toBe(theme);
+    }
+    expect(doorLook({ settings: { ...old, backgroundColors: ["#102030", "#0b0014"] } })).toBe("theme");
+  });
+});
+// --- end planned-link-look ---
 
 describe("links", () => {
   it("the link of an opened clip opens it as it stands; the plan's own link opens the plan as planned", () => {

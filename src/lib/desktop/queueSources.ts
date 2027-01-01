@@ -3,6 +3,9 @@ import { scoreClip, type ClipPlan } from "@/lib/bot/planner";
 import { RECIPES, type BotPlatform } from "@/lib/bot/playbook";
 // --- insights --- a clip's genes from its source (the main process only sanitises them: it never loads these modules)
 import { bucketKept, genesFromPlan, genesFromSettings, genesOfCut, sanitizeGenes, type ClipGenes, type GeneSource, type GenesMeta } from "@/lib/insights/genes";
+import { drawsClipQuestion } from "@/lib/clipQuestion"; // --- question-gene ---
+import { captionWords } from "@/lib/bot/output"; // --- post-kit ---
+import { hashtagsToPost } from "@/lib/publish/platforms"; // --- post-kit ---
 import { drawnHookOf, scoreRecipeFor } from "@/lib/insights/score"; // --- insights --- (review fix) the hook a clip draws, the recipe that plays it
 import { SONGS } from "@/lib/audio/songs"; // --- insights --- (review fix) the melodies a re-render can select again
 import { blueprintGameOf, blueprintSettingsOf } from "@/lib/physics/modes/blueprint"; // --- insights --- (Mode Lab's game through the mode, never lib/blueprint itself)
@@ -51,10 +54,11 @@ export function blueprintGenesOf(settings: SimulatorSettings): GenesMeta["bluepr
 /**
  * The genes of a clip made from settings (a link, the page's setup, a job from before 1.6.0), Mode Lab's game resolved, with
  * the hook the settings draw by the score's rule (--- insights --- (review fix) `drawnHookOf()`: a hook caption first, the
- * Top Text where it is the hook; a bot plan's link draws its hook caption, not its series label on top).
+ * Top Text where it is the hook; a bot plan's link draws its hook caption, not its series label on top). --- question-gene ---
+ * `own`: the mode's question in the page's words, the hook of a clip in the house look (DesktopPageHooks.modeQuestion).
  */
-export function settingsGenes(settings: SimulatorSettings, meta: Pick<GenesMeta, "caption" | "hashtags">, source: GeneSource): ClipGenes {
-  return genesFromSettings(settings, { caption: meta.caption, hashtags: meta.hashtags, hook: drawnHookOf(settings), blueprint: blueprintGenesOf(settings) }, source);
+export function settingsGenes(settings: SimulatorSettings, meta: Pick<GenesMeta, "caption" | "hashtags">, source: GeneSource, own = ""): ClipGenes {
+  return genesFromSettings(settings, { caption: meta.caption, hashtags: meta.hashtags, hook: drawnHookOf(settings, null, own), blueprint: blueprintGenesOf(settings) }, source);
 }
 
 /** The recipe of a plan, for its genes (its copy key and whether the mode's own notes are the melody). */
@@ -118,15 +122,15 @@ export function genesWithPlayedMelody(genes: ClipGenes, played: string | null): 
  * own hook, drawn on the cut's card alone, is the cut's "custom" hook.
  */
 export function jobCutGenes(genes: ClipGenes, job: Pick<QueueJob, "settings">, cut: { durationSec: number | null; hook: string }, clipSec?: number | null): ClipGenes {
-  return genesOfCut(genes, { durationSec: cut.durationSec, hook: cut.hook, sameHook: cut.hook.trim() === (drawnHookOf(job.settings, clipSec) ?? "") });
+  return genesOfCut(genes, { durationSec: cut.durationSec, hook: cut.hook, sameHook: cut.hook.trim() === (drawnHookOf(job.settings, clipSec) ?? "") || (!cut.hook.trim() && drawsClipQuestion(job.settings)) /* --- question-gene --- (the clip's own question stays on its cut) */ });
 }
 // --- end insights ---
 
 /** A clip of the page's setup (or a link's settings) with one seed. */
-export function seedSource(settings: SimulatorSettings, seed: number, source: BatchClipSource["source"] = { kind: "seed" }): BatchClipSource {
+export function seedSource(settings: SimulatorSettings, seed: number, source: BatchClipSource["source"] = { kind: "seed" }, own = "" /* --- question-gene --- */): BatchClipSource {
   const name = `${settings.mode}-${seed}`;
   const hook = settings.topText || null;
-  return { name, source, settings, seed, meta: { title: name, platform: null, hook, caption: null, hashtags: [], genes: settingsGenes(settings, { caption: null, hashtags: [] }, source.kind) /* --- insights --- (the hook it draws) */ } };
+  return { name, source, settings, seed, meta: { title: name, platform: null, hook, caption: null, hashtags: [], genes: settingsGenes(settings, { caption: null, hashtags: [] }, source.kind, own) /* --- insights --- (the hook it draws) */ } };
 }
 
 /**
@@ -138,21 +142,25 @@ export function seedSource(settings: SimulatorSettings, seed: number, source: Ba
  * link draws (a cut's card is not on the master): a link's clip, scored from its run. The job plays the melody the genes name
  * (`jobMelody()`).
  */
-export function rerenderSource(item: Pick<LibraryItem, "fileName" | "meta">, settings: SimulatorSettings, seed: number): BatchClipSource {
+export function rerenderSource(item: Pick<LibraryItem, "fileName" | "meta">, settings: SimulatorSettings, seed: number, own = "" /* --- question-gene --- */): BatchClipSource {
   const { meta } = item;
   const copy = { hook: meta.hook, caption: meta.caption, hashtags: meta.hashtags };
-  const genes = meta.genes && meta.genes.source !== "editor" ? meta.genes : settingsGenes(settings, copy, "link");
+  const made = meta.genes && meta.genes.source !== "editor" ? meta.genes : null;
+  const ofLink = settingsGenes(settings, copy, "link", own);
+  // --- question-gene --- (a clip saved before its question counted gets its hook now, the rest of its genes as they were made)
+  const genes = !made ? ofLink : !made.hookKey && made.cut !== "tiktok" && ofLink.hookKey ? { ...made, hookKey: ofLink.hookKey, hookChars: ofLink.hookChars } : made;
   return { name: item.fileName.replace(/\.[^.]+$/, ""), source: { kind: "link", link: meta.link }, settings, seed, meta: { title: meta.title, platform: meta.platform, ...copy, link: meta.link, genes }, cut: isCutJob(meta.queueJobId) ? null : (meta.cut ?? null) };
 }
 
-/** A clip of the viral bot's plan. */
+/** A clip of the viral bot's plan. --- post-kit --- Its words once (the planner's caption asks the question already) and the hashtags its platform takes beside them. */
 export function planSource(plan: ClipPlan): BatchClipSource {
+  const copy = { hook: plan.hook, caption: captionWords(plan), hashtags: hashtagsToPost(plan.platform, plan.post.hashtags) };
   return {
     name: plan.id,
     source: { kind: "plan", planId: plan.id, recipe: plan.recipe, melodyId: plan.melodyId },
     settings: plan.settings,
     seed: plan.seed,
-    meta: { title: plan.hook, platform: plan.platform, hook: plan.hook, caption: [plan.post.caption, plan.post.question].filter(Boolean).join("\n\n"), hashtags: plan.post.hashtags, link: plan.shareUrl, genes: genesFromPlan(plan, plan, { source: "plan", recipe: recipeOf(plan) }) /* --- insights --- */ },
+    meta: { title: plan.hook, platform: plan.platform, ...copy, link: plan.shareUrl, genes: genesFromPlan(plan, plan, { source: "plan", recipe: recipeOf(plan), copy }) /* --- insights --- */ },
   };
 }
 

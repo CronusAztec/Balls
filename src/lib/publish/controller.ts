@@ -76,7 +76,7 @@ export interface PublishSnapshot {
   sending: boolean;
   share: ShareNote | null;
   /** The last "Test connection": the key's label, its accounts and the relay's platforms, or the error. */
-  test: { profileId: string; ok: boolean; label: string; accounts: number; platforms: PublishPlatform[]; error: string | null } | null;
+  test: { profileId: string; ok: boolean; label: string; accounts: number; platforms: PublishPlatform[]; error: string | null; /** "relay.<RelayErrorCode>" of the error, when known. */ code?: string | null } | null;
 }
 
 /** An account the block lists and can send to. */
@@ -423,7 +423,7 @@ export class PublishController {
         return;
       }
       if (account && ch.id !== account.id) {
-        this.patchItem(key, { status: "failed", error: `Signed in as another channel (${ch.title}) – it was added to the list; tick it and send again.` });
+        this.patchItem(key, { status: "failed", error: `Signed in as another channel (${ch.title}) – it was added to the list; tick it and send again.`, code: "page.otherChannel" });
         return;
       }
       this.set({ sending: true });
@@ -437,7 +437,7 @@ export class PublishController {
   private async runYouTube(key: string, clip: PublishClip, post: ComposedPost, visibility: Visibility): Promise<void> {
     const account = this.snap.stored.youtubeAccounts.find((a) => youtubeKey(a.id) === key);
     if (!account) {
-      this.patchItem(key, { status: "failed", error: "This YouTube account is no longer connected." });
+      this.patchItem(key, { status: "failed", error: "This YouTube account is no longer connected.", code: "page.accountGone" });
       return;
     }
     if (account.expiresAt - this.deps.now() < TOKEN_MARGIN_MS) {
@@ -530,7 +530,7 @@ export class PublishController {
       const accounts = await client.accounts();
       this.set({ test: { profileId: id, ok: true, label: info.key?.label ?? "", accounts: accounts.length, platforms: PUBLISH_PLATFORMS.filter((p) => info.platforms[p]), error: null } });
     } catch (err) {
-      this.set({ test: { profileId: id, ok: false, label: "", accounts: 0, platforms: [], error: message(err) } });
+      this.set({ test: { profileId: id, ok: false, label: "", accounts: 0, platforms: [], error: message(err), code: errorCode(err) } });
     }
   }
 
@@ -570,7 +570,9 @@ export class PublishController {
         if (added.length) this.setStored({ checked: [...this.snap.stored.checked, ...added] });
       }
       if (data.type === "connected" && !done) track("channel_connected", { platform }); // --- analytics --- (the relay's sign-in page reported an account; README "Analytics events")
-      finish(data.type === "error" ? data.message || "The sign-in failed." : null);
+      // --- own-words-first --- (the sign-in page's message is the platform's: our own sentence stands before it)
+      if (data.type === "error") finish(data.message || "The sign-in failed.", "relay.signIn");
+      else finish(null);
     };
     const poll = win.setInterval(() => {
       if (popup && popup.closed) finish(null);
@@ -709,7 +711,7 @@ export class PublishController {
     const i = this.snap.sends.find((x) => x.key === key);
     if (!i || (i.status !== "published" && i.status !== "failed")) return;
     if (i.status === "published") track("publish_sent", { platform: i.platform, via: "api" }); // --- analytics --- (README "Analytics events")
-    this.addRecentEntry({ clip: clip.name, platform: i.platform, account: i.label, via: i.via, status: i.status, link: i.link, error: i.error });
+    this.addRecentEntry({ clip: clip.name, platform: i.platform, account: i.label, via: i.via, status: i.status, link: i.link, error: i.error, ...(i.code ? { code: i.code } : {}) });
   }
 
   /** The send is over once no account is still on its way (one waiting for "Sign in again" is not). */

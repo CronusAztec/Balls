@@ -5,7 +5,7 @@ import type { ClipPlan, ScoreReason } from "./planner";
 import { coverFrameOf, type CoverFrame } from "./cover"; // --- mode-thumbnails ---
 import { endingsAlternate, templateById, templateNameOf } from "./templates"; // --- bot-templates --- (studio2 review round 2, 2; 25: a template's name)
 import { MODE_IDS } from "@/lib/physics/types"; // --- bot-templates --- (studio2 review round 2, 25)
-import { POST_RULES } from "@/lib/publish/platforms"; // --- post-kit ---
+import { hashtagsToPost } from "@/lib/publish/platforms"; // --- post-kit ---
 
 /*
  * --- viral-bot --- What a rendered (or planned) batch of clips is delivered as – the same files from the Bot section's ZIP
@@ -138,8 +138,16 @@ export function coverText(cover: CoverFrame, copy: BotCopy): string {
 export function captionToPaste(plan: Pick<ClipPlan, "platform" | "post">): string {
   const { caption, hashtags } = plan.post;
   const all = hashtags.join(" ");
-  if (plan.platform === "shorts" || hashtags.length <= POST_RULES.hashtags || !caption.endsWith(all)) return caption;
-  return `${caption.slice(0, caption.length - all.length)}${hashtags.slice(0, POST_RULES.hashtags).join(" ")}`;
+  const posted = hashtagsToPost(plan.platform, hashtags);
+  if (posted.length === hashtags.length || !caption.endsWith(all)) return caption;
+  return `${caption.slice(0, caption.length - all.length)}${posted.join(" ")}`;
+}
+
+/** A clip's caption without the hashtags at its end, where they go beside it in a list of their own (the app's render queue and Library). */
+export function captionWords(plan: Pick<ClipPlan, "post">): string {
+  const { caption, hashtags } = plan.post;
+  const all = hashtags.join(" ");
+  return all && caption.endsWith(all) ? caption.slice(0, caption.length - all.length).trimEnd() : caption;
 }
 // --- end post-kit ---
 

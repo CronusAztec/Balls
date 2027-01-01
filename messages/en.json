@@ -5608,8 +5608,12 @@
     "progress": "Sending progress",
     "relaySettings": "Relay",
     "ytSetup": "YouTube app setup",
+    "errorDetails": "Error details",
     "errors": {
+      "send": "{platform} did not publish this clip.",
       "yt": {
+        "unknown": "YouTube did not accept the request. Try again.",
+        "cancelled": "The upload was cancelled.",
         "auth": "The YouTube sign-in has expired – sign in again.",
         "scope": "Google did not grant the YouTube upload permission – connect again and keep it ticked.",
         "quota": "The YouTube API quota or this channel's upload limit is used up for now – try again later.",
@@ -5623,6 +5627,10 @@
         "config": "Set up a Google OAuth client ID first (YouTube app setup)."
       },
       "relay": {
+        "unknown": "The relay did not answer as expected. Try again.",
+        "badRequest": "The relay did not accept the request.",
+        "cancelled": "The upload was cancelled.",
+        "signIn": "The sign-in did not finish. Connect the account again.",
         "network": "The relay cannot be reached – check its URL and that this site is in its RELAY_ALLOWED_ORIGINS.",
         "unauthorized": "The relay did not accept this access key.",
         "forbidden": "The relay refused this request.",
@@ -5634,6 +5642,8 @@
         "badUrl": "The relay URL is not a valid http(s) address."
       },
       "page": {
+        "otherChannel": "You signed in to another channel. It is now in the list: tick it and send again.",
+        "accountGone": "This YouTube account is no longer connected. Connect it again, then send.",
         "clipGone": "The clip of this send is no longer in the list – pick or record it again and send it.",
         "otherProfile": "This account belongs to another relay profile – switch back to that relay to try again."
       }
@@ -5998,6 +6008,8 @@
     "postizResultScheduled": "Scheduled {count, plural, one {# post} other {# posts}}. Postiz posts at the chosen time. The Posts tab shows the outcome.",
     "postizResultDraft": "Saved {count, plural, one {# draft} other {# drafts}} in Postiz.",
     "postizStatePublished": "Published",
+    "postizStepFailed": "The step with Postiz did not finish.",
+    "postizErrorDetails": "Error details",
     "postizStateError": "Postiz could not publish this post.",
     "postizWaitingPostiz": "Waiting for Postiz…",
     "postizSeePostsTab": "Still queued. The Posts tab shows the outcome.",
@@ -7783,8 +7795,8 @@
         "sub": "A browser tool for making bouncing ball videos."
       },
       "tiktok-ball-videos": {
-        "title": "Bouncing ball videos for TikTok",
-        "sub": "Pick a mode, record the clip, post it. Vertical 1080×1920, no sign-up."
+        "title": "How to make ball videos people finish",
+        "sub": "Six steps, each with a tool and dated sources. Free in your browser."
       },
       "changelog": {
         "title": "What's new in {siteName}",

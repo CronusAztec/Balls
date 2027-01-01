@@ -32,6 +32,7 @@ import {
 } from "@/lib/desktop/socialCard";
 import { LIMITS } from "@/lib/publish/platforms";
 import { platformLabel } from "./AccountsPanel";
+import ErrorWords from "../ErrorWords"; // --- own-words-first ---
 import { Bar, Card, errorText, formatBytes, formatSeconds, ghostBtn, inputClass, primaryBtn } from "./ui";
 import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 import ScoreChip from "./ScoreChip"; // --- insights --- (C6) the clip's playbook score: advice, never a gate on Approve
@@ -91,6 +92,8 @@ export interface PostCardState {
   outcomes: Record<string, SocialPostOutcome>;
   polling: boolean;
   error: string | null;
+  /** --- own-words-first --- The failure in the app's or Postiz's own words, shown after `error`. */
+  detail?: string | null;
   slotBusy: boolean;
 }
 
@@ -102,6 +105,7 @@ export function initialCardState(item: LibraryItem, prefill?: CardPrefill): Post
 }
 
 export default function PostizPostCard({ bridge, item, prefill, onClose, onPosted }: { bridge: SocialBridge; item: LibraryItem; prefill?: CardPrefill; onClose: () => void; onPosted?: () => void }) {
+  const t = useTranslations("Desktop"); // --- own-words-first ---
   const [state, setState] = useState<PostCardState>(() => initialCardState(item, prefill));
   const patch = useCallback((p: Partial<PostCardState> | ((s: PostCardState) => Partial<PostCardState>)) => setState((s) => ({ ...s, ...(typeof p === "function" ? p(s) : p) })), []);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -128,11 +132,11 @@ export default function PostizPostCard({ bridge, item, prefill, onClose, onPoste
         }));
         for (const c of picked) if (familyOf(c.platform) === "other") void loadSchema(c.id);
       })
-      .catch((err: unknown) => !gone && patch({ error: errorText(err) }));
+      .catch((err: unknown) => !gone && patch({ error: t("postizStepFailed"), detail: errorText(err) }));
     bridge.social
       .prepare(item.id)
       .then((prepared) => !gone && patch({ prepared }))
-      .catch((err: unknown) => !gone && patch({ error: errorText(err) }));
+      .catch((err: unknown) => !gone && patch({ error: t("postizStepFailed"), detail: errorText(err) }));
     return () => {
       gone = true;
     };
@@ -192,7 +196,7 @@ export default function PostizPostCard({ bridge, item, prefill, onClose, onPoste
 
   const approve = async () => {
     if (state.busy) return;
-    patch({ busy: true, error: null, result: null, outcomes: {}, progress: null });
+    patch({ busy: true, error: null, detail: null, result: null, outcomes: {}, progress: null });
     try {
       const request = toRequest(state.draft);
       // --- social-autopilot --- a queued proposal is approved through the queue (which runs the same post and marks the item)
@@ -201,19 +205,19 @@ export default function PostizPostCard({ bridge, item, prefill, onClose, onPoste
       onPosted?.();
       if (state.draft.when.kind === "now") poll(result, Date.now());
     } catch (err) {
-      patch({ error: errorText(err), busy: false, progress: null });
+      patch({ error: t("postizStepFailed"), detail: errorText(err), busy: false, progress: null });
     }
   };
 
   const slot = async () => {
     const first = state.draft.channels[0];
     if (!first) return;
-    patch({ slotBusy: true, error: null });
+    patch({ slotBusy: true, error: null, detail: null });
     try {
       const s = await bridge.social.slot(first.id);
       patch((st) => ({ draft: { ...st.draft, when: { kind: "schedule", local: isoToLocal(s.date) } }, slotBusy: false }));
     } catch (err) {
-      patch({ error: errorText(err), slotBusy: false });
+      patch({ error: t("postizStepFailed"), detail: errorText(err), slotBusy: false });
     }
   };
 
@@ -227,7 +231,7 @@ const row = "flex flex-wrap gap-3 text-xs text-ink-2 items-center";
 
 export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onApprove, onClose, onSlot, reason }: { item: LibraryItem; state: PostCardState; now?: number; onDraft: (draft: CardDraft) => void; onApprove: () => void; onClose: () => void; onSlot: () => void; reason?: string }) {
   const t = useTranslations("Desktop");
-  const { channels, draft, schemas, prepared, busy, progress, result, outcomes, polling, error } = state;
+  const { channels, draft, schemas, prepared, busy, progress, result, outcomes, polling, error, detail } = state;
   const generic: Record<string, GenericField[]> = Object.fromEntries(draft.channels.filter((c) => familyOf(c.platform) === "other").map((c) => [c.id, genericFieldsOf(schemas[c.id])]));
   const problems = cardProblems(draft, now, generic, schemas);
   const done = result !== null;
@@ -372,9 +376,7 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
         </div>
       )}
       {error && (
-        <p className="text-xs text-danger" role="alert" data-testid="postiz-card-error">
-          {error}
-        </p>
+        <ErrorWords own={error} detail={detail} label={t("postizErrorDetails")} alert open testId="postiz-card-error" /* --- own-words-first --- */ />
       )}
       {result && (
         <div className="space-y-1" data-testid="postiz-card-result">
@@ -393,7 +395,7 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
                   ) : o?.state === "PUBLISHED" ? (
                     <span className="text-ink">{t("postizStatePublished")}</span>
                   ) : o?.state === "ERROR" ? (
-                    <span className="text-danger">{o.error || t("postizStateError")}</span>
+                    <ErrorWords own={t("postizStateError")} detail={o.error} label={t("postizErrorDetails")} /* --- own-words-first --- */ />
                   ) : (
                     <span className="text-ink-3">{polling ? t("postizWaitingPostiz") : t("postizSeePostsTab")}</span>
                   )}

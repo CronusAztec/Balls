@@ -28,16 +28,24 @@ import {
 } from "@/lib/insights/score";
 import { GENE_CHECKLIST, GENE_COUNTDOWN_KINDS, GENE_REASON_KEYS, bucketOfSeconds, genesWithScore, reasonsOf, sanitizeGenes, type ClipGenes } from "@/lib/insights/genes";
 import { BOT_PLATFORMS, CHECKLIST, COUNTDOWN_KINDS, HOOK_SEC, LENGTH_BUCKETS, PLATFORMS, RECIPES } from "@/lib/bot/playbook";
-import { FACTS_SLICE_STEPS, drain, edgeTextBox, hasTopHud, planClip, scoreClip, simulateFacts, simulateFactsSteps, type ClipPlan } from "@/lib/bot/planner";
+import { FACTS_SLICE_STEPS, drain, edgeTextBox, endHoldsSec, hasTopHud, planClip, scoreClip, simulateFacts, simulateFactsSteps, type ClipPlan } from "@/lib/bot/planner";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { defaultCaption, type Caption } from "@/lib/captions";
-import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
+import { defaultSettings, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { MODE_IDS } from "@/lib/physics/types";
 import { aiClipSource, planSource, seedSource } from "@/lib/desktop/queueSources";
 import { genesOfSavedFile } from "@/lib/insights/genes";
 import { PlanStore, makeVideosTools } from "@/lib/desktop/ai/studio";
 import { EMPTY_QUEUE, enqueue, expandBatch, journalOf, markDone, markRendering, restoreQueue } from "@/lib/desktop/renderQueue";
 import en from "../messages/en.json";
+import pl from "../messages/pl.json";
+import es from "../messages/es.json";
+import { clipQuestionOf, drawsClipQuestion, modeQuestion } from "@/lib/clipQuestion"; // --- question-gene ---
+import { clipAtDoor } from "@/lib/bot/clipDoor"; // --- question-gene ---
+import { genesOfEditorCut } from "@/lib/insights/genes"; // --- question-gene ---
+import { jobCutGenes, rerenderSource } from "@/lib/desktop/queueSources"; // --- question-gene ---
+import { cutHookOf, drawnHookOf, shownHookOf } from "@/lib/insights/score"; // --- question-gene ---
+import { startSettings } from "@/lib/studioLooks"; // --- question-gene ---
 
 /*
  * --- insights --- A score on every clip (lib/insights/score.ts, C6 part 2 of the AI platform): the viral bot's checklist
@@ -513,6 +521,112 @@ describe("a link's or the page's clip", () => {
     });
   }
 });
+
+// --- question-gene ---
+describe("the question a clip in the house look opens with", () => {
+  const words = (messages: unknown) => {
+    const at = (key: string) => key.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), messages);
+    return Object.assign((key: string) => String(at(key)), { has: (key: string) => typeof at(key) === "string" });
+  };
+  const FACTS = { firstImpactSec: 0.3, payoffSec: 17, clipSec: 20 };
+  const hookOf = (reasons: { id: string; key: string; points: number; max: number }[]) => reasons.find((r) => r.id === "hook")!;
+
+  it("is the clip's hook in every mode and language, scored as a line on screen from the start, and counted in its genes", () => {
+    for (const [locale, messages] of [["en", en], ["pl", pl], ["es", es]] as const) {
+      const t = words(messages);
+      for (const mode of MODE_IDS) {
+        const s = startSettings(mode);
+        const own = modeQuestion(t, s);
+        const asked = clipQuestionOf(s, own)!;
+        expect([locale, mode, drawsClipQuestion(s), drawnHookOf(s, 20, own)]).toEqual([locale, mode, true, asked]);
+        // (without the page's words, as before this: no hook at all)
+        expect(hookOf(scoreOfSettings(s, FACTS).reasons)).toMatchObject({ key: "hookMissing", points: 0 });
+        const scored = hookOf(scoreOfSettings(s, FACTS, { question: own }).reasons);
+        expect([locale, mode, scored.key, scored.points]).toEqual([locale, mode, "hookTiming", 10]);
+        const genes = seedSource(s, 7, undefined, own).meta!.genes!;
+        expect([genes.hookKey, genes.hookChars]).toEqual(["custom", [...asked].length]);
+      }
+    }
+  });
+
+  // (the canvas holds the end banner 1.5 s where the clip has no captions of its own: the question is none)
+  it("changes the hook alone: the ending, the payoff and the rest are scored as without it, and so for a Top Text", () => {
+    const t = words(en);
+    const others = (s: SimulatorSettings, facts: ScoreFacts, question?: string) => scoreOfSettings(s, facts, { question }).reasons.filter((r) => r.id !== "hook");
+    const held: string[] = [];
+    for (const mode of MODE_IDS) {
+      const s = startSettings(mode);
+      for (const payoffSec of [16.5, 17, 18, 19.5]) {
+        const facts = { firstImpactSec: 0.3, payoffSec, clipSec: 20 };
+        expect([mode, payoffSec, others(s, facts, modeQuestion(t, s))]).toEqual([mode, payoffSec, others(s, facts)]);
+      }
+      const late = others(s, { firstImpactSec: 0.3, payoffSec: 17, clipSec: 20 }, modeQuestion(t, s)).find((r) => r.id === "ending")!;
+      if (endHoldsSec(s) === 2) held.push(`${mode} ${late.points}`);
+    }
+    expect(held).toContain("drop 10");
+    expect(held.filter((x) => !x.endsWith(" 10"))).toEqual([]);
+    const neon = { ...defaultSettings("drop"), showWatermark: true };
+    const ending = (s: SimulatorSettings) => others(s, { firstImpactSec: 0.3, payoffSec: 17, clipSec: 20 }).find((r) => r.id === "ending");
+    expect(ending({ ...neon, topText: "Day 4" })).toEqual(ending(neon));
+    // a clip with a caption of its own holds no banner, whatever the question
+    const own = { ...startSettings("drop"), captions: [defaultCaption("text", { text: "Look here" })] };
+    expect(others(own, { firstImpactSec: 0.3, payoffSec: 17, clipSec: 20 }, "Which one?").find((r) => r.id === "ending")!.points).toBe(6);
+  });
+
+  it("gives way to a hook caption, goes before a Top Text, and is none where the clip draws none", () => {
+    const s = startSettings("classic");
+    const own = modeQuestion(words(en), s);
+    expect(drawnHookOf({ ...s, topText: "Day 4" }, 20, own)).toBe(clipQuestionOf(s, own));
+    expect(drawnHookOf({ ...s, loopHudTitle: "Which one?" }, 20)).toBe("Which one?"); // (a typed one needs no words of the page)
+    expect(drawnHookOf({ ...s, captions: [defaultCaption("text", { text: "Look here" })] }, 20, own)).toBe("Look here");
+    const off = { ...s, clipHook: false, topText: "Day 4" };
+    expect([drawnHookOf(off, 20, own), drawnHookOf({ ...off, topText: "" }, 20, own)]).toEqual(["Day 4", null]);
+    const neon = { ...defaultSettings("classic"), topText: "Day 4" };
+    expect([drawnHookOf(neon, 20, own), drawnHookOf({ ...neon, topText: "" }, 20, own)]).toEqual(["Day 4", null]);
+    // a planned clip in the house look: its captions are the question, and a title typed over them takes their place
+    const planned = clipAtDoor(planClip(RECIPES.find((r) => r.id === "pip-escape")!, 9, "tiktok", { copy: en.ViralBot as never, search: false }));
+    expect(drawnHookOf(planned, null, own)).toBe(drawnHookOf(planned));
+    expect(drawnHookOf(planned)).not.toBeNull();
+    expect(drawnHookOf({ ...planned, loopHudTitle: "My own line" })).toBe("My own line");
+  });
+
+  it("stays the hook of a saved clip, of a cut with no hook of its own and of a re-render of an older file", async () => {
+    const s = startSettings("classic");
+    const own = modeQuestion(words(en), s);
+    const genes = seedSource(s, 7, undefined, own).meta!.genes!;
+    const saved = await scoreSavedClip(genes, { settings: s, seed: 7, world: null, durationSec: 18, features: null, platform: null, question: own, pause: async () => {} });
+    expect(saved.reasons!.hook!.key).toBe("hookTiming");
+    expect(jobCutGenes(saved, { settings: s }, { durationSec: 11, hook: "" }, 18)).toMatchObject({ cut: "tiktok", hookKey: "custom", hookChars: genes.hookChars });
+    expect(jobCutGenes(saved, { settings: { ...s, loopHudTitle: "Which one?" } }, { durationSec: 11, hook: "" }, 18).hookKey).toBe("custom");
+    expect(jobCutGenes(saved, { settings: s }, { durationSec: 11, hook: "Watch this" }, 18)).toMatchObject({ hookKey: "custom", hookChars: 10 });
+    for (const title of ["", "Which one?"]) {
+      const meta = { hook: null, link: `https://jumpingballslive.com/en/simulator/?${settingsToSearchParams({ ...s, loopHudTitle: title })}`, genes: saved };
+      const cut = genesOfEditorCut({ genes: saved, hook: shownHookOf(meta) }, { mode: "classic", durationSec: 11, copy: { hook: cutHookOf("", meta), caption: null, hashtags: [] } });
+      expect([cut.hookKey, cut.hookChars], title).toEqual(["custom", saved.hookChars]);
+      expect(cutHookOf("Watch this", meta)).toBe("Watch this");
+    }
+    // a Top Text under the question is not the hook, where the question's words are not at hand: a cut that says it has a hook of its own
+    const both = { ...s, topText: "Day 4" };
+    expect([drawnHookOf(both, 18), drawnHookOf(both, 18, own)]).toEqual([null, clipQuestionOf(s, own)]);
+    const topped = { hook: "Day 4", link: `https://jumpingballslive.com/en/simulator/?${settingsToSearchParams(both)}`, genes: saved };
+    expect(shownHookOf(topped)).toBeNull();
+    const day = genesOfEditorCut({ genes: saved, hook: shownHookOf(topped) }, { mode: "classic", durationSec: 11, copy: { hook: cutHookOf("Day 4", topped), caption: null, hashtags: [] } });
+    expect([day.hookChars, jobCutGenes(saved, { settings: both }, { durationSec: 11, hook: "Day 4" }, 18).hookChars]).toEqual([5, 5]);
+    const kept = genesOfEditorCut({ genes: saved, hook: shownHookOf(topped) }, { mode: "classic", durationSec: 11, copy: { hook: cutHookOf("", topped), caption: null, hashtags: [] } });
+    expect(kept.hookChars).toBe(saved.hookChars);
+    // a file saved before the question counted
+    const old = { ...saved, hookKey: null, hookChars: 0 } as ClipGenes;
+    const item = { fileName: "classic-7.mp4", meta: { title: "classic-7", mode: "classic", seed: 7, link: "https://x/", platform: null, hook: null, caption: null, hashtags: [], genes: old } } as unknown as Parameters<typeof rerenderSource>[0];
+    expect(rerenderSource(item, s, 7, own).meta!.genes).toMatchObject({ hookKey: "custom", hookChars: genes.hookChars, source: old.source });
+    expect(rerenderSource(item, s, 7).meta!.genes).toBe(old);
+    // the page hands its words to the queue, the score and the re-render
+    const read = (f: string) => fs.readFileSync(path.join(process.cwd(), f), "utf8");
+    expect(read("src/components/simulator/desktop/useRenderQueue.ts")).toContain("question: page.modeQuestion(job.settings)");
+    expect(read("src/components/simulator/desktop/QueuePanel.tsx").match(/seedSource\(/g)).toHaveLength(4);
+    expect(read("src/components/simulator/desktop/QueuePanel.tsx").match(/page\.modeQuestion\(/g)).toHaveLength(4);
+  });
+});
+// --- end question-gene ---
 
 describe("the verdicts in the genes", () => {
   it("are the bot's reason keys and countdown kinds", () => {

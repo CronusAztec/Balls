@@ -1,5 +1,6 @@
 import { clipShareUrl, type ClipPlan } from "./planner";
-import { SERIES_ROSTER } from "./playbook";
+import { BOT_LOOK, SERIES_ROSTER } from "./playbook";
+import { SIMPLE_LOOK } from "./templates";
 import { applyTheme, plainLookPatch, themeById, themeCarryOver } from "@/lib/themes";
 import { CLIP, HOUSE_QUESTION, HOUSE_THEME_ID, isHouseLook } from "@/lib/clipLook";
 import { spectrumStart, startSettings } from "@/lib/studioLooks";
@@ -10,7 +11,7 @@ import type { SimulatorSettings } from "@/lib/settings";
  * planner's Open and its Render all: useViralBot.ts). The planner plans in the bot's own look (themes, glow, captions over the
  * picture), and its plans, scores, links and files of numbers stay as they are; the page shows and exports the clip in the look
  * the page is in:
- *  - the house look, for a page in it and for one whose look nobody chose: flat ground, the house's colours (the series' cast
+ *  - the house look, for a page in it and for one whose look nobody chose (a planned clip's link opens in the bot's): flat ground, the house's colours (the series' cast
  *    too), no glow, no bursts, the plan's hook where the head block has its hook, its count as the mode's own counter and its
  *    closing words as the verdict. The words stay the plan's captions, marked for the head block (lib/captions.ts `headPart()`), so
  *    the Captions panel edits what the clip says, and a title typed for the question still wins;
@@ -26,10 +27,21 @@ export interface DoorPage {
   plainChosen?: boolean;
 }
 
+// --- planned-link-look ---
+/**
+ * Whether a page is in the planner's own look: the Neon theme over one of the planner's two backgrounds, which the Theme picker's
+ * Neon does not have. A planned clip's link opens in it. Nobody chose it, so it is no look for the next clip to keep.
+ */
+export function isPlannerLook(s: Pick<SimulatorSettings, "themeId" | "backgroundType" | "backgroundColors">): boolean {
+  if (s.backgroundType !== "gradient") return false;
+  return [BOT_LOOK, SIMPLE_LOOK].some((look) => s.themeId === look.themeId && s.backgroundColors.length === look.background.length && look.background.every((c, i) => c === s.backgroundColors[i].toLowerCase()));
+}
+// --- end planned-link-look ---
+
 /** What the page's look is to a clip that comes in: the house look, a theme somebody chose, or the mode's own colours. */
 export function doorLook(page: DoorPage = {}): "house" | "theme" | "plain" {
   const { settings, plainChosen = false } = page;
-  if (settings && themeById(settings.themeId)) return isHouseLook(settings) ? "house" : "theme";
+  if (settings && themeById(settings.themeId) && !isPlannerLook(settings)) return isHouseLook(settings) ? "house" : "theme";
   return plainChosen ? "plain" : "house";
 }
 

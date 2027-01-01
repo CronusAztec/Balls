@@ -17,7 +17,7 @@ import { composeCutSpec, cutFileTrim, editCutJobId } from "@/lib/clipEdit/propos
 import { endingPlace, endingSecOf, hasCutRule, cutOnQuestion /* --- post-kit --- */, keepEnding, openingCut, rememberedEdit, ruleCut, ruleCutParts, type ClipBeats, type RuleCutParts } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
 import { clipEditErrorKey, liveProgress, openSourceVideo, renderClipEdit, seekVideo, type ClipEditProgress, type ClipEditResult } from "@/lib/clipEdit/render";
 import { genesOfEditorCut } from "@/lib/insights/genes"; // --- insights ---
-import { shownHookOf } from "@/lib/insights/score"; // --- insights --- (review fix) the hook the clip shows: its cut is told apart from that
+import { cutHookOf, shownHookOf } from "@/lib/insights/score"; // --- insights --- (review fix) the hook the clip shows: its cut is told apart from that
 import { CLIP_EDIT_OUTPUT, CLIP_EDIT_RANGES, CLIP_EDIT_TEXT_MAX, DEFAULT_CLIP_EDIT, clipEditTrack, clipTimeline, editFileName, fitClipEdit, hasStoredClipEdit, loadClipEdit, localClipEdit, parseClipEdit, saveClipEdit, sourceTimeAt, type ClipEditNumberKey, type ClipEditSpec } from "@/lib/clipEdit/spec";
 import { SliderRow } from "@/components/simulator/ControlPrimitives"; // --- review fix (unlimited-sizes) --- (the wide tracks)
 
@@ -304,7 +304,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
         const hashtags = desktop.meta?.hashtags ?? [];
         // --- insights --- a cut of a clip with genes keeps them as a cut (its length, its hook, told apart from the hook the clip
         // shows: a master's drawn one, not an AI clip's own); any other cut is the editor's
-        const genes = genesOfEditorCut(desktop.meta ? { genes: desktop.meta.genes, hook: shownHookOf(desktop.meta) } : null, { mode: desktop.meta?.mode ?? source.mode ?? null, durationSec: result.durationSec, copy: { hook, caption, hashtags } });
+        const genes = genesOfEditorCut(desktop.meta ? { genes: desktop.meta.genes, hook: shownHookOf(desktop.meta) } : null, { mode: desktop.meta?.mode ?? source.mode ?? null, durationSec: result.durationSec, copy: { hook: cutHookOf(hook, desktop.meta) /* --- question-gene --- */, caption, hashtags } });
         const meta: LibraryMeta = { title: desktop.meta?.title ?? name, mode: desktop.meta?.mode ?? source.mode ?? "", seed: desktop.meta?.seed ?? source.seed ?? 0, link: desktop.meta?.link ?? "", platform: "tiktok", hook, caption, hashtags, queueJobId: editCutJobId(desktop.meta?.queueJobId), ...(cut ? { cut } : {}), ...(fanMade ? { fanMadeBurned: true } : {}) /* --- badge-safe --- a Fight League cut carries the badge, drawn or kept */, genes };
         await desktop.bridge.render.save({ jobId, folder: "", name: name.replace(/\.[a-z0-9]+$/i, ""), extension: result.format.extension, data: await blobBytes(result.blob), durationSec: result.durationSec, transcode: null, meta });
         desktop.onSaved?.();

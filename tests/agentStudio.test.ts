@@ -48,6 +48,7 @@ import {
 } from "@/lib/agentKit/studioKit";
 import { BOT_FAMILIES, BOT_PLATFORMS, ENDING_CHOICES, LENGTH_BUCKETS, PLATFORMS } from "@/lib/bot/playbook";
 import { BOT_LOCALES } from "@/lib/bot/copy";
+import { captionToPaste } from "@/lib/bot/output"; // --- post-kit ---
 import { BINDINGS, BOT_LOOKS, EXPERIMENTAL, TEMPLATE_FORMAT_IDS, allTemplates, readyTemplates, templateById, templateRecipeById } from "@/lib/bot/templates";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { TRENDS } from "@/content/trends";
@@ -976,16 +977,18 @@ describe("the acceptance run's finding: a re-planned clip's words (--- studio --
     expect([re.hook === rec.plan.hook, gone.length > 0]).toEqual([false, true]);
     const next = nextOf(out);
     expect(next.role).toBe("producer");
-    const kept = JSON.parse(/Kept clips \(JSON\): (.*)/.exec(next.messages[next.messages.length - 1].content)![1]) as { hook: string; numbers: number[]; templateCopy: { caption: string } | null }[];
+    const kept = JSON.parse(/Kept clips \(JSON\): (.*)/.exec(next.messages[next.messages.length - 1].content)![1]) as { hook: string; numbers: number[]; templateCopy: { caption: string; hashtags: string[] } | null }[];
     expect(kept[0].hook).toBe(re.hook);
-    expect(kept[0].templateCopy?.caption).toBe(re.post.caption);
+    // --- post-kit --- the template's words with the five hashtags a Reel takes
+    expect(kept[0].templateCopy?.caption).toBe(captionToPaste(re));
+    expect(kept[0].templateCopy?.hashtags).toEqual(re.post.hashtags.slice(0, 5));
     for (const n of gone) expect(kept[0].numbers).not.toContain(n);
     // a producer that never answers: the rules post the template's words, the re-planned plan's
     let done = out;
     for (let i = 0; i < 4 && done.result.status === "call"; i++) done = s.call({ role: "producer", verdict: { clips: [] } });
     expect(done.result.status).toBe("done");
     const copied = (done.result.decision as { copy: { source: string; clips: { title: string; caption: string }[] } }).copy;
-    expect(copied).toMatchObject({ source: "template", clips: [{ title: re.hook, caption: re.post.caption }] });
+    expect(copied).toMatchObject({ source: "template", clips: [{ title: re.hook, caption: captionToPaste(re) }] });
     expect(done.post).toContain(re.hook);
     expect(done.post).not.toContain(rec.plan.hook);
   }, 120_000);

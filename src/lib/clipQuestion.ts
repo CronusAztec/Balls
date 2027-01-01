@@ -52,6 +52,14 @@ export function clipQuestionOf(s: QuestionSettings, own: string): string | null 
   return capitalFirst(words.replace(/\s+/g, " ").trim()) || null;
 }
 
+// --- question-gene ---
+/** A mode's own question in the page's words (`ClipHooks.<mode>`; Circle Illusion's rings and nested circles have their own), "" for none. `t`: the page's translator. */
+export function modeQuestion(t: { (key: string): string; has: (key: string) => boolean }, s: Pick<SimulatorSettings, "mode" | "ilType">): string {
+  const key = s.mode === "illusion" && s.ilType === "rings" ? "Simulator.canvasIllusionHookRings" : s.mode === "illusion" && s.ilType === "nested" ? "Simulator.canvasIllusionHookNested" : `ClipHooks.${s.mode}`;
+  return t.has(key) ? t(key) : "";
+}
+// --- end question-gene ---
+
 // --- second-opening ---
 /** The two opening lines a mode has: its question (`ClipHooks.<mode>`) and the other one (`ClipHooksAlt.<mode>`), "" for none. */
 export interface OpeningLines {

@@ -472,6 +472,20 @@ describe("the Autopilot card", () => {
     expect(render(null)).toContain(en.Desktop.postizAutopilotHonest);
   });
 
+  // --- own-words-first --- a run that failed: our sentence in the page's language, then the service's words
+  it("says a failed run in our own sentence first", () => {
+    for (const locale of ["en", "pl", "es"]) {
+      const d = LOCALES[locale].Desktop;
+      const failed = render(settings(), locale, { note: { key: "error", error: "Postiz answered 502 Bad Gateway" } });
+      expect(attr(failed, "postiz-autopilot-note")).toContain("text-danger");
+      expect(failed).toMatch(new RegExp(`<p>${d.postizAutopilotFailed}</p><details[^>]* open=""[^>]*><summary[^>]*>${d.postizErrorDetails}</summary><p[^>]*>Postiz answered 502 Bad Gateway</p>`));
+      const bare = render(settings(), locale, { note: { key: "error" } });
+      expect(bare).toContain(d.postizAutopilotFailed);
+      expect(bare).not.toContain("<details");
+      expect(attr(render(settings(), locale, { note: { key: "dayFull" } }), "postiz-autopilot-note")).toContain("text-ink-2");
+    }
+  });
+
   it("renders in Polish and Spanish with the same structure", () => {
     for (const locale of ["pl", "es"]) {
       const html = render(settings(), locale);

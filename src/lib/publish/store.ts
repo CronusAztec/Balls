@@ -37,6 +37,8 @@ export interface RecentSend {
   status: RecentStatus;
   link: string | null;
   error: string | null;
+  /** --- own-words-first --- The error's code ("yt.quota", "relay.server"), when the page has a sentence for it. */
+  code?: string;
 }
 
 export interface PublishStoredState {
@@ -83,7 +85,8 @@ function parseRecent(raw: unknown): RecentSend | null {
   const via = r.via;
   if (!isPublishPlatform(r.platform) || (status !== "published" && status !== "failed" && status !== "shared" && status !== "opened") || (via !== "youtube" && via !== "relay" && via !== "share")) return null;
   const link = str(r.link, 2000);
-  return { id: str(r.id, 100) ?? String(num(r.at) ?? 0), at: num(r.at) ?? 0, clip: str(r.clip, 300) ?? "", platform: r.platform, account: str(r.account, 300) ?? "", via, status, link: link && /^https?:\/\//.test(link) ? link : null, error: str(r.error, 1000) };
+  const code = str(r.code, 60);
+  return { id: str(r.id, 100) ?? String(num(r.at) ?? 0), at: num(r.at) ?? 0, clip: str(r.clip, 300) ?? "", platform: r.platform, account: str(r.account, 300) ?? "", via, status, link: link && /^https?:\/\//.test(link) ? link : null, error: str(r.error, 1000), ...(code && /^[a-z]+\.[A-Za-z]+$/.test(code) ? { code } : {}) };
 }
 
 /** A stored state, validated (bad entries dropped, the rest defaulted). */

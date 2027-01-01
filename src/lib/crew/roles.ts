@@ -1,5 +1,6 @@
 import type { JsonSchema } from "@/lib/desktop/ai/jsonSchema";
 import { CLIP_NAME_MAX, HASHTAG_MAX_CHARS } from "@/lib/desktop/ai/normalise";
+import { HASHTAG_ASK, hashtagsToPost } from "@/lib/publish/platforms"; // --- post-kit ---
 import { BOT_PLATFORMS, ENDING_STYLES, LENGTH_BUCKETS, type BotPlatform, type EndingStyle, type LengthBucket } from "@/lib/bot/playbook";
 import type { ModeId } from "@/lib/physics/types";
 import type { SimulatorSettings } from "@/lib/settings";
@@ -412,7 +413,7 @@ export const ROLE_SPECS: Readonly<Record<CrewRole, RoleSpec>> = {
     role: "producer",
     task: "crew.producer",
     card: [
-      "Your role: the producer. Write the words around each kept clip: a short file name (letters, digits, spaces, - and _), a title, a caption that ends on one specific question, and 5-10 hashtags for its platform.",
+      `Your role: the producer. Write the words around each kept clip: a short file name (letters, digits, spaces, - and _), a title, a caption that ends on one specific question, and ${HASHTAG_ASK} for its platform.`, // --- post-kit --- (one rule with Publish and the post kit)
       "The hook is the one drawn on the clip: copy it exactly as given, never change it. The series label goes in the caption.",
       "Every number in a title or caption is one the clip has (its numbers: what is on screen, its length, the payoff's second, the day); write no other.",
       "Write in the language you are asked for. Never quote other creators' titles or names.",
@@ -805,14 +806,16 @@ export function normaliseResearch(value: unknown, sourceIds: readonly string[]):
 
 /**
  * The producer's clips with each hook the drawn one (the hook lock: the meta hook is what the clip shows), --- crew --- and
- * each title on one line (the studio's second review round, finding 6: a title is a line of its own wherever it is shown).
+ * each title on one line (the studio's second review round, finding 6: a title is a line of its own wherever it is shown). --- post-kit --- Its hashtags are as many as its platform takes
+ * (`platforms`, by plan id), whatever the producer wrote.
  */
-export function normaliseProducer(value: unknown, drawn: Readonly<Record<string, string>>): unknown {
+export function normaliseProducer(value: unknown, drawn: Readonly<Record<string, string>>, platforms: Readonly<Record<string, string>> = {}): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const v = value as Record<string, unknown>;
   if (!Array.isArray(v.clips)) return value;
   const titled = (c: Record<string, unknown>) => (typeof c.title === "string" ? { ...c, title: oneLine(c.title) } : c);
-  return { ...v, clips: v.clips.map((c) => (c && typeof c === "object" && Object.hasOwn(drawn, (c as Record<string, unknown>).planId as string) ? titled({ ...(c as Record<string, unknown>), hook: drawn[(c as Record<string, unknown>).planId as string] }) : c)) };
+  const posted = (c: Record<string, unknown>) => (Array.isArray(c.hashtags) && Object.hasOwn(platforms, c.planId as string) ? { ...c, hashtags: hashtagsToPost(platforms[c.planId as string], c.hashtags as string[]) } : c); // --- post-kit ---
+  return { ...v, clips: v.clips.map((c) => (c && typeof c === "object" && Object.hasOwn(drawn, (c as Record<string, unknown>).planId as string) ? posted(titled({ ...(c as Record<string, unknown>), hook: drawn[(c as Record<string, unknown>).planId as string] })) : c)) };
 }
 
 /**

@@ -8,6 +8,7 @@ import type { SocialBridge } from "@/lib/desktop/capabilities"; // --- old-bridg
 import type { CardPrefill } from "./PostizPostCard";
 import type { AutopilotApi } from "./useAutopilot"; // --- social-autopilot ---
 import { platformLabel } from "./AccountsPanel";
+import ErrorWords from "../ErrorWords"; // --- own-words-first ---
 import { Card, errorText, ghostBtn, inputClass, rowBtn, rowDangerBtn } from "./ui";
 import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 
@@ -26,6 +27,8 @@ export interface PostsViewState {
   posts: SocialPostOutcome[];
   notices: PostizNotice[];
   error: string | null;
+  /** --- own-words-first --- The failure in the app's or Postiz's own words, shown after `error`. */
+  detail?: string | null;
   message: string | null;
   busy: boolean;
 }
@@ -63,7 +66,7 @@ export function proposedItems(queue: readonly SocialQueueItem[]): SocialQueueIte
 
 export default function PostsPanel({ bridge, onRetry, onAccounts, autopilot, onReview }: { bridge: SocialBridge; onRetry: (item: LibraryItem, prefill: CardPrefill) => void; onAccounts: () => void; autopilot?: AutopilotApi; onReview?: (item: LibraryItem, prefill: CardPrefill) => void }) {
   const t = useTranslations("Desktop");
-  const [state, setState] = useState<PostsViewState>({ configured: null, posts: [], notices: [], error: null, message: null, busy: false });
+  const [state, setState] = useState<PostsViewState>({ configured: null, posts: [], notices: [], error: null, detail: null, message: null, busy: false });
   const patch = useCallback((p: Partial<PostsViewState>) => setState((s) => ({ ...s, ...p })), []);
 
   const load = useCallback(async () => {
@@ -75,36 +78,36 @@ export default function PostsPanel({ bridge, onRetry, onAccounts, autopilot, onR
         return;
       }
       const [posts, notices] = await Promise.all([bridge.social.posts(POSTS_DAYS), bridge.social.notices.list(0)]);
-      patch({ configured: true, posts, notices, error: null, busy: false });
+      patch({ configured: true, posts, notices, error: null, detail: null, busy: false });
     } catch (err) {
-      patch({ error: errorText(err), busy: false });
+      patch({ error: t("postizStepFailed"), detail: errorText(err), busy: false });
     }
-  }, [bridge, patch]);
+  }, [bridge, patch, t]);
   useEffect(() => void load(), [load]);
 
   const remove = async (post: SocialPostOutcome) => {
     if (!window.confirm(t("postizDeleteConfirm", { channel: post.channel?.name ?? "" }))) return;
-    patch({ busy: true, error: null, message: null });
+    patch({ busy: true, error: null, detail: null, message: null });
     try {
       await bridge.social.postDelete(post.id);
       patch({ message: t("postizDeleted") });
       await load();
     } catch (err) {
-      patch({ error: errorText(err), busy: false });
+      patch({ error: t("postizStepFailed"), detail: errorText(err), busy: false });
     }
   };
   const retry = async (post: SocialPostOutcome) => {
-    patch({ error: null, message: null });
+    patch({ error: null, detail: null, message: null });
     try {
       const [audit, library] = await Promise.all([bridge.social.audit(500), bridge.library.list()]);
       const item = clipOfPost(post.id, audit, library);
       if (!item) {
-        patch({ error: t("postizRetryNoClip") });
+        patch({ error: t("postizRetryNoClip"), detail: null });
         return;
       }
       onRetry(item, { channelIds: post.channel ? [post.channel.id] : [], texts: post.channel ? { [post.channel.id]: post.content } : {} });
     } catch (err) {
-      patch({ error: errorText(err) });
+      patch({ error: t("postizStepFailed"), detail: errorText(err) });
     }
   };
 
@@ -112,7 +115,7 @@ export default function PostsPanel({ bridge, onRetry, onAccounts, autopilot, onR
   const review = (item: SocialQueueItem) => {
     const clip = autopilot?.library.find((i) => i.id === item.clipId && i.exists);
     if (!clip) {
-      patch({ error: t("postizRetryNoClip") });
+      patch({ error: t("postizRetryNoClip"), detail: null });
       return;
     }
     onReview?.(clip, prefillOfProposal(item));
@@ -143,9 +146,7 @@ export function ProposedView({ items, library, channels, busy, error, onReview, 
     <Card title={t("postizProposedTitle", { count: items.length })} testId="postiz-proposed">
       <p className="text-sm text-ink-2">{t("postizProposedIntro")}</p>
       {error && (
-        <p className="text-xs text-danger" role="alert" data-testid="postiz-proposed-error">
-          {error}
-        </p>
+        <ErrorWords own={t("postizStepFailed")} detail={error} label={t("postizErrorDetails")} alert open testId="postiz-proposed-error" /* --- own-words-first --- */ />
       )}
       {items.length === 0 ? (
         <p className="text-xs text-ink-3" data-testid="postiz-proposed-empty">
@@ -174,9 +175,7 @@ export function ProposedView({ items, library, channels, busy, error, onReview, 
                     </p>
                     {item.reason && <p className="text-ink-2">{t("postizProposedReason", { reason: item.reason })}</p>}
                     {item.status === "failed" && item.error && (
-                      <p className="text-danger" data-testid="postiz-proposal-error">
-                        {item.error}
-                      </p>
+                      <ErrorWords own={t("postizStateError")} detail={item.error} label={t("postizErrorDetails")} className="text-sm" testId="postiz-proposal-error" /* --- own-words-first --- */ />
                     )}
                   </div>
                 </div>
@@ -215,9 +214,8 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
   const t = useTranslations("Desktop");
   const s = settings;
   const noteText = () => {
-    if (!note) return null;
+    if (!note || note.key === "error") return null;
     if (note.key === "proposed") return t("postizAutopilotProposed", { count: note.count ?? 0 });
-    if (note.key === "error") return note.error ?? t("postizAutopilotFailed");
     return t(`postizAutopilotNote.${note.key}`);
   };
   return (
@@ -286,10 +284,14 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
           </p>
         </div>
       )}
-      {noteText() && (
-        <p className={`text-xs ${note?.key === "error" ? "text-danger" : "text-ink-2"}`} data-testid="postiz-autopilot-note">
-          {noteText()}
-        </p>
+      {note?.key === "error" ? (
+        <ErrorWords own={t("postizAutopilotFailed")} detail={note.error} label={t("postizErrorDetails")} open testId="postiz-autopilot-note" /* --- own-words-first --- */ />
+      ) : (
+        noteText() && (
+          <p className="text-xs text-ink-2" data-testid="postiz-autopilot-note">
+            {noteText()}
+          </p>
+        )
       )}
     </Card>
   );
@@ -298,7 +300,7 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
 /** The tab as a function of its state (the tests render it with every state). */
 export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: { state: PostsViewState; onRefresh: () => void; onRetry: (post: SocialPostOutcome) => void; onDelete: (post: SocialPostOutcome) => void; onAccounts: () => void }) {
   const t = useTranslations("Desktop");
-  const { configured, posts, notices, error, message, busy } = state;
+  const { configured, posts, notices, error, detail, message, busy } = state;
   const grouped: Record<PostGroup, SocialPostOutcome[]> = { scheduled: [], posted: [], failed: [], drafts: [] };
   for (const p of posts) grouped[groupOf(p)].push(p);
   const time = (iso: string) => {
@@ -331,9 +333,7 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
           </p>
         )}
         {error && (
-          <p className="text-xs text-danger" role="alert" data-testid="postiz-posts-error">
-            {error}
-          </p>
+          <ErrorWords own={error} detail={detail} label={t("postizErrorDetails")} alert open testId="postiz-posts-error" /* --- own-words-first --- */ />
         )}
         {configured && posts.length === 0 && !busy && <p className="text-xs text-ink-3">{t("postizPostsEmpty")}</p>}
         {POST_GROUPS.filter((g) => grouped[g].length > 0).map((g) => (
@@ -362,9 +362,7 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
                     </a>
                   )}
                   {p.state === "ERROR" && (
-                    <span className="text-danger" data-testid="postiz-post-error">
-                      {p.error || t("postizStateError")}
-                    </span>
+                    <ErrorWords own={t("postizStateError")} detail={p.error} label={t("postizErrorDetails")} className="text-sm" testId="postiz-post-error" /* --- own-words-first --- */ />
                   )}
                   {p.state === "ERROR" && (
                     <button type="button" className={rowBtn} disabled={busy} onClick={() => onRetry(p)} data-testid="postiz-post-retry">

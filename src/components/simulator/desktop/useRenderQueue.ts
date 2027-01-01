@@ -254,7 +254,7 @@ export function useRenderQueue(bridge: DesktopApi | null, pageRef: MutableRefObj
         // --- insights --- (the melody the page has loaded now is the one the file played: the selection's, or the page's own)
         const saved0 = genesWithPlayedMelody(genesOfSavedFile(planned, { durationSec: file.durationSec, cut: "master", features: file.result?.features ?? null /* what the fast export measured of this file */ }), pageRef.current.currentMelody);
         // (C6) a link's, the page's or an AI clip: the playbook's score of the run this file was made of (in slices; never fails the save)
-        const genes = await scoreSavedClip(saved0, { settings: job.settings, seed: job.seed, world, durationSec: file.durationSec, features: file.result?.features, platform: platformOf(job.meta.platform, job.preset), melody: pageMelody, signal: { get aborted() { return cancelled.current.has(job.id); } } });
+        const genes = await scoreSavedClip(saved0, { settings: job.settings, seed: job.seed, world, durationSec: file.durationSec, features: file.result?.features, platform: platformOf(job.meta.platform, job.preset), melody: pageMelody, question: page.modeQuestion(job.settings) /* --- question-gene --- */, signal: { get aborted() { return cancelled.current.has(job.id); } } });
         if (cancelled.current.has(job.id)) return;
         const meta: LibraryMeta = {
           title: job.meta.title || job.name,

@@ -5608,8 +5608,12 @@
     "progress": "Progreso del envío",
     "relaySettings": "Relay",
     "ytSetup": "Configuración de la app de YouTube",
+    "errorDetails": "Detalles del error",
     "errors": {
+      "send": "{platform} no ha publicado este clip.",
       "yt": {
+        "unknown": "YouTube no ha aceptado la petición. Inténtalo de nuevo.",
+        "cancelled": "La subida se ha cancelado.",
         "auth": "La sesión de YouTube ha caducado: vuelve a iniciar sesión.",
         "scope": "Google no concedió el permiso para subir a YouTube: conecta de nuevo y déjalo marcado.",
         "quota": "Se ha agotado por ahora la cuota de la API de YouTube o el límite de subidas de este canal: inténtalo más tarde.",
@@ -5623,6 +5627,10 @@
         "config": "Primero configura un ID de cliente de Google OAuth (Configuración de la app de YouTube)."
       },
       "relay": {
+        "unknown": "El relay no ha respondido como debía. Inténtalo de nuevo.",
+        "badRequest": "El relay no ha aceptado la petición.",
+        "cancelled": "La subida se ha cancelado.",
+        "signIn": "El inicio de sesión no se completó. Conecta la cuenta de nuevo.",
         "network": "No se puede contactar con el relay: revisa su URL y que este sitio esté en su RELAY_ALLOWED_ORIGINS.",
         "unauthorized": "El relay no ha aceptado esta clave de acceso.",
         "forbidden": "El relay ha rechazado esta petición.",
@@ -5634,6 +5642,8 @@
         "badUrl": "La URL del relay no es una dirección http(s) válida."
       },
       "page": {
+        "otherChannel": "Has iniciado sesión en otro canal. Ya está en la lista: márcalo y envía de nuevo.",
+        "accountGone": "Esta cuenta de YouTube ya no está conectada. Conéctala de nuevo y envía el clip.",
         "clipGone": "El clip de este envío ya no está en la lista: elígelo o grábalo de nuevo y envíalo.",
         "otherProfile": "Esta cuenta pertenece a otro perfil de relay: vuelve a ese relay para reintentarlo."
       }
@@ -5998,6 +6008,8 @@
     "postizResultScheduled": "{count, plural, one {# publicación programada} other {# publicaciones programadas}}. Postiz publica a la hora elegida. La pestaña Publicaciones muestra el resultado.",
     "postizResultDraft": "{count, plural, one {# borrador guardado} other {# borradores guardados}} en Postiz.",
     "postizStatePublished": "Publicado",
+    "postizStepFailed": "El paso con Postiz no se completó.",
+    "postizErrorDetails": "Detalles del error",
     "postizStateError": "Postiz no pudo publicarla.",
     "postizWaitingPostiz": "Esperando a Postiz…",
     "postizSeePostsTab": "Sigue en cola. La pestaña Publicaciones muestra el resultado.",
@@ -7783,8 +7795,8 @@
         "sub": "Una herramienta web para hacer vídeos de pelotas rebotando."
       },
       "tiktok-ball-videos": {
-        "title": "Vídeos de pelotas para TikTok",
-        "sub": "Elige un modo, graba el clip y publícalo. Vertical 1080×1920, sin registro."
+        "title": "Vídeos de pelotas que la gente ve enteros",
+        "sub": "Seis pasos, cada uno con su herramienta y fuentes fechadas. Gratis."
       },
       "changelog": {
         "title": "Novedades de {siteName}",

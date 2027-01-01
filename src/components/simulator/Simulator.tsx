@@ -6,7 +6,7 @@ import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
 import { useViralBot, type MadeClip } from "./useViralBot"; // --- viral-bot ---
 import { useHeroStill } from "./useHeroStill"; // --- mode-thumbnails ---
 import { offerPublishClip, type ClipKit } from "@/lib/publish/clips"; // --- social-publish --- finished clips go to the Publish block
-import { clipQuestionOf, otherOpeningOf, type OpeningLines } from "@/lib/clipQuestion"; // --- post-kit --- · --- second-opening --- (otherOpeningOf)
+import { clipQuestionOf, modeQuestion, otherOpeningOf, type OpeningLines } from "@/lib/clipQuestion"; // --- post-kit --- · --- second-opening --- (otherOpeningOf)
 import { beatsOfExport, wholeLoopExport } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending --- (a fast export's beats travel with its clip)
 import { measuredFirstImpactSec } from "@/lib/crew/clip"; // --- cut-keeps-ending ---
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings --- (a clip keeps the loop-style words of its run)
@@ -2135,10 +2135,8 @@ export default function Simulator() {
   // --- post-kit --- what a clip's words and notes in the Publish block follow, as the run was made: the question it shows (Circle
   // Illusion's rings and nested circles have their own), whether its sound holds a loaded song, and a frame wider than tall
   const clipKitOf = (look: SimulatorSettings): ClipKit => {
-    const key = `ClipHooks.${look.mode}`;
-    const own = look.mode !== "illusion" ? "" : look.ilType === "rings" ? t("Simulator.canvasIllusionHookRings") : look.ilType === "nested" ? t("Simulator.canvasIllusionHookNested") : "";
     const size = resolutionToSize(look.recordingResolution);
-    return { question: clipQuestionOf(look, own || (t.has(key) ? t(key) : "")), ownMusic: (!!musicTrack && look.musicVolume > 0) || (look.sliceSong && !!sliceSongInfo), wide: size.width > size.height };
+    return { question: clipQuestionOf(look, modeQuestion(t, look) /* --- question-gene --- */), ownMusic: (!!musicTrack && look.musicVolume > 0) || (look.sliceSong && !!sliceSongInfo), wide: size.width > size.height };
   };
   const clipKitRef = useRef(clipKitOf);
   clipKitRef.current = clipKitOf;
@@ -5327,6 +5325,7 @@ export default function Simulator() {
     currentMelody: customSoundId,
     getWorld: () => splitRunnerRef.current?.canvasSize() ?? (engineRef.current ? { width: engineRef.current.config.width, height: engineRef.current.config.height } : null),
     pageSeed: () => engineRef.current?.getSeed() ?? 1,
+    modeQuestion: (look) => modeQuestion(t, look), // --- question-gene ---
     copy: (botMessages.ViralBot ?? {}) as BotCopy,
     locale: isBotLocale(botLocale) ? botLocale : "en",
     actions: {

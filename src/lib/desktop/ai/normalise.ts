@@ -1,4 +1,5 @@
 import { BOT_PLATFORMS, type BotPlatform } from "@/lib/bot/playbook";
+import { hashtagsToPost } from "@/lib/publish/platforms"; // --- post-kit ---
 // --- ai-cut --- the cut a clip carries (lib/clipEdit): snapped the way the standalone cut task's answer is
 import { DEFAULT_CLIP_EDIT, type ClipEditSpec } from "@/lib/clipEdit/spec";
 import { fitHook, snapClipEdit, type ClipBeats } from "@/lib/clipEdit/propose";
@@ -10,7 +11,7 @@ import { fitHook, snapClipEdit, type ClipBeats } from "@/lib/clipEdit/propose";
  * Llama-3.2-3B on CPU): hashtags without "#", every hashtag in one string, a platform that was not asked for, planIds "1",
  * "2", "3" and placeholders copied from the prompt ("Can it escape in {seconds} seconds?"). Nothing here invents content:
  * text is trimmed and cut to its limit, hashtags are split / prefixed / cleaned / de-duplicated and clamped to 3–15 (padded
- * from the plan's own hashtags when the model wrote fewer than 3), clip names are slugified, platforms mapped from their
+ * from the plan's own hashtags when the model wrote fewer than 3; a TikTok or Instagram item keeps the first five), clip names are slugified, platforms mapped from their
  * common names. Whatever is still wrong afterwards fails the checks as before.
  */
 
@@ -70,6 +71,14 @@ export function normaliseHashtags(value: unknown, fallback: readonly string[] = 
   }
   return words.slice(0, HASHTAGS_MAX).map((w) => `#${w}`);
 }
+
+// --- post-kit ---
+/** The same list as the post takes it: five at most on TikTok and Instagram (lib/publish/platforms.ts), whatever a model wrote. */
+function postedHashtags(value: unknown, platform: unknown, fallback: readonly string[]): unknown {
+  const tags = normaliseHashtags(value, fallback);
+  return Array.isArray(tags) && typeof platform === "string" ? hashtagsToPost(platform, tags as string[]) : tags;
+}
+// --- end post-kit ---
 
 const TRANSLITERATION: Readonly<Record<string, string>> = { ł: "l", Ł: "L", ß: "ss", æ: "ae", Æ: "AE", ø: "o", Ø: "O", đ: "d", Đ: "D", œ: "oe", Œ: "OE", þ: "th", Þ: "Th", ð: "d", Ð: "D", ı: "i" };
 
@@ -168,7 +177,7 @@ export function normaliseCopyResult(result: unknown, platforms: readonly BotPlat
     if ("title" in item) item.title = fitText(item.title, 100);
     if ("hook" in item) item.hook = fitText(item.hook, 120);
     if ("caption" in item) item.caption = fitText(item.caption, 2200);
-    if ("hashtags" in item) item.hashtags = normaliseHashtags(item.hashtags, fallbackHashtags);
+    if ("hashtags" in item) item.hashtags = postedHashtags(item.hashtags, item.platform, fallbackHashtags);
     return item;
   });
   const used = new Set<string>();
@@ -242,7 +251,7 @@ export function normaliseMakeVideosResult(result: unknown, plans: readonly PlanF
     if ("title" in clip) clip.title = fitText(clip.title, 100, vars);
     if ("hook" in clip) clip.hook = fitText(clip.hook, 120, vars);
     if ("caption" in clip) clip.caption = fitText(clip.caption, 2200, vars);
-    if ("hashtags" in clip) clip.hashtags = normaliseHashtags(clip.hashtags, plan?.hashtags ?? []);
+    if ("hashtags" in clip) clip.hashtags = postedHashtags(clip.hashtags, clip.platform, plan?.hashtags ?? []);
     // --- ai-cut --- the cut: snapped to the plan's beats, the address never the model's
     if ("cut" in clip && plan?.beats) {
       const raw = isObject(clip.cut) ? clip.cut : {};
