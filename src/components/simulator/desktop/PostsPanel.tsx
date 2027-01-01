@@ -214,9 +214,8 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
   const t = useTranslations("Desktop");
   const s = settings;
   const noteText = () => {
-    if (!note) return null;
+    if (!note || note.key === "error") return null;
     if (note.key === "proposed") return t("postizAutopilotProposed", { count: note.count ?? 0 });
-    if (note.key === "error") return note.error ?? t("postizAutopilotFailed");
     return t(`postizAutopilotNote.${note.key}`);
   };
   return (
@@ -285,10 +284,14 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
           </p>
         </div>
       )}
-      {noteText() && (
-        <p className={`text-xs ${note?.key === "error" ? "text-danger" : "text-ink-2"}`} data-testid="postiz-autopilot-note">
-          {noteText()}
-        </p>
+      {note?.key === "error" ? (
+        <ErrorWords own={t("postizAutopilotFailed")} detail={note.error} label={t("postizErrorDetails")} open testId="postiz-autopilot-note" /* --- own-words-first --- */ />
+      ) : (
+        noteText() && (
+          <p className="text-xs text-ink-2" data-testid="postiz-autopilot-note">
+            {noteText()}
+          </p>
+        )
       )}
     </Card>
   );
