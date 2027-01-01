@@ -20751,7 +20751,7 @@ const orbBoxPixels = (box) =>
 }
 {
   // The run line follows the Model switch: after Rhythm → Decay it reads what a fresh decay load reads (it once kept the rhythm
-  // field's plan – "never settles – the clip ends the run · in phase at about 30.0s" for a field at rest by ~27 s, in phase at
+  // field's plan – "never settles, so the clip ends the run · in phase at about 30.0s" for a field at rest by ~27 s, in phase at
   // 5 s), and back on Rhythm the rhythm line again. (--- pace-as-look --- round two A4a: both loads on the page's start look, its
   // 26 s cycle written out)
   const runLine = () => page.getByTestId("orb-grid-run").innerText({ timeout: 15000 }).then((text) => text.trim()).catch(() => "");
