@@ -795,7 +795,7 @@ describe("Mode Lab: a refusal names the bound it checks against exactly, never r
   it("says a language's own bound as before: at least 5° and at most 180° for a ring gap", () => {
     const gap = slider("ringBreaker", "gap");
     const f = fieldAt(render({ blPreset: "ringBreaker" }).fields, gap);
-    expect(said(f, "4")).toBe("At least 5 – the old value stays.");
+    expect(said(f, "4")).toBe("At least 5. The old value stays.");
     expect(said(f, "181")).toBe("At most 180. The old value stays.");
   });
 
