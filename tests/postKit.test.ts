@@ -29,6 +29,7 @@ import { planSource } from "@/lib/desktop/queueSources";
 import { postText } from "@/lib/desktop/publish";
 import { defaultTextFor, hashtagCount } from "@/lib/desktop/socialCard";
 import { toQueueProposals } from "@/lib/desktop/autopilot";
+import type { PostizChannel } from "@/lib/desktop/contract";
 import { PlanStore, copyTask, makeVideosTask, type StudioPorts } from "@/lib/desktop/ai/studio";
 import { defaultSettings } from "@/lib/settings";
 
@@ -172,7 +173,7 @@ describe("hashtags within five", () => {
 
   it("keeps an auto-posting plan to it, with the hashtags its text holds already", () => {
     const ten = Array.from({ length: 10 }, (_, i) => `#tag${i}`);
-    const channels = [["tt", "tiktok"], ["ig", "instagram-standalone"], ["yt", "youtube"]].map(([id, platform]) => ({ id, platform, name: id, disabled: false })) as unknown as Parameters<typeof planTask>[0]["channels"];
+    const channels = [["tt", "tiktok"], ["ig", "instagram-standalone"], ["yt", "youtube"]].map(([id, platform]) => ({ id, platform, name: id, picture: null, disabled: false, customer: null })) satisfies PostizChannel[];
     const task = planTask({ clips: [], outcomes: [], channels, perDay: 1, now: 0, quietFrom: "22:00", quietTo: "07:00", language: "en" } as unknown as Parameters<typeof planTask>[0]);
     const answer = (text: string) => ({ proposals: [{ clipId: "c", when: "now", reason: "r", channels: channels.map((c) => ({ integrationId: c.id, text, hashtags: ten })) }] });
     const counts = (text: string) => toQueueProposals((task.normaliseFinal!(answer(text)) as PlanResult).proposals, channels)[0].channels.map((c) => hashtagCount(c.text));
