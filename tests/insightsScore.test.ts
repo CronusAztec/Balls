@@ -28,7 +28,7 @@ import {
 } from "@/lib/insights/score";
 import { GENE_CHECKLIST, GENE_COUNTDOWN_KINDS, GENE_REASON_KEYS, bucketOfSeconds, genesWithScore, reasonsOf, sanitizeGenes, type ClipGenes } from "@/lib/insights/genes";
 import { BOT_PLATFORMS, CHECKLIST, COUNTDOWN_KINDS, HOOK_SEC, LENGTH_BUCKETS, PLATFORMS, RECIPES } from "@/lib/bot/playbook";
-import { FACTS_SLICE_STEPS, drain, edgeTextBox, hasTopHud, planClip, scoreClip, simulateFacts, simulateFactsSteps, type ClipPlan } from "@/lib/bot/planner";
+import { FACTS_SLICE_STEPS, drain, edgeTextBox, endHoldsSec, hasTopHud, planClip, scoreClip, simulateFacts, simulateFactsSteps, type ClipPlan } from "@/lib/bot/planner";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { defaultCaption, type Caption } from "@/lib/captions";
 import { defaultSettings, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
@@ -549,6 +549,30 @@ describe("the question a clip in the house look opens with", () => {
     }
   });
 
+  // (the canvas holds the end banner 1.5 s where the clip has no captions of its own: the question is none)
+  it("changes the hook alone: the ending, the payoff and the rest are scored as without it, and so for a Top Text", () => {
+    const t = words(en);
+    const others = (s: SimulatorSettings, facts: ScoreFacts, question?: string) => scoreOfSettings(s, facts, { question }).reasons.filter((r) => r.id !== "hook");
+    const held: string[] = [];
+    for (const mode of MODE_IDS) {
+      const s = startSettings(mode);
+      for (const payoffSec of [16.5, 17, 18, 19.5]) {
+        const facts = { firstImpactSec: 0.3, payoffSec, clipSec: 20 };
+        expect([mode, payoffSec, others(s, facts, modeQuestion(t, s))]).toEqual([mode, payoffSec, others(s, facts)]);
+      }
+      const late = others(s, { firstImpactSec: 0.3, payoffSec: 17, clipSec: 20 }, modeQuestion(t, s)).find((r) => r.id === "ending")!;
+      if (endHoldsSec(s) === 2) held.push(`${mode} ${late.points}`);
+    }
+    expect(held).toContain("drop 10");
+    expect(held.filter((x) => !x.endsWith(" 10"))).toEqual([]);
+    const neon = { ...defaultSettings("drop"), showWatermark: true };
+    const ending = (s: SimulatorSettings) => others(s, { firstImpactSec: 0.3, payoffSec: 17, clipSec: 20 }).find((r) => r.id === "ending");
+    expect(ending({ ...neon, topText: "Day 4" })).toEqual(ending(neon));
+    // a clip with a caption of its own holds no banner, whatever the question
+    const own = { ...startSettings("drop"), captions: [defaultCaption("text", { text: "Look here" })] };
+    expect(others(own, { firstImpactSec: 0.3, payoffSec: 17, clipSec: 20 }, "Which one?").find((r) => r.id === "ending")!.points).toBe(6);
+  });
+
   it("gives way to a hook caption, goes before a Top Text, and is none where the clip draws none", () => {
     const s = startSettings("classic");
     const own = modeQuestion(words(en), s);
@@ -581,6 +605,15 @@ describe("the question a clip in the house look opens with", () => {
       expect([cut.hookKey, cut.hookChars], title).toEqual(["custom", saved.hookChars]);
       expect(cutHookOf("Watch this", meta)).toBe("Watch this");
     }
+    // a Top Text under the question is not the hook, where the question's words are not at hand: a cut that says it has a hook of its own
+    const both = { ...s, topText: "Day 4" };
+    expect([drawnHookOf(both, 18), drawnHookOf(both, 18, own)]).toEqual([null, clipQuestionOf(s, own)]);
+    const topped = { hook: "Day 4", link: `https://jumpingballslive.com/en/simulator/?${settingsToSearchParams(both)}`, genes: saved };
+    expect(shownHookOf(topped)).toBeNull();
+    const day = genesOfEditorCut({ genes: saved, hook: shownHookOf(topped) }, { mode: "classic", durationSec: 11, copy: { hook: cutHookOf("Day 4", topped), caption: null, hashtags: [] } });
+    expect([day.hookChars, jobCutGenes(saved, { settings: both }, { durationSec: 11, hook: "Day 4" }, 18).hookChars]).toEqual([5, 5]);
+    const kept = genesOfEditorCut({ genes: saved, hook: shownHookOf(topped) }, { mode: "classic", durationSec: 11, copy: { hook: cutHookOf("", topped), caption: null, hashtags: [] } });
+    expect(kept.hookChars).toBe(saved.hookChars);
     // a file saved before the question counted
     const old = { ...saved, hookKey: null, hookChars: 0 } as ClipGenes;
     const item = { fileName: "classic-7.mp4", meta: { title: "classic-7", mode: "classic", seed: 7, link: "https://x/", platform: null, hook: null, caption: null, hashtags: [], genes: old } } as unknown as Parameters<typeof rerenderSource>[0];

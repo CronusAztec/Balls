@@ -93,12 +93,14 @@ export const SCORE_SLICE_MS = 12;
 
 /** The fields of a ClipPlan that scoreClip reads (and only those). */
 export type ScorePlan = Pick<ClipPlan, "settings" | "recipe" | "platform" | "bucket" | "ending" | "episode" | "melodyId" | "captionRoles"> & {
+  /** --- question-gene --- Whether the clip has captions of its own, which decides its end banner's hold: the question or the Top Text read as its hook is none. Absent: as `settings.captions` says. */
+  captioned?: boolean;
   countdown: Pick<ClipPlan["countdown"], "kind" | "source">;
   timing: Pick<ClipPlan["timing"], "clipSec" | "firstImpactSec">;
   payoff: Pick<ClipPlan["payoff"], "atSec" | "position" | "cutGapSec">;
 };
 /** ScorePlan's fields, the nested ones as `parent.field` (tests/insightsScore.test.ts checks scoreClip reads these alone). */
-export const SCORE_PLAN_FIELDS = ["settings", "recipe", "platform", "bucket", "ending", "episode", "melodyId", "captionRoles", "countdown.kind", "countdown.source", "timing.clipSec", "timing.firstImpactSec", "payoff.atSec", "payoff.position", "payoff.cutGapSec"] as const;
+export const SCORE_PLAN_FIELDS = ["settings", "recipe", "platform", "bucket", "ending", "episode", "melodyId", "captionRoles", "captioned", "countdown.kind", "countdown.source", "timing.clipSec", "timing.firstImpactSec", "payoff.atSec", "payoff.position", "payoff.cutGapSec"] as const;
 
 /** What a clip did, as the score reads it (s). */
 export interface ScoreFacts {
@@ -211,10 +213,12 @@ export function hookedSettings(settings: SimulatorSettings, clipSec?: number | n
  * Text where that line is its hook (no hook caption, no arena scoreboard under it); null for none. A bot
  * plan's is its hook (its hook captions are its lines); an AI clip's is its plan's, as the AI's tools left the plan
  * (set_clip_settings changes no caption), never the AI's own hook, which only the TikTok cut's card shows. `clipSec`: the
- * clip's length (captionRolesOf; the settings' clip length when absent).
+ * clip's length (captionRolesOf; the settings' clip length when absent). --- question-gene --- A question the clip draws whose
+ * words are not known here (`own` left out) is null too: the Top Text under it is not its hook.
  */
 export function drawnHookOf(settings: SimulatorSettings, clipSec?: number | null, own = ""): string | null {
   const { settings: hooked, roles } = hookedSettings(settings, finite(clipSec) && clipSec > 0 ? clipSec : settings.recordingDuration, own);
+  if (drawsClipQuestion(settings) && clipQuestionOf(settings, own) === null && hooked.captions.length > settings.captions.length) return null; // --- question-gene ---
   // --- templates --- (in the order a viewer reads them: a hook at the bottom of the square is stacked upwards)
   const text = captionWordsOf(
     hooked.captions,
@@ -283,6 +287,7 @@ export function planLikeFromSettings(clipSettings: SimulatorSettings, facts: Sco
     episode: finite(context.episode) ? context.episode : 0,
     melodyId: melody, // ("ladder" counts as a melody, as a recipe whose mode plays its own notes does)
     captionRoles: roles,
+    captioned: clipSettings.captions.length > 0, // --- question-gene --- (not the hook hookedSettings() adds: the canvas holds the end banner)
     countdown: { kind: counterKind ?? recipe?.countdown.kind ?? "timer", source: counter ? "caption" : "hud" },
     timing: { clipSec, firstImpactSec: finite(facts.firstImpactSec) && facts.firstImpactSec >= 0 ? facts.firstImpactSec : null },
     payoff: at === null ? { atSec: null, position: null, cutGapSec: null } : { atSec: at, position: at / clipSec, cutGapSec: cut ? at - clipSec : null },

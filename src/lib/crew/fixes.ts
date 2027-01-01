@@ -464,6 +464,7 @@ export function playbookOf(clip: CrewClip): { score: number; reasons: ScoreReaso
     episode: clip.episode,
     melodyId: melody,
     captionRoles: clip.captionRoles,
+    captioned: clip.settings.captions.length > 0, // --- question-gene --- (a saved clip's captions may start with its Top Text)
     countdown: clip.countdown ?? { kind: "timer", source: "hud" },
     timing: { clipSec: clip.timing.clipSec, firstImpactSec: clip.timing.firstImpactSec },
     payoff: { atSec: clip.payoff.atSec, position: clip.payoff.position, cutGapSec: clip.payoff.cutGapSec },

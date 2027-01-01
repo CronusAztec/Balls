@@ -1614,9 +1614,10 @@ const luminance = (hex: string) => {
  * Scores a plan 0–100 against the checklist of docs/virality-playbook.md §3 (CHECKLIST): motion in the first second, the
  * hook on screen and inside the safe zone, a visible countdown, the payoff in the last 20 % (or 0.5–1 s after a cut), a
  * length that fits the bucket and the platform, sound with a melody, the ending, series continuity and the look. Pure: it
- * reads the plan only, so it ranks candidates and shows the user why a clip was picked.
+ * reads the plan only, so it ranks candidates and shows the user why a clip was picked. --- question-gene --- `captioned`: whether
+ * the clip has captions of its own, where `settings.captions` holds a line that is none (lib/insights/score.ts hookedSettings).
  */
-export function scoreClip(plan: ClipPlan): { score: number; reasons: ScoreReason[] } {
+export function scoreClip(plan: ClipPlan & { captioned?: boolean }): { score: number; reasons: ScoreReason[] } {
   const s = plan.settings;
   const recipe = botRecipeById(plan.recipe); // --- templates --- (a playbook recipe, or a template's: its sound and its cast)
   const reasons: ScoreReason[] = [];
@@ -1694,7 +1695,7 @@ export function scoreClip(plan: ClipPlan): { score: number; reasons: ScoreReason
   if (plan.ending === "resolved") {
     // The mode's own end screen (a winner banner) belongs to the payoff; the tail beyond it is what breaks the loop.
     const tail = p.atSec === null ? Infinity : clip - p.atSec;
-    const allowance = endHoldsSec(s) - HOLD_SEC.stop;
+    const allowance = endHoldsSec(s, plan.captioned) - HOLD_SEC.stop;
     add("ending", tail <= 2.5 + allowance ? 10 : tail <= 4 + allowance ? 6 : 2, tail <= 4 + allowance ? "endingLoop" : "endingLongTail", { tail: Number.isFinite(tail) ? tail.toFixed(1) : "–" });
   } else {
     const q = plan.captionRoles.findIndex((r) => r === "question");
