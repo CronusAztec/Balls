@@ -125,9 +125,9 @@ export function clipNameOf(plan: Pick<ClipPlan, "recipe" | "template">, copy: Bo
 }
 // --- end bot-templates ---
 
-/** --- mode-thumbnails --- A clip's cover frame in words: "12.4 s – the payoff on screen". */
+/** --- mode-thumbnails --- A clip's cover frame in words: "12.4 s, the payoff on screen". */
 export function coverText(cover: CoverFrame, copy: BotCopy): string {
-  return fillTemplate(copyString(copy, "cover.at") || "{sec} s – {why}", { sec: cover.atSec.toFixed(1), why: copyString(copy, `cover.sources.${cover.source}`) || cover.source });
+  return fillTemplate(copyString(copy, "cover.at") || "{sec} s, {why}", { sec: cover.atSec.toFixed(1), why: copyString(copy, `cover.sources.${cover.source}`) || cover.source });
 }
 
 // --- post-kit ---

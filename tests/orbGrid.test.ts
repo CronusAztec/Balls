@@ -1670,7 +1670,7 @@ describe("Bouncing Orbs: the panel's run line follows the model and every settin
     expect(keptPlans(decay, rhythm).line).toBe(freshLine(rhythm));
     // (the line a kept rhythm plan gave the decay model: a field that does settle, resolving at 5 s – not at the cycle's 30 s;
     // --- finales-in-clip --- the page's cycle is 26 s now)
-    expect(orbGridRunLine(t, summaryOf(rhythm), null)).toBe("144 orbs · never settles – the clip ends the run · in phase at about 26.0s");
+    expect(orbGridRunLine(t, summaryOf(rhythm), null)).toBe("144 orbs · never settles, so the clip ends the run · in phase at about 26.0s");
   });
 
   it("keeps no stale plan: a change of any setting the summaries read reads like a fresh load of the new settings", () => {
