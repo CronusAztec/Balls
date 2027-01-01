@@ -27312,7 +27312,7 @@ await smokeBlock("export-result", async () => {
     `(${JSON.stringify(small.map((r) => ({ error: r.error, y: [r.before?.y, r.after?.y], frame: r.after?.frame, transport: r.after?.transport, result: r.after?.result })))})`,
   );
   // --- check-on-result --- a clip of 1 s stops long before its run's end (three rings): the result says so in one line, and its
-  // link opens Clip check on that run; a whole run's clip and a recording have no such line
+  // link opens Clip check on that run; a whole run's clip has no such line. (1.24.1) A recording its 3 s ended before the run has it too
   const cutShort = async (width, height, touch) => {
     const seen = {};
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true });
@@ -27346,8 +27346,8 @@ await smokeBlock("export-result", async () => {
   };
   const short1 = [await cutShort(1280, 720, false), await cutShort(390, 844, true)];
   check(
-    "export-result: a clip that stops before its run's end says so in one line whose link opens Clip check (1280 × 720 and 390 × 844, in the phone's row and whole on a tap), and a whole run's clip and a recording have no such line",
-    short1.every((r) => !r.error && r.after?.result?.note === "This clip stops before the run ends." && inView(r.after) && r.check) && docked(short1[1]) && inView(short1[1].whole) && ended.after?.result?.note === null && recorded.every((r) => r.after?.result?.note === null),
+    "export-result: a clip that stops before its run's end says so in one line whose link opens Clip check (1280 × 720 and 390 × 844, in the phone's row and whole on a tap), a recording its length ended says the same, and a whole run's clip has no such line",
+    short1.every((r) => !r.error && r.after?.result?.note === "This clip stops before the run ends." && inView(r.after) && r.check) && docked(short1[1]) && inView(short1[1].whole) && ended.after?.result?.note === null && recorded.every((r) => r.after?.result?.note === "This clip stops before the run ends."),
     `(${JSON.stringify({ short1: short1.map((r) => ({ error: r.error, result: r.after?.result, whole: r.whole?.result, check: r.check })), ended: ended.after?.result?.note, recorded: recorded.map((r) => r.after?.result?.note) })})`,
   );
   // --- second-opening --- Same run, other opening: a house look's clip offers one more file of the same run with another line at its
