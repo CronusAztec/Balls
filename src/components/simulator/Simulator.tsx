@@ -213,7 +213,7 @@ import { starChordsSettingsOf } from "@/lib/physics/starChords"; // --- chord-st
 // --- video-beats --- beats from a video or audio file, hand-placed markers, On beat
 import { useVideoBeats } from "./useVideoBeats";
 import { videoBeatsCarryOver } from "@/lib/simulation/videoBeatsSettings";
-// --- daily-gallery --- the daily challenge (lib/daily.ts): `daily=` links, the Play today's seed button, the end-of-run panel
+// --- daily-gallery --- the daily challenge (lib/daily.ts): `daily=` links, the Play today's run button, the end-of-run panel
 import { DAILY_PARAM, dailyFromParam, dailySettings } from "@/lib/daily";
 import { useDailyChallenge } from "./useDailyChallenge";
 import { DailyBar, DailyResultPanel } from "./DailyChallengeUi";
@@ -5549,7 +5549,7 @@ export default function Simulator() {
             {t("Simulator.recordingStartError")}
           </p>
         )}
-        {/* --- daily-gallery --- the daily challenge on the page and the Play today's seed button */}
+        {/* --- daily-gallery --- the daily challenge on the page and the Play today's run button */}
         <DailyBar active={daily.active} busy={daily.busy} disabled={isRecording || isSearching || fastRunning || batchRender.running || !engineReady} onPlay={() => void daily.playToday()} />
         {/* --- obstacle-editor --- how the obstacles are edited on the canvas */}
         {obstacleEditing && (
@@ -5904,7 +5904,7 @@ export default function Simulator() {
     </div>
   );
 
-  // --- review fix (site-redesign) --- scroll-mt-14: a scroll to the studio (a mode picked in the picker, Play today's seed,
+  // --- review fix (site-redesign) --- scroll-mt-14: a scroll to the studio (a mode picked in the picker, Play today's run,
   // a bot clip opened) stops below the 56 px sticky header instead of sliding the stage strip and the search under it
   return (
     <main id="simulator" ref={mainRef} className="studio-main scroll-mt-14">

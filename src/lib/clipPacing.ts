@@ -295,7 +295,7 @@ interface LookFindTarget {
    * no look of the row plays, picked in the panel or named by a link (Land Claim's pyramid); (--- find-every-look --- round four
    * M3.1) or "lab" for a Mode Lab game that only the lab's own picker opens (no look of the row plays it). (--- challenge-on-start
    * --- round four M3.2, D2) The Challenge look plays on the start look since (lib/studioLooks.ts lookSettings): a "daily" entry on
-   * the link base's run is the daily deal's, which a `daily=` link and Play today's seed play; the Challenge look's own follow.
+   * the link base's run is the daily deal's, which a `daily=` link and Play today's run play; the Challenge look's own follow.
    */
   look: string;
   run: Partial<SimulatorSettings>;

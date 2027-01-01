@@ -5049,7 +5049,7 @@
     "homeLabel": "La partida de hoy.",
     "homeText": "Una nueva cada día, la misma para todos.",
     "homeRun": "{mode}",
-    "play": "Jugar la semilla de hoy",
+    "play": "Jugar la partida de hoy",
     "streak": "{days, plural, one {# día seguido} other {# días seguidos}}",
     "barActive": "Reto diario n.º {number} · {mode}",
     "resultTitle": "Reto diario n.º {number} completado",

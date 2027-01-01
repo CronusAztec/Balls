@@ -5049,7 +5049,7 @@
     "homeLabel": "Today's run.",
     "homeText": "A new one every day, the same for everyone.",
     "homeRun": "{mode}",
-    "play": "Play today's seed",
+    "play": "Play today's run",
     "streak": "{days, plural, one {# day} other {# days}} in a row",
     "barActive": "Daily challenge #{number} · {mode}",
     "resultTitle": "Daily challenge #{number} done",

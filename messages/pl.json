@@ -5049,7 +5049,7 @@
     "homeLabel": "Dzisiejszy przebieg.",
     "homeText": "Codziennie nowy, taki sam dla wszystkich.",
     "homeRun": "{mode}",
-    "play": "Zagraj dzisiejsze ziarno",
+    "play": "Uruchom dzisiejszy przebieg",
     "streak": "{days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}} z rzędu",
     "barActive": "Wyzwanie dnia #{number} · {mode}",
     "resultTitle": "Wyzwanie dnia #{number} ukończone",

@@ -34,6 +34,9 @@ const words = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g,
 describe("the daily challenge in the notes column", () => {
   afterEach(() => vi.useRealTimers());
   const bar = (date: string | null, locale: keyof typeof CATALOGS = "en") => render(createElement(DailyBar, { active: date ? dailyChallenge(date) : null, busy: false, disabled: false, onPlay: () => {} }), locale);
+  it("calls it what the home page calls it", () => {
+    for (const catalog of Object.values(CATALOGS)) expect(catalog.Daily.play).toBe(catalog.Daily.homePlay);
+  });
 
   it("offers today's seed until it is on the page, and still over a past day's", () => {
     vi.useFakeTimers();

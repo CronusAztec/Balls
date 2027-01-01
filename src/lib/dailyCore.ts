@@ -2,7 +2,7 @@
  * --- daily-gallery --- The daily challenge: one mode and one seed a day, the same for every visitor.
  *
  * Everything is derived from the UTC date alone (no server, no clock but the visitor's), so the landing card, the
- * simulator's "Play today's seed" button, a `?daily=1` link and a shared `?daily=2026-10-01` link all agree:
+ * simulator's "Play today's run" button, a `?daily=1` link and a shared `?daily=2026-10-01` link all agree:
  *
  *  - the **seed** is a 32-bit hash of the date key (FNV-1a + the murmur3 finaliser), mapped onto 1 … 2³¹ − 2 – a seed the
  *    engine and the `seed=` link parameter accept;

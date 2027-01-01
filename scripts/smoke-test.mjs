@@ -11199,7 +11199,7 @@ await smokeBlock("review-fix-modes-gerald-odd", async () => {
 
 await smokeBlock("daily-gallery", async () => {
 // --- daily-gallery --- the preset gallery (cards, preview images, Try it) and the daily challenge (the landing card, daily=
-// links, the Play today's seed button, the end-of-run panel that copies the challenge link, the streak)
+// links, the Play today's run button, the end-of-run panel that copies the challenge link, the streak)
 {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(BASE).origin });
   const basePath = new URL(BASE).pathname.replace(/\/+$/, "");
@@ -11346,18 +11346,18 @@ await smokeBlock("daily-gallery", async () => {
   await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
   const cardPinned = await pinnedRun(daily.mode, daily.seed, daily.date);
   const barActive = await page.getByTestId("daily-bar").getAttribute("data-daily-active").catch(() => null);
-  check("daily: the card's Play today's seed opens today's mode with its seed pinned (daily=<date> in the address)", cardPinned && barActive === daily.date, `(${page.url().slice(0, 140)}, bar ${barActive})`);
+  check("daily: the card's Play today's run opens today's mode with its seed pinned (daily=<date> in the address)", cardPinned && barActive === daily.date, `(${page.url().slice(0, 140)}, bar ${barActive})`);
 
   // 5. A mode change ends the challenge: the bar forgets it and the address drops daily=.
   await page.evaluate((mode) => window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: mode })), daily.mode === "lines" ? "classic" : "lines");
   const ended = await page.waitForFunction(() => document.querySelector("[data-testid=daily-bar]")?.getAttribute("data-daily-active") === "" && !new URLSearchParams(location.search).has("daily"), null, { timeout: 10000 }).then(() => true).catch(() => false);
   check("daily: changing the mode ends the challenge (the bar and the address forget it)", ended, `(${page.url().slice(0, 120)})`);
 
-  // 6. The simulator's Play today's seed button loads it from any setup.
+  // 6. The simulator's Play today's run button loads it from any setup.
   await page.goto(`${BASE}/en/simulator/?mode=lines&g=450&ac=2`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Play today's seed/ }).click();
+  await page.getByRole("button", { name: /Play today's run/ }).click();
   const buttonPinned = await pinnedRun(daily.mode, daily.seed, daily.date);
-  check("daily: the simulator's Play today's seed button loads today's challenge over any setup (a race ends)", buttonPinned && !search().has("ac") && search().get("g") !== "450", `(${page.url().slice(0, 140)})`);
+  check("daily: the simulator's Play today's run button loads today's challenge over any setup (a race ends)", buttonPinned && !search().has("ac") && search().get("g") !== "450", `(${page.url().slice(0, 140)})`);
 
   // 7. The finished run: the end-of-run panel with the run length and the streak; its button copies the challenge link;
   //    the landing card then shows the day as played.
@@ -15201,7 +15201,7 @@ await smokeBlock("review-fix-site-redesign", async () => {
     check("rail at 1280 px: every item shows its label beside its icon, in full and inside the rail, with no hover label; every item has a title", labels.length >= 11 && labels.some((l) => l.text === "Visual Effects") && labels.every((l) => l.shown && l.full) && titles && noHoverLabel, `(${JSON.stringify(labels.filter((l) => !l.shown || !l.full))}, titles ${titles}${titles ? "" : ` ${JSON.stringify(labels.filter((l) => l.title !== l.text).map((l) => [l.text, l.title]))}`}, no hover label ${noHoverLabel})`);
 
     // 4. Hit targets at 1280 px: the speeds (once started), the number fields, the Outcome picker, Change mode, the Face and
-    // Rainbow choices, Play today's seed – 32 px at least.
+    // Rainbow choices, Play today's run – 32 px at least.
     await p.locator(".studio-panel-foot input.switch").check();
     await railButton(p, "Ball & Physics").click();
     await p.getByRole("button", { name: /Start Simulator/ }).click();
@@ -15218,7 +15218,7 @@ await smokeBlock("review-fix-site-redesign", async () => {
     };
     await p.locator(".studio-panel-foot input.switch").uncheck();
     const all = [...sizes.speeds, ...sizes.numberFields, ...sizes.outcome, ...sizes.changeMode, ...sizes.face, ...sizes.rainbow, ...sizes.daily, sizes.panelButtons];
-    check("hit targets at 1280 px: speeds, number fields, Outcome, Change mode, Face, Rainbow, Play today's seed and every panel button are 32 px or more", sizes.speeds.length === 4 && sizes.numberFields.length > 0 && sizes.changeMode.length === 1 && sizes.face.length > 0 && sizes.rainbow.length > 0 && sizes.daily.length === 1 && all.every((h) => h >= 32), `(${JSON.stringify(sizes)})`);
+    check("hit targets at 1280 px: speeds, number fields, Outcome, Change mode, Face, Rainbow, Play today's run and every panel button are 32 px or more", sizes.speeds.length === 4 && sizes.numberFields.length > 0 && sizes.changeMode.length === 1 && sizes.face.length > 0 && sizes.rainbow.length > 0 && sizes.daily.length === 1 && all.every((h) => h >= 32), `(${JSON.stringify(sizes)})`);
 
     // 5. Picking a mode in the picker keeps the stage strip (and the panel's search) below the sticky header.
     await p.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });

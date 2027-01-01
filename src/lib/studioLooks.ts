@@ -111,7 +111,7 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
  * (`cardLinkPatch`), any other its link read on the mode's link base.
  * (--- challenge-on-start --- round four M3.2, D2) The Challenge look plays on the start look: the start look with the fields
  * the daily deal sets apart from the link base, so its run ends inside the clip as the start look's does. The daily deal itself
- * (a `daily=` link, Play today's seed: lib/daily.ts dailySettings) stays on the link base, so every past day replays as played.
+ * (a `daily=` link, Play today's run: lib/daily.ts dailySettings) stays on the link base, so every past day replays as played.
  */
 export function lookSettings(mode: ModeId, look: Pick<StudioLook, "kind" | "query">): SimulatorSettings {
   if (look.kind === "plain") return startSettings(mode); // --- pace-as-look ---

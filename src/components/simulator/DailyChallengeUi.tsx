@@ -8,7 +8,7 @@ import type { DailyResult } from "./useDailyChallenge";
 
 /*
  * --- daily-gallery --- The simulator's daily-challenge UI in the run's notes: the line with the challenge on the page and
- * the "Play today's seed" button, and the end-of-run block that invites to share the run (it copies the challenge's
+ * the "Play today's run" button, and the end-of-run block that invites to share the run (it copies the challenge's
  * link); on a phone, where the notes are a sheet, the run-end dock by the bar says the result and copies the
  * link too (studio/RunEndCard.tsx). Nothing here is drawn on or over the canvas, so a recording never shows it and it covers no verdict.
  */

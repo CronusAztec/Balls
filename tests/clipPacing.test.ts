@@ -351,7 +351,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     return { ...start, ...lookPatch(row, found, start) };
   }
   /**
-   * --- challenge-on-start --- (round four M3.2, D2) The daily deal's run of `mode`, as a `daily=` link and Play today's seed play
+   * --- challenge-on-start --- (round four M3.2, D2) The daily deal's run of `mode`, as a `daily=` link and Play today's run play
    * it: the deal's look read on the link base. The Challenge look of the Looks row ("daily") plays on the start look since.
    */
   function onDeal(mode: ModeId): SimulatorSettings {
@@ -1013,7 +1013,7 @@ describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start
     expect([on("circle-royale").btCount, on("circle-royale").ballSpeed, on("circle-royale").btArena, clipPacingFindSec(on("circle-royale"))]).toEqual([12, 400, "circle", 19.5]);
     // --- challenge-on-start --- (round four M3.2, D2) the Challenge look's ten squares play at the start look's speed 700 and
     // offer 16.5 s (seeds 1–100 in both worlds: 22 of 200 within 0.5 s, over at 8.3–26.8 s); the daily deal itself (a `daily=`
-    // link, Play today's seed) keeps its ten squares at speed 400 and the page's 30, as the Challenge look did until then
+    // link, Play today's run) keeps its ten squares at speed 400 and the page's 30, as the Challenge look did until then
     expect([on("daily").btCount, on("daily").ballSpeed, clipPacingFindSec(on("daily"))]).toEqual([10, 700, 16.5]);
     const deal = settingsFromSearchParams(new URLSearchParams(`mode=battle&${DAILY_POOL.find((entry) => entry.mode === "battle")!.look}`));
     expect([deal.btCount, deal.ballSpeed, clipPacingFindSec(deal)]).toEqual([10, 400, 30]);
