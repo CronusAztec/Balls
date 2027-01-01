@@ -324,7 +324,8 @@ describe("the queue's bridge channels", () => {
   const page = "app://jumpingballslive/en/simulator/";
   it("check their arguments before the handler runs: proposals bounded and free of TikTok's choices, approve with the card's request", async () => {
     const handler = vi.fn(async () => "ok");
-    const ok: SocialProposalInput = proposal("clip-1", [{ integrationId: "int-tt", platform: "tiktok", text: "t", settings: { __type: "tiktok", title: "x" } }], "2027-01-01T10:00:00.000Z");
+    const ahead = new Date(Date.now() + 24 * 3600_000).toISOString(); // (the check reads the real clock, so a fixed date here passes one day)
+    const ok: SocialProposalInput = proposal("clip-1", [{ integrationId: "int-tt", platform: "tiktok", text: "t", settings: { __type: "tiktok", title: "x" } }], ahead);
     await expect(guarded(IPC.socialQueuePropose as IpcChannel, handler, page, [[ok], "ai"])).resolves.toBe("ok");
     await expect(guarded(IPC.socialQueuePropose as IpcChannel, handler, page, [[ok], "bot"])).rejects.toThrow(/by must be/);
     await expect(guarded(IPC.socialQueuePropose as IpcChannel, handler, page, [[], "ai"])).rejects.toThrow(/1 to 5/);
@@ -334,7 +335,7 @@ describe("the queue's bridge channels", () => {
     await expect(guarded(IPC.socialQueuePropose as IpcChannel, handler, page, [[{ ...ok, reason: "x".repeat(301) }], "ai"])).rejects.toThrow(/reason/);
     expect(checkIpcArgs(IPC.socialQueuePropose, [[{ ...ok, when: null }], "user"])).toBeNull();
     expect(checkIpcArgs(IPC.socialQueuePropose, [[{ ...ok, channels: [ok.channels[0], ok.channels[0]] }], "ai"])).toMatch(/duplicate channel/);
-    const future = { ...request("clip-1"), when: "2027-01-01T10:00:00.000Z" }; // (the check reads the real clock)
+    const future = { ...request("clip-1"), when: ahead };
     expect(checkIpcArgs(IPC.socialQueueApprove, ["q1", future])).toBeNull();
     expect(checkIpcArgs(IPC.socialQueueApprove, ["q1", request("clip-1")])).toMatch(/when must be/); // a time that has passed
     expect(checkIpcArgs(IPC.socialQueueApprove, ["", future])).toMatch(/approve\(id, request\)/);
