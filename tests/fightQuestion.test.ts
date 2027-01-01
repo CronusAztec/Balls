@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FL_HOUSE_LABELS, flHouseHook, flHouseQuestion } from "@/components/simulator/fightLeague/house";
+import { DEFAULT_FL_HOUSE_LABELS, flHouseHook, flHouseQuestion, flRaceQuestion } from "@/components/simulator/fightLeague/house";
 import type { FlHouseLabels } from "@/components/simulator/fightLeague/frame";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { clipQuestionOf, openingTitle, otherOpeningOf } from "@/lib/clipQuestion";
@@ -22,9 +22,9 @@ const wordsOf = (locale: Locale): FlHouseLabels => {
   const m = LOCALES[locale].FightLeague;
   return { ...DEFAULT_FL_HOUSE_LABELS, hook2: m.canvasFlHook2, hook3: m.canvasFlHook3, hook4: m.canvasFlHook4, hookBracket: m.canvasFlHookBracket, hookBoss: m.canvasFlHookBoss };
 };
-function fight(query: string) {
+function fight(query: string, seed = 18) {
   const s = settingsFromSearchParams(new URLSearchParams(`mode=fightLeague&theme=plate&hk=1&flRu=heavy&${query}`));
-  const engine = createEngineForSettings(physicsConfigOfSettings(s, { width: 800, height: 800 }), s.mode, modeSettingsOfSettings(s), 18);
+  const engine = createEngineForSettings(physicsConfigOfSettings(s, { width: 800, height: 800 }), s.mode, modeSettingsOfSettings(s), seed);
   return { s, view: engine.getFightLeagueView() };
 }
 const asked = (query: string) => {
@@ -46,6 +46,21 @@ describe("the question of a fight, as the words of its clip", () => {
   it("asks a bracket's and a boss run's own question", () => {
     expect(asked("flM=bracket")).toEqual([en, pl, es].map((m) => m.FightLeague.canvasFlHookBracket));
     expect(asked("flM=boss&fl1=thor")).toEqual(["How many can Thor beat?", pl.FightLeague.canvasFlHookBoss.replace("[a]", "Thor"), "¿A cuántos vence Thor?"]);
+  });
+
+  it("is a race's when its arenas all ask it, and no one fight's when they differ", () => {
+    const words = wordsOf("en");
+    const duel = [1, 2].map((seed) => fight("fl1=thor&fl2=loki", seed).view);
+    expect(flRaceQuestion(duel, words)).toBe("Thor or Loki?");
+    expect(flRaceQuestion([duel[0]], words)).toBe("Thor or Loki?");
+    // (a random slot draws by its arena's seed, and an arena may play another mode)
+    const drawn = [1, 2, 3, 4].map((seed) => fight("fl1=thor&fl2=random", seed).view);
+    expect(new Set(drawn.map((view) => flHouseQuestion(view, words))).size).toBeGreaterThan(1);
+    expect(flRaceQuestion(drawn, words)).toBe("");
+    expect(flRaceQuestion([duel[0], null], words)).toBe("");
+    expect(flRaceQuestion([], words)).toBe("");
+    const sim = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
+    expect(sim).toContain("look.arenaCount > 1 ? (splitRunnerRef.current?.getEngines() ?? []) : [engine]");
   });
 
   it("is the painter's text, its second line after a space", () => {

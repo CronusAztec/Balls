@@ -233,6 +233,15 @@ export function flHouseQuestion(view: HeadView, words: FlHouseLabels): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/**
+ * A race's question: the one its arenas all ask. "" when one plays another mode (a null view) or other fighters (a random slot draws
+ * by its arena's seed): one fight's names are then not the whole clip's.
+ */
+export function flRaceQuestion(views: readonly (HeadView | null)[], words: FlHouseLabels): string {
+  const asked = new Set(views.map((view) => (view ? flHouseQuestion(view, words) : "")));
+  return asked.size === 1 ? [...asked][0] : "";
+}
 // --- end fight-question ---
 
 /**

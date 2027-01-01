@@ -204,7 +204,7 @@ import { flClipKoFraction, flClipRecordingSec, planFlClip, type FlClipPlan } fro
 import { flShowClipEstimateSec } from "@/lib/physics/modes/fightLeagueShow";
 import { flClipBridge, flClipGone, flOwnClipSec, measureFlKoSec } from "./fightLeague/makeClip";
 import { fightLengthKey } from "./fightLeague/useFightLength"; // --- fight-panel ---
-import { DEFAULT_FL_HOUSE_LABELS, flHouseQuestion } from "./fightLeague/house"; // --- fight-question ---
+import { DEFAULT_FL_HOUSE_LABELS, flRaceQuestion } from "./fightLeague/house"; // --- fight-question ---
 // --- end fl-overhaul ---
 import { LC_HUD_BAND, landClaimClipSec, landClaimSettingsOf } from "@/lib/physics/modes/landClaim"; // --- land-claim --- (--- low-findings-2 --- LC_HUD_BAND: the loop HUD stacks under it)
 import { COLOUR_SORT_ENGINE_KEYS, COLOUR_SORT_HUD_KEYS, colourSortCounterTemplate, colourSortSettingsOf, colourSortTotal } from "@/lib/physics/colourSortSettings"; // --- colour-sort ---
@@ -2136,10 +2136,11 @@ export default function Simulator() {
   // --- post-kit --- what a clip's words and notes in the Publish block follow, as the run was made: the question it shows (Circle
   // Illusion's rings and nested circles have their own), whether its sound holds a loaded song, and a frame wider than tall
   // --- fight-question --- the question the clip asks by itself: the mode's (`ClipHooks.<mode>`), and in Fight League the fight's own
-  // ("Thor or Loki?"), as the painter writes it, read off the engine that played the run. Without one (a race: an arena each) the mode's
+  // ("Thor or Loki?"), as the painter writes it, read off the engine that played the run. A race asks it when its arenas all do, else the mode's
   const fightWordsRef = useRef(DEFAULT_FL_HOUSE_LABELS); // (the canvas' words in the page's language, set where `labels` is made, below)
   const ownQuestionOf = (look: SimulatorSettings, engine: PhysicsEngine | null): string => {
-    const fight = look.mode === "fightLeague" && look.arenaCount < 2 && engine?.isFightLeagueMode() ? flHouseQuestion(engine.getFightLeagueView(), fightWordsRef.current) : "";
+    const arenas = look.mode !== "fightLeague" || !engine ? [] : look.arenaCount > 1 ? (splitRunnerRef.current?.getEngines() ?? []) : [engine];
+    const fight = flRaceQuestion(arenas.map((arena) => (arena.isFightLeagueMode() ? arena.getFightLeagueView() : null)), fightWordsRef.current);
     return fight || modeQuestion(t, look) /* --- question-gene --- */;
   };
   const clipKitOf = (look: SimulatorSettings, engine: PhysicsEngine | null = engineRef.current): ClipKit => {
