@@ -29,6 +29,8 @@ export interface DesktopPageHooks {
   currentMelody: string | null;
   getWorld: () => BotWorld | null;
   pageSeed: () => number;
+  /** --- question-gene --- The question a clip of these settings opens with in the house look, where nobody typed one. */
+  modeQuestion: (settings: SimulatorSettings) => string;
   copy: BotCopy;
   locale: BotLocale;
   actions: {

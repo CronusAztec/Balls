@@ -333,7 +333,7 @@ function DesktopStudio({ bridge, page }: { bridge: DesktopApi; page: DesktopPage
         // --- ai-cut --- a master's re-render makes its cut again; a cut file's re-render is the master alone
         // --- insights --- a re-render is the same clip: it keeps the genes it was made with (the Clip editor's genes of a cut and a
         // clip saved before 1.6.0 get the link's, with the item's copy, so the master is scored from its run)
-        const clip = rerenderSource(item, settings, linkSeed(item.meta.link) ?? item.meta.seed);
+        const clip = rerenderSource(item, settings, linkSeed(item.meta.link) ?? item.meta.seed, pageRef.current.modeQuestion(settings) /* --- question-gene --- */);
         const codec = item.encoder?.startsWith("hevc") || item.encoder === "libx265" ? "hevc" : item.encoder?.startsWith("av1") || item.encoder?.includes("av1") ? "av1" : "h264";
         queue.add(expandBatch([clip], rerenderOptions(settings, codec, presetForPlatform(item.meta.platform)))); // --- uncap-all --- (review fix) (the page's frame rate as typed, not 30 or 60)
         show("queue");

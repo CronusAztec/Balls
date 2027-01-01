@@ -68,16 +68,16 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
         if (!plan || plan.clips.length === 0) throw new Error(t("queueNoBotPlan"));
         clips.push(...plan.clips.map(planSource));
       } else if (source === "random") {
-        for (const seed of randomSeeds(Math.min(count, MAX_QUEUE_JOBS))) clips.push(seedSource(page.settings, seed));
+        for (const seed of randomSeeds(Math.min(count, MAX_QUEUE_JOBS))) clips.push(seedSource(page.settings, seed, undefined, page.modeQuestion(page.settings)));
       } else {
-        if (parsed.entries.length === 0) clips.push(seedSource(page.settings, page.pageSeed()));
+        if (parsed.entries.length === 0) clips.push(seedSource(page.settings, page.pageSeed(), undefined, page.modeQuestion(page.settings)));
         for (const entry of parsed.entries) {
           if (entry.link) {
             const r = await resolveLinkSettings(entry.link);
             if (!r.ok) continue;
             const settings = linkJobSettings(r.settings, page.settings);
-            clips.push(seedSource(settings, entry.seed ?? randomSeeds(1)[0], { kind: "link", link: entry.link }));
-          } else clips.push(seedSource(page.settings, entry.seed ?? randomSeeds(1)[0]));
+            clips.push(seedSource(settings, entry.seed ?? randomSeeds(1)[0], { kind: "link", link: entry.link }, page.modeQuestion(settings)));
+          } else clips.push(seedSource(page.settings, entry.seed ?? randomSeeds(1)[0], undefined, page.modeQuestion(page.settings)));
         }
       }
       const specs = expandBatch(clips, { resolutions, fps, codecs, presets });

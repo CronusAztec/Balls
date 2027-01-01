@@ -1,4 +1,5 @@
-import { defaultCaption, isOpenEnded, type Caption } from "@/lib/captions";
+import { defaultCaption, headPart, isOpenEnded, type Caption } from "@/lib/captions";
+import { clipQuestionOf, drawsClipQuestion } from "@/lib/clipQuestion"; // --- question-gene ---
 import { captionBaseFont, captionWordsOf, drain, endHoldsSec, FACTS_SLICE_STEPS, hasTopHud, payoffSecOf, scoreClip, simulateFactsSteps, type CaptionRole, type ClipPlan, type FactsRecipe, type PayoffMoment, type RunFacts, type ScoreReason } from "@/lib/bot/planner";
 import { createEngineForSettings, stepPlaybackMs } from "@/lib/simulation/finder"; // --- crew --- (the payoff's moment)
 import { BOT_FRAME, BOT_PLATFORMS, HOOK_SEC, PLATFORMS, RECIPES, type BotPlatform, type BotRecipe, type CountdownKind, type EndingStyle, type LengthBucket } from "@/lib/bot/playbook";
@@ -29,7 +30,8 @@ import { bucketOfPlannedLength, bucketOfSeconds, genesWithScore, type ClipGenes,
  *    bot's own enters 2 s before it and stays) and the payoff's words when it has left by then; a caption with a number
  *    token (a digit) is the countdown, and the rest the payoff's words (scoreClip reads no payoff role). A clip with no hook
  *    caption and a Top Text has that line as its hook (`hookedSettings()`): the viral bot's Top Text is its series label,
- *    the page's one-liner on top is what a viewer reads first. A caption that enters at or after the clip's end is never on
+ *    the page's one-liner on top is what a viewer reads first. --- question-gene --- A clip in the house look that says a question
+ *    at its top has that question as its hook, before a Top Text (lib/clipQuestion.ts clipQuestionOf). A caption that enters at or after the clip's end is never on
  *    screen: it is none of these (the payoff's words), whatever it says. The hook these roles give is the one the clip's
  *    genes describe (`drawnHookOf()`);
  *  - the plan's recipe where it has one that plays the mode, else the mode's recipe in the playbook (the first that plays
@@ -132,6 +134,8 @@ export interface ScoreContext {
    * where the payoff falls (see the header).
    */
   ending?: EndingStyle | null;
+  /** --- question-gene --- The mode's own question in the page's words, which a clip in the house look opens with (clipQuestion.ts modeQuestion). */
+  question?: string;
 }
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -177,28 +181,40 @@ export function scoreRecipeFor(mode: SimulatorSettings["mode"], id?: string | nu
  * moved out of the series label's slot (the Top Text is drawn on top: the recorder's line). Not over an arena game's
  * scoreboard: there the Top Text covers the band and neither can be read, as scoreClip says (seriesCovered, countdownHudCovered).
  * `clipSec`: the clip's length (captionRolesOf).
+ *
+ * --- question-gene --- The question a clip in the house look opens with is its hook too, on screen from its first frame to its last
+ * as a Top Text is, and it comes before the Top Text. The head block draws it, so no scoreboard is under it. `own` is the
+ * mode's question in the page's words (clipQuestion.ts modeQuestion); without it only a typed one is known. A planned clip's hook
+ * captions are that very question, unless a title typed over them took their place.
  */
-export function hookedSettings(settings: SimulatorSettings, clipSec?: number | null): { settings: SimulatorSettings; roles: CaptionRole[] } {
-  const roles = captionRolesOf(settings.captions, clipSec);
-  const top = settings.topText.trim();
-  if (!top || roles.includes("hook") || hasTopHud(settings.mode)) return { settings, roles };
+export function hookedSettings(settings: SimulatorSettings, clipSec?: number | null, own = ""): { settings: SimulatorSettings; roles: CaptionRole[] } {
+  let roles = captionRolesOf(settings.captions, clipSec);
+  const question = clipQuestionOf(settings, own);
+  if (roles.includes("hook")) {
+    const replaced = question !== null && settings.loopHudTitle.trim() !== "" && roles.every((r, i) => r !== "hook" || headPart(settings.captions[i]) === "hook");
+    if (!replaced) return { settings, roles };
+    roles = roles.map((r) => (r === "hook" ? "payoff" : r)); // (not on screen: the title is)
+  }
+  const top = question ?? settings.topText.trim();
+  if (!top || (question === null && hasTopHud(settings.mode))) return { settings, roles };
   const base = defaultCaption("text", { text: top });
   // the recorder's Top Text size over the captions' base size, in the frame scoreClip measures
   const size = recordingTextLayout(BOT_FRAME.width, BOT_FRAME.height, settings.textSize).fontSize / captionBaseFont(Math.min(BOT_FRAME.width, BOT_FRAME.height));
   const hook: Caption = { ...base, position: "top", start: 0, end: 0, style: { ...base.style, size } };
-  return { settings: { ...settings, topText: "", captions: [hook, ...settings.captions] }, roles: ["hook", ...roles] };
+  return { settings: { ...settings, ...(question === null ? { topText: "" } : {}), captions: [hook, ...settings.captions] }, roles: ["hook", ...roles] };
 }
 
 // --- insights --- (review fix) the hook a clip draws: what its genes describe and a cut of it is told apart from
 /**
  * The hook a clip draws, as the score reads it (`hookedSettings()`): the words of its hook captions, joined as scoreClip joins
- * them, else its Top Text where that line is its hook (no hook caption, no arena scoreboard under it); null for none. A bot
+ * them, else --- question-gene --- the question the house look opens it with (`own`: the mode's, hookedSettings), else its Top
+ * Text where that line is its hook (no hook caption, no arena scoreboard under it); null for none. A bot
  * plan's is its hook (its hook captions are its lines); an AI clip's is its plan's, as the AI's tools left the plan
  * (set_clip_settings changes no caption), never the AI's own hook, which only the TikTok cut's card shows. `clipSec`: the
  * clip's length (captionRolesOf; the settings' clip length when absent).
  */
-export function drawnHookOf(settings: SimulatorSettings, clipSec?: number | null): string | null {
-  const { settings: hooked, roles } = hookedSettings(settings, finite(clipSec) && clipSec > 0 ? clipSec : settings.recordingDuration);
+export function drawnHookOf(settings: SimulatorSettings, clipSec?: number | null, own = ""): string | null {
+  const { settings: hooked, roles } = hookedSettings(settings, finite(clipSec) && clipSec > 0 ? clipSec : settings.recordingDuration, own);
   // --- templates --- (in the order a viewer reads them: a hook at the bottom of the square is stacked upwards)
   const text = captionWordsOf(
     hooked.captions,
@@ -218,6 +234,12 @@ export function shownHookOf(clip: { hook?: string | null; link?: string | null; 
   const params = clip.genes?.cut !== "tiktok" && clip.link ? linkParams(clip.link) : null;
   if (!params || params.has(SHARE_CODE_PARAM)) return clip.hook ?? null;
   return drawnHookOf(settingsFromSearchParams(params));
+}
+
+/** --- question-gene --- The hook of the Clip editor's cut of a clip: its own, and where it has none the question the clip opens with, which stays on the cut. */
+export function cutHookOf(hook: string, clip: Parameters<typeof shownHookOf>[0]): string | null {
+  const params = !hook.trim() && clip && clip.genes?.cut !== "tiktok" && clip.link ? linkParams(clip.link) : null;
+  return params && drawsClipQuestion(settingsFromSearchParams(params)) ? shownHookOf(clip) : hook;
 }
 // --- end insights ---
 
@@ -242,7 +264,7 @@ export function planLikeFromSettings(clipSettings: SimulatorSettings, facts: Sco
   const bucket = (context.bucket ? bucketOfPlannedLength(context.bucket, context.bucketSec, clipSec) : bucketOfSeconds(clipSec)) ?? "short"; // --- insights --- (review fix) (the plan's length)
   // (a payoff past scoreClip's reach is none inside the clip, for every strategy: see the header)
   const payoff = finite(facts.payoffSec) && facts.payoffSec >= 0 && facts.payoffSec - clipSec <= SCORE_PAYOFF_REACH_SEC ? facts.payoffSec : null;
-  const { settings, roles } = hookedSettings(clipSettings, clipSec);
+  const { settings, roles } = hookedSettings(clipSettings, clipSec, context.question);
   // cut before the result: the payoff after the clip's end, or none inside it and the clip ends on a question (the bot's never-escapes cut)
   const asks = roles.some((r, i) => r === "question" && settings.captions[i]);
   // --- insights --- (review fix) a planned cliffhanger asking at its end with its payoff inside the clip: the result, then the question
@@ -622,6 +644,8 @@ export interface SavedClipScore {
   platform: BotPlatform | null;
   /** The melody the page played the clip with when the genes know none (DesktopPageHooks.currentMelody: a built-in id, or null). */
   melody?: string | null;
+  /** --- question-gene --- The mode's own question in the page's words (DesktopPageHooks.modeQuestion). */
+  question?: string;
   signal?: { readonly aborted: boolean };
   now?: () => number;
   pause?: () => Promise<void>;
@@ -644,7 +668,7 @@ export async function scoreSavedClip(genes: ClipGenes, clip: SavedClipScore): Pr
     const facts = mergeFacts(run, factsOfExport(clip.features ?? genes.features, clip.durationSec));
     const melody = genes.melody ?? (typeof clip.melody === "string" && clip.melody ? clip.melody : null);
     // (--- insights --- (review fix) the bucket the genes have for this length, and the ending they were planned with)
-    const like = planLikeFromSettings(clip.settings, facts, { platform: clip.platform, episode: genes.episode, melody, recipe: genes.recipe, bucket: planned ? genes.bucket : null, bucketSec: planned ? genes.durationSec : null, ending: planned ? genes.ending : null });
+    const like = planLikeFromSettings(clip.settings, facts, { platform: clip.platform, episode: genes.episode, melody, recipe: genes.recipe, bucket: planned ? genes.bucket : null, bucketSec: planned ? genes.durationSec : null, ending: planned ? genes.ending : null, question: clip.question });
     return genesWithScore({ ...genes, melody, ...(planned ? { bucket: like.bucket, ending: like.ending } : {}) }, scorePlanLike(like));
   } catch {
     return genes;
@@ -675,7 +699,7 @@ export async function scoreSavedClipWithFacts(genes: ClipGenes, clip: SavedClipS
     if (!scoresFromSettings(genes)) return { genes, run, facts };
     const planned = genes.source === "ai" || genes.source === "plan";
     const melody = genes.melody ?? (typeof clip.melody === "string" && clip.melody ? clip.melody : null);
-    const like = planLikeFromSettings(clip.settings, facts, { platform: clip.platform, episode: genes.episode, melody, recipe: genes.recipe, bucket: planned ? genes.bucket : null, bucketSec: planned ? genes.durationSec : null, ending: planned ? genes.ending : null });
+    const like = planLikeFromSettings(clip.settings, facts, { platform: clip.platform, episode: genes.episode, melody, recipe: genes.recipe, bucket: planned ? genes.bucket : null, bucketSec: planned ? genes.durationSec : null, ending: planned ? genes.ending : null, question: clip.question });
     return { genes: genesWithScore({ ...genes, melody, ...(planned ? { bucket: like.bucket, ending: like.ending } : {}) }, scorePlanLike(like)), run, facts };
   } catch {
     return { genes, run: null, facts: null };

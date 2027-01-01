@@ -504,7 +504,7 @@ describe("genes from a plan, an AI clip, a link and the page's seed", () => {
     // a clip saved before 1.6.0: the link's genes with the item's own copy
     expect(rerenderSource(item({}), plan.settings, plan.seed).meta!.genes).toEqual(settingsGenes(plan.settings, { caption: "Will Pip make it?", hashtags: ["#pip"] }, "link"));
     // the Library's Re-render button queues this job
-    expect(fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "sections", "DesktopSection.tsx"), "utf8")).toMatch(/const clip = rerenderSource\(item, settings, linkSeed\(item\.meta\.link\) \?\? item\.meta\.seed\);\n\s+const codec/);
+    expect(fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "sections", "DesktopSection.tsx"), "utf8")).toMatch(/const clip = rerenderSource\(item, settings, linkSeed\(item\.meta\.link\) \?\? item\.meta\.seed, pageRef\.current\.modeQuestion\(settings\)[^;]*\);\n\s+const codec/);
   });
 });
 

@@ -4347,8 +4347,8 @@ PC.
   Queue's estimate on), and the
   Clip editor writes a cut's: a cut of a clip with genes keeps them as a cut, whether the editor was opened from the Library
   or from the Publish block (its clips carry the Library item's hook and genes, `PublishClipLibrary`). The hook genes are the
-  hook the clip draws, by the score's rule (`drawnHookOf` in `score.ts`): a hook caption first, else the Top Text where it is
-  the hook. An AI clip's master draws its plan's hook captions, so the AI's own hook counts only on its TikTok cut's card,
+  hook the clip draws, by the score's rule (`drawnHookOf` in `score.ts`): a hook caption first, else the question a clip in
+  the house look opens with (the page hands over the mode's own words, `modeQuestion`), else the Top Text where it is the hook. An AI clip's master draws its plan's hook captions, so the AI's own hook counts only on its TikTok cut's card,
   and a cut's hook is told apart from the hook its master draws (`shownHookOf`), never from the AI's copy. A Library
   re-render keeps the clip's genes, plays the melody they name again (`jobMelody`) and measures its own file
   (`rerenderSource`); a file that played another melody (one the page could not select or load) gets that melody and is
@@ -4382,8 +4382,8 @@ PC.
   fields of a plan that `scoreClip` reads, and only those. The captions' roles are inferred (a counter caption is the
   countdown, one that enters inside the hook's 3 s the hook – scored as late, `hookTiming`, after 0.05 s, where it sits
   measured once it is on screen –, and a question on screen at the clip's end the closing question; a caption that enters at
-  or after the clip's end is never on screen, so it is none of them); a clip with no hook caption has its Top Text as its
-  hook, and a clip that is not part of the series (series day 0) is never scored as part of one. The run is followed 4 s past the clip (`SCORE_RUN_MARGIN_SEC`: scoreClip grades a cut up to 3 s before the payoff,
+  or after the clip's end is never on screen, so it is none of them); a clip with no hook caption has the question it opens with
+  as its hook, or its Top Text, and a clip that is not part of the series (series day 0) is never scored as part of one. The run is followed 4 s past the clip (`SCORE_RUN_MARGIN_SEC`: scoreClip grades a cut up to 3 s before the payoff,
   and Ball Drop's payoff is known only when its run ends a second later); a payoff farther past the end counts as none
   inside the clip, whether the run found it or the strategy knows it (a pendulum's cycle). A payoff that comes with the
   clip's last frame is 100 % in, never past it (the run's 1/60 s steps add up to a hair past 20 or 30 s). A clip planned as
