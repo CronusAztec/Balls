@@ -73,7 +73,9 @@ describe("the question of a fight, as the words of its clip", () => {
     const sim = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
     expect(sim).toContain("question: clipQuestionOf(look, ownQuestionOf(look, engine))");
     expect(sim).toContain("kit: clipKitRef.current(s, exported.engine)");
-    expect(sim).toContain("own: ownQuestionRef.current(s, exported.engine)");
+    expect(sim).toContain("const own = ownQuestionRef.current(s, exported.engine);");
+    // (a state updater runs inside a render, before that render has made the canvas' words: no question is asked in one)
+    for (const line of sim.split("\n").filter((l) => l.includes("setExportResult((last)"))) expect(line).not.toMatch(/QuestionRef\.current\(|clipKitRef\.current\(/);
     expect(sim).toContain('first: exportResult?.run?.own ?? ""');
     expect(sim).toContain("ownQuestion={stageQuestion");
   });

@@ -2137,8 +2137,9 @@ export default function Simulator() {
   // Illusion's rings and nested circles have their own), whether its sound holds a loaded song, and a frame wider than tall
   // --- fight-question --- the question the clip asks by itself: the mode's (`ClipHooks.<mode>`), and in Fight League the fight's own
   // ("Thor or Loki?"), as the painter writes it, read off the engine that played the run. Without one (a race: an arena each) the mode's
+  const fightWordsRef = useRef(DEFAULT_FL_HOUSE_LABELS); // (the canvas' words in the page's language, set where `labels` is made, below)
   const ownQuestionOf = (look: SimulatorSettings, engine: PhysicsEngine | null): string => {
-    const fight = look.mode === "fightLeague" && look.arenaCount < 2 && engine?.isFightLeagueMode() ? flHouseQuestion(engine.getFightLeagueView(), labels.fightLeague?.house ?? DEFAULT_FL_HOUSE_LABELS) : "";
+    const fight = look.mode === "fightLeague" && look.arenaCount < 2 && engine?.isFightLeagueMode() ? flHouseQuestion(engine.getFightLeagueView(), fightWordsRef.current) : "";
     return fight || modeQuestion(t, look) /* --- question-gene --- */;
   };
   const clipKitOf = (look: SimulatorSettings, engine: PhysicsEngine | null = engineRef.current): ClipKit => {
@@ -3463,7 +3464,8 @@ export default function Simulator() {
         if (!batchJob) offerPublishClip({ blob: result.blob, name: `${fileBase}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */, ...clipKitRef.current(s, exported.engine), watermarked: result.watermarked /* --- post-kit --- */, verdictSec: result.verdictSec, ...(opening ? { question: opening.line, words: openedWith(madeClipWords({ mode: s.mode, seed }, lastMadeRef.current), opening.line) } : {}) /* --- second-opening --- (its words open with its own line) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
-        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number" || !!opening /* --- second-opening --- (its button is gone, as that card's) */, cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */, run: { clipSec, raceKey: exportRaceKey, own: ownQuestionRef.current(s, exported.engine) /* --- fight-question --- */ }, opening: opening?.line /* --- second-opening --- */ })); // --- export-result --- (a batch's clip sets none)
+        const own = ownQuestionRef.current(s, exported.engine); // --- fight-question ---
+        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked, runEnd: typeof untilSec === "number" || !!opening /* --- second-opening --- (its button is gone, as that card's) */, cut: !batchJob && !!exported.engine && clipCutsRun(s, clipCheckPageOf(page), exported.engine) /* --- check-on-result --- */, run: { clipSec, raceKey: exportRaceKey, own /* --- fight-question --- */ }, opening: opening?.line /* --- second-opening --- */ })); // --- export-result --- (a batch's clip sets none)
       }
     } catch (err) {
       batchJob?.settle({ error: err instanceof Error ? err.message : String(err) }); // --- batch-render ---
@@ -5202,6 +5204,7 @@ export default function Simulator() {
       },
     };
   }, [t, said, locale, pfNumber /* --- perfect-fit --- */, hudLocale /* --- plate-redesign --- */]);
+  fightWordsRef.current = labels.fightLeague?.house ?? DEFAULT_FL_HOUSE_LABELS; // --- fight-question ---
 
   // --- gerald-faces --- what the canvas needs to draw the ball characters, and the cat chirp through the ToneGenerator
   const characterRender = useMemo(
