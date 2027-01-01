@@ -1532,7 +1532,7 @@
     "bdBeatMarkers": "Landing on your beat markers: {bpm} BPM.",
     "bdRunInfo": "{beats} landings at {bpm} BPM in the {clip}s clip. The run ends at {seconds}s. It can't miss: every seed lands every beat, so Find Simulation just picks one.",
     "vbSource": "Beat source",
-    "vbSourceTip": "Which beat every rhythm feature follows (the beat lock, On beat, Picture Paint, the Beat Runner): the BPM setting, the loaded song's detected beats, an imported video or audio file, or markers you placed by hand.",
+    "vbSourceTip": "Which beat every rhythm feature follows: the BPM setting, the loaded song's detected beats, an imported video or audio file, or markers you placed by hand. The rhythm features are the beat lock, On beat, Picture Paint and the Beat Runner.",
     "vbMedia": "Beats from a video",
     "vbMediaTip": "Import a video (MP4, WebM, MOV) or an audio file: its sound becomes the background music (so the export carries it) and its beats are detected in your browser. Nothing is uploaded anywhere.",
     "vbMarkers": "Beat markers",

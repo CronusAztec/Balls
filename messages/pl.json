@@ -1532,7 +1532,7 @@
     "bdBeatMarkers": "Lądowania na Twoich znacznikach bitów: {bpm} BPM.",
     "bdRunInfo": "Lądowania: {beats} przy {bpm} BPM w klipie {clip} s. Bieg kończy się po {seconds} s. Nie da się chybić: każde ziarno trafia w każdy bit, więc Znajdź symulację po prostu wybiera jedno z nich.",
     "vbSource": "Źródło rytmu",
-    "vbSourceTip": "Za jakim rytmem podążają wszystkie funkcje rytmiczne (blokada rytmu, Na bit, Malowanie obrazka, Beat Runner): ustawienie BPM, wykryte bity wczytanej piosenki, zaimportowany plik wideo lub audio albo znaczniki postawione ręcznie.",
+    "vbSourceTip": "Za jakim rytmem podążają wszystkie funkcje rytmiczne: ustawienie BPM, wykryte bity wczytanej piosenki, zaimportowany plik wideo lub audio albo znaczniki postawione ręcznie. Funkcje rytmiczne to blokada rytmu, Na bit, Malowanie obrazka i Beat Runner.",
     "vbMedia": "Bity z wideo",
     "vbMediaTip": "Zaimportuj wideo (MP4, WebM, MOV) albo plik audio: jego dźwięk staje się muzyką w tle (więc eksport ją zawiera), a bity są wykrywane w Twojej przeglądarce. Nic nie jest nigdzie wysyłane.",
     "vbMarkers": "Znaczniki bitów",
