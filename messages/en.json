@@ -4545,7 +4545,7 @@
     },
     "cover": {
       "label": "Cover",
-      "at": "{sec} s: {why}",
+      "at": "{sec} s, {why}",
       "title": "Covers",
       "intro": "The frame to set as each clip's cover (the planner sends it to Instagram and TikTok itself when it posts):",
       "sources": {

@@ -2698,7 +2698,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
   `CAMERA=x,y,zoom` another camera. A new mode adds its line to the table and runs `MODES=<mode> npm run previews`.
 - **The viral bot's covers** – the same idea for a clip (`heroMomentSec()`, `src/lib/bot/cover.ts`): the payoff on screen (its
   second + 0.25 s); the clip's last moment when it is cut before the payoff; else the mode's hero second when the clip reaches
-  it; else 85 % of the clip – never the first frame. The manifest's `cover` (`atSec`, `ms`, `source`), a "Cover: 12.4 s – the
+  it; else 85 % of the clip – never the first frame. The manifest's `cover` (`atSec`, `ms`, `source`), a "Cover: 12.4 s, the
   payoff on screen" line in every caption `.txt` and a Covers list in `posting-schedule.md` carry it (translated, `ViralBot.cover`;
   the manual posting steps say to set that frame as the cover); the CLI posts it as Instagram's `thumb_offset`, and the publish
   relay takes it as `coverMs` – TikTok's `video_cover_timestamp_ms` (1 s without it) and Instagram's `thumb_offset`.

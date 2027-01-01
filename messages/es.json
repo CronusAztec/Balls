@@ -4545,7 +4545,7 @@
     },
     "cover": {
       "label": "Portada",
-      "at": "{sec} s: {why}",
+      "at": "{sec} s, {why}",
       "title": "Portadas",
       "intro": "El fotograma que conviene poner como portada de cada clip (al publicar, el planificador se lo pasa él mismo a Instagram y TikTok):",
       "sources": {

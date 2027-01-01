@@ -4545,7 +4545,7 @@
     },
     "cover": {
       "label": "Okładka",
-      "at": "{sec} s: {why}",
+      "at": "{sec} s, {why}",
       "title": "Okładki",
       "intro": "Klatka, którą warto ustawić jako okładkę każdego klipu (publikując, planer sam przekazuje ją Instagramowi i TikTokowi):",
       "sources": {
