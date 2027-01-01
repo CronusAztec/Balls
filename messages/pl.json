@@ -5608,8 +5608,12 @@
     "progress": "Postęp wysyłania",
     "relaySettings": "Relay",
     "ytSetup": "Konfiguracja aplikacji YouTube",
+    "errorDetails": "Szczegóły błędu",
     "errors": {
+      "send": "{platform}: ten klip nie został opublikowany.",
       "yt": {
+        "unknown": "YouTube nie przyjął żądania. Spróbuj ponownie.",
+        "cancelled": "Wysyłanie zostało anulowane.",
         "auth": "Logowanie do YouTube wygasło – zaloguj się ponownie.",
         "scope": "Google nie przyznał uprawnienia do wysyłania na YouTube – połącz ponownie i zostaw je zaznaczone.",
         "quota": "Limit API YouTube lub limit wysyłek tego kanału został na razie wyczerpany – spróbuj później.",
@@ -5623,6 +5627,10 @@
         "config": "Najpierw skonfiguruj identyfikator klienta Google OAuth (Konfiguracja aplikacji YouTube)."
       },
       "relay": {
+        "unknown": "Relay nie odpowiedział tak, jak powinien. Spróbuj ponownie.",
+        "badRequest": "Relay nie przyjął tego żądania.",
+        "cancelled": "Wysyłanie zostało anulowane.",
+        "signIn": "Logowanie nie zostało dokończone. Połącz konto ponownie.",
         "network": "Nie można połączyć się z relayem – sprawdź jego adres i czy ta strona jest w jego RELAY_ALLOWED_ORIGINS.",
         "unauthorized": "Relay nie przyjął tego klucza dostępu.",
         "forbidden": "Relay odrzucił to żądanie.",
@@ -5634,6 +5642,8 @@
         "badUrl": "Adres relaya nie jest poprawnym adresem http(s)."
       },
       "page": {
+        "otherChannel": "Zalogowano na inny kanał. Jest teraz na liście: zaznacz go i wyślij ponownie.",
+        "accountGone": "To konto YouTube nie jest już połączone. Połącz je ponownie i wyślij klip.",
         "clipGone": "Klipu z tej wysyłki nie ma już na liście – wybierz lub nagraj go ponownie i wyślij.",
         "otherProfile": "To konto należy do innego profilu relaya – przełącz się z powrotem na ten relay, aby spróbować ponownie."
       }
@@ -5998,6 +6008,8 @@
     "postizResultScheduled": "Zaplanowano {count, plural, one {# post} few {# posty} many {# postów} other {# postów}}. Postiz opublikuje o wybranej godzinie. Wynik zobaczysz w zakładce Posty.",
     "postizResultDraft": "Zapisano w Postiz {count, plural, one {# szkic} few {# szkice} many {# szkiców} other {# szkiców}}.",
     "postizStatePublished": "Opublikowano",
+    "postizStepFailed": "Ten krok w Postiz się nie powiódł.",
+    "postizErrorDetails": "Szczegóły błędu",
     "postizStateError": "Postiz nie mógł opublikować tego posta.",
     "postizWaitingPostiz": "Czekanie na Postiz…",
     "postizSeePostsTab": "Wciąż w kolejce. Wynik zobaczysz w zakładce Posty.",

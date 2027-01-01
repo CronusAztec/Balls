@@ -6,6 +6,7 @@ import { POSTIZ_DEFAULT_URL, type PostizChannel, type PostizConnection, type Pos
 import { EntitlementRequiredError, requireEntitlement, type EntitlementDecision, type EntitlementRefusal } from "@/lib/billing/guard";
 import { requestUnlock } from "@/lib/billing/unlock";
 import type { SocialBridge } from "@/lib/desktop/capabilities"; // --- old-bridge --- (the section shows this tab only with an app that has Postiz)
+import ErrorWords from "../ErrorWords"; // --- own-words-first ---
 import { Card, dangerBtn, errorText, ghostBtn, inputClass, primaryBtn } from "./ui";
 
 /*
@@ -73,6 +74,8 @@ export interface AccountsViewState {
   notices: PostizNotice[];
   /** The last failure (a refused key, Postiz unreachable), shown in red. */
   error: string | null;
+  /** --- own-words-first --- The failure in the app's or Postiz's own words, shown after `error`. */
+  detail?: string | null;
   /** A confirmation ("Connected to …", "The key was removed"). */
   message: string | null;
   busy: boolean;
@@ -80,7 +83,7 @@ export interface AccountsViewState {
 
 export default function AccountsPanel({ bridge }: { bridge: SocialBridge }) {
   const t = useTranslations("Desktop");
-  const [state, setState] = useState<AccountsViewState>({ status: null, channels: [], notices: [], error: null, message: null, busy: false });
+  const [state, setState] = useState<AccountsViewState>({ status: null, channels: [], notices: [], error: null, detail: null, message: null, busy: false });
   const patch = useCallback((p: Partial<AccountsViewState>) => setState((s) => ({ ...s, ...p })), []);
 
   const load = useCallback(
@@ -92,17 +95,17 @@ export default function AccountsPanel({ bridge }: { bridge: SocialBridge }) {
           return;
         }
         const [channels, notices] = await Promise.all([bridge.social.channels.list(refresh), bridge.social.notices.list(0)]);
-        patch({ status, channels, notices, error: null });
+        patch({ status, channels, notices, error: null, detail: null });
       } catch (err) {
-        patch({ error: errorText(err) });
+        patch({ error: t("postizStepFailed"), detail: errorText(err) });
       }
     },
-    [bridge, patch],
+    [bridge, patch, t],
   );
   useEffect(() => void load(false), [load]);
 
   const save = async (input: PostizKeyInput) => {
-    patch({ busy: true, error: null, message: null });
+    patch({ busy: true, error: null, detail: null, message: null });
     try {
       const connection = await savePostizKey(bridge, input);
       patch({ message: t("postizConnected", { organization: connection.organization.name, count: connection.channels.length }), channels: connection.channels });
@@ -110,19 +113,19 @@ export default function AccountsPanel({ bridge }: { bridge: SocialBridge }) {
       return true;
     } catch (err) {
       // the Unlock dialog is open: the status line says why nothing was saved
-      patch({ error: err instanceof EntitlementRequiredError ? t("postizProOnly") : errorText(err) });
+      patch(err instanceof EntitlementRequiredError ? { error: t("postizProOnly"), detail: null } : { error: t("postizStepFailed"), detail: errorText(err) });
       return false;
     } finally {
       patch({ busy: false });
     }
   };
   const forget = async () => {
-    patch({ busy: true, error: null, message: null });
+    patch({ busy: true, error: null, detail: null, message: null });
     try {
       const status = await bridge.social.key.forget();
       patch({ status, channels: [], notices: [], message: t("postizForgotten") });
     } catch (err) {
-      patch({ error: errorText(err) });
+      patch({ error: t("postizStepFailed"), detail: errorText(err) });
     } finally {
       patch({ busy: false });
     }
@@ -134,7 +137,7 @@ export default function AccountsPanel({ bridge }: { bridge: SocialBridge }) {
 /** The tab as a function of its state (the tests render it with every state; the panel above feeds it from the bridge). */
 export function AccountsView({ state, onSave, onForget, onRefresh }: { state: AccountsViewState; onSave: (input: PostizKeyInput) => Promise<boolean>; onForget: () => void; onRefresh: () => void }) {
   const t = useTranslations("Desktop");
-  const { status, channels, notices, error, message, busy } = state;
+  const { status, channels, notices, error, detail, message, busy } = state;
   const configured = status?.configured === true;
   // the address field shows the stored address until the user types (the key field is never filled in)
   const [urlEdit, setUrlEdit] = useState<string | null>(null);
@@ -204,9 +207,7 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
           </p>
         )}
         {error && (
-          <p className="text-xs text-danger" data-testid="postiz-error" role="alert">
-            {error}
-          </p>
+          <ErrorWords own={error} detail={detail} label={t("postizErrorDetails")} alert open testId="postiz-error" /* --- own-words-first --- */ />
         )}
       </Card>
 

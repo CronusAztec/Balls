@@ -64,9 +64,9 @@ function SiteLink({ href, embedded, className, children }: { href: string; embed
   );
 }
 
-/** An error in the page's language (its code under `Account.errors`), else the error's own text. */
+/** An error in the page's language (its code under `Account.errors`), --- own-words-first --- else our own plain sentence, then the server's text. */
 function errorText(t: Translate, code: string | null, raw: string | null): string | null {
-  return code && t.has(`errors.${code}`) ? t(`errors.${code}`) : raw;
+  return code && t.has(`errors.${code}`) ? t(`errors.${code}`) : raw ? `${t("errors.unknown")} ${raw}` : raw;
 }
 
 /** --- plate-redesign --- The message of a channel error: Publish hands its code on as "relay.network", the account's words for it are `errors.network`. */

@@ -117,6 +117,9 @@ describe("the Accounts tab", () => {
     const failed = render({ ...base, status: status(false), error: "Postiz does not accept this API key" });
     expect(attr(failed, "postiz-error")).toContain('role="alert"');
     expect(failed).toContain("Postiz does not accept this API key");
+    // --- own-words-first --- a step that failed: our sentence in the page's language, then the reason, standing open
+    const step = render({ ...base, status: status(false), error: pl.Desktop.postizStepFailed, detail: "Postiz does not accept this API key" }, "pl");
+    expect(step).toMatch(new RegExp(`<p>${pl.Desktop.postizStepFailed}</p><details[^>]* open=""[^>]*><summary[^>]*>${pl.Desktop.postizErrorDetails}</summary><p[^>]*>Postiz does not accept this API key</p>`));
     const busy = render({ ...base, status: status(true), busy: true });
     expect(busy).toContain(en.Desktop.postizSaving);
     expect(attr(busy, "postiz-save")).toContain("disabled");
@@ -537,6 +540,8 @@ describe("the Postiz approval card", () => {
     expect(rows[0]).toContain('href="https://www.tiktok.com/@gerald/video/1"');
     expect(rows[1]).toContain('data-state="ERROR"');
     expect(rows[1]).toContain("Instagram refused the video");
+    expect(rows[1].indexOf(en.Desktop.postizStateError)).toBeGreaterThan(-1); // --- own-words-first ---
+    expect(rows[1].indexOf(en.Desktop.postizStateError)).toBeLessThan(rows[1].indexOf("Instagram refused the video"));
     expect(done).toContain(en.Desktop.postizCardDone);
     const waiting = renderCard(cardState({ channels: [tt] }, { result: { postIds: [{ channelId: "int-tt", postId: "p1" }], group: null }, polling: true }));
     expect(waiting).toContain(en.Desktop.postizWaitingPostiz);
@@ -608,6 +613,9 @@ describe("the Posts tab", () => {
     expect(posted).toContain('data-testid="postiz-post-delete"');
     const failed = rows.find((r) => r.includes('data-post-id="p3"'))!;
     expect(failed).toContain("Instagram refused the video");
+    // --- own-words-first --- our own sentence stands first, Postiz's words under it in details the person opens
+    expect(failed).toMatch(new RegExp(`<p>${en.Desktop.postizStateError}</p><details[^>]*><summary[^>]*>${en.Desktop.postizErrorDetails}</summary><p[^>]*>Instagram refused the video</p></details>`));
+    expect(failed).not.toMatch(/<details[^>]* open/);
     expect(failed).toContain('data-testid="postiz-post-retry"');
     expect(failed).toContain('data-testid="postiz-post-delete"');
     expect(rows.filter((r) => r.includes('data-testid="postiz-post-retry"'))).toHaveLength(1);

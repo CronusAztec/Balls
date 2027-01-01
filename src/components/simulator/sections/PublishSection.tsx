@@ -16,6 +16,8 @@ import { coverFileName, coverPicture } from "@/lib/publish/cover"; // --- post-k
 import { postNotes, tiktokMarkNote } from "@/lib/publish/notes"; // --- post-kit ---
 import { defaultDraft, madeClipWords, type ClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (madeClipWords)
 import { FEW_HASHTAG_PLATFORMS, POST_RULES, PUBLISH_PLATFORMS, VISIBILITIES, type PublishPlatform, type Visibility } from "@/lib/publish/platforms";
+import { errorWords, type ErrorPlace } from "@/lib/publish/errorWords"; // --- own-words-first ---
+import ErrorWords from "../ErrorWords"; // --- own-words-first ---
 import { copyText, downloadBlob } from "@/lib/publish/share"; // --- copy-words --- · --- post-kit --- (downloadBlob)
 import { SITE_NAME, pageUrl /* --- sourced-guide --- */ } from "@/lib/site";
 import { getDesktop, isDesktopApp } from "@/lib/desktop/bridge"; // --- desktop-exe --- · --- clip-editor --- (getDesktop: in the Windows app the cut is saved to the Library)
@@ -71,8 +73,12 @@ function clipDescription(modes: Translate, games: Translate, clip: Pick<PublishC
   return clip.mode && modes.has(`${clip.mode}.description`) ? modes(`${clip.mode}.description`) : null;
 }
 
-/** A known error in the page's language (its code under `Publish.errors`), else the error's own text. */
-const errorText = (p: Translate, code: string | null, raw: string | null) => (code && p.has(`errors.${code}`) ? p(`errors.${code}`) : raw);
+/** --- own-words-first --- An error in our own words (`Publish.errors`), with the service's text under "Error details". `wrap` puts the sentence in a longer one. */
+function PublishError({ p, code, raw, place, platform, wrap, testId }: { p: Translate; code: string | null | undefined; raw: string | null | undefined; place: ErrorPlace; platform?: PublishPlatform; wrap?: (own: string) => string; testId?: string }) {
+  const { key, detail } = errorWords((k) => p.has(k), code, raw, place);
+  const own = p(key, platform ? { platform: PLATFORM_NAMES[platform] } : undefined);
+  return <ErrorWords own={wrap ? wrap(own) : own} detail={detail === own ? null : detail} label={p("errorDetails")} testId={testId} />;
+}
 
 const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
 
@@ -421,14 +427,14 @@ function Accounts({ s, p, now, inApp }: { s: PublishSnapshot; p: Translate; now:
         </p>
       )}
       {s.youtube.error && (
-        <p className="py-2 text-xs text-danger leading-snug" title={s.youtube.error}>
-          {errorText(p, s.youtube.code, s.youtube.error)}
-        </p>
+        <div className="py-2">
+          <PublishError p={p} code={s.youtube.code} raw={s.youtube.error} place="youtube" />
+        </div>
       )}
       {s.relay.error && (
-        <p className="py-2 text-xs text-danger leading-snug" data-testid="publish-relay-error" title={s.relay.error}>
-          {p("relayError", { error: errorText(p, s.relay.errorCode, s.relay.error) ?? "" })}
-        </p>
+        <div className="py-2">
+          <PublishError p={p} code={s.relay.errorCode} raw={s.relay.error} place="relay" wrap={(error) => p("relayError", { error })} testId="publish-relay-error" />
+        </div>
       )}
       {s.relay.status === "loading" && <p className="py-2 text-xs text-ink-3">{p("loadingAccounts")}</p>}
     </div>
@@ -457,11 +463,7 @@ function SendRow({ item, p }: { item: SendItem; p: Translate }) {
         </a>
       )}
       {item.note && <p className="text-xs text-warn leading-snug">{item.note === "private" || item.note === "unlisted" ? p(`visibilityNote.${item.note}`) : item.note}</p>}
-      {item.error && (
-        <p className="text-xs text-danger leading-snug" title={item.error}>
-          {errorText(p, item.code, item.error)}
-        </p>
-      )}
+      {(item.error || item.status === "failed") && <PublishError p={p} code={item.code} raw={item.error} place="send" platform={item.platform} />}
       {item.status === "failed" && (
         <button type="button" onClick={() => gate("publish") && void c.retry(item.key)} /* --- paywall-gate --- */ className={rowBtn}>
           {p("retry")}
@@ -512,9 +514,9 @@ function RelaySettings({ s, p }: { s: PublishSnapshot; p: Translate }) {
                   </button>
                 </div>
                 {test && (
-                  <p className={`text-xs leading-snug ${test.ok ? "text-ok" : "text-danger"}`} data-testid="publish-relay-test" data-ok={test.ok ? "1" : "0"}>
-                    {test.ok ? p("testOk", { label: test.label || profile.label, accounts: test.accounts, platforms: test.platforms.map((x) => PLATFORM_NAMES[x]).join(", ") || "–" }) : p("testFailed", { error: test.error ?? "" })}
-                  </p>
+                  <div className={`text-xs leading-snug ${test.ok ? "text-ok" : "text-danger"}`} data-testid="publish-relay-test" data-ok={test.ok ? "1" : "0"}>
+                    {test.ok ? <p>{p("testOk", { label: test.label || profile.label, accounts: test.accounts, platforms: test.platforms.map((x) => PLATFORM_NAMES[x]).join(", ") || "–" })}</p> : <PublishError p={p} code={test.code} raw={test.error} place="relay" wrap={(error) => p("testFailed", { error })} />}
+                  </div>
                 )}
               </li>
             );
@@ -587,7 +589,11 @@ function RecentSends({ s, p, locale }: { s: PublishSnapshot; p: Translate; local
                     {p("openPost")} ↗
                   </a>
                 )}
-                {r.error && <span className="text-danger w-full truncate" title={r.error}>{r.error}</span>}
+                {r.error && (
+                  <div className="w-full">
+                    <PublishError p={p} code={r.code} raw={r.error} place="send" platform={r.platform} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
