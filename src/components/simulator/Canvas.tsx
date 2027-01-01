@@ -3834,7 +3834,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const pillH = 1.45 * pillFs + (hint ? 1.4 * sfs : 0);
           // (D3 review) the full canvas' card over the ring's top edge, where the pill was (its line says the same 100 %): the
           // finished painting stays in view under it
-          const fullCard = done && !paint.picture && (!loopHudRef.current || house /* --- plate-redesign --- (the verdict is the head block's) */) && !teamLayer.isActive() && (!captionsOver || house);
+          const fullCard = done && !paint.picture && (!loopHudRef.current || house /* --- plate-redesign --- (the verdict is the head block's) */) && !teamLayer.isActive() && !captionsOver;
           if (fullCard) bigBanner(L.paintFull ?? DEFAULT_LABELS.paintFull!, (L.paintFullSub ?? DEFAULT_LABELS.paintFullSub!)((pv.doneMs / 1000).toFixed(1)), "#4ECDC4", ART_BANNER_AT);
           else if (house) {
             // --- plate-redesign --- the house look: the share is the head block's counter; Picture Paint's beat and schedule
@@ -3883,9 +3883,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // (--- plate-redesign --- the house look: an endless art counts its strings in the head block too)
           if (house && !replay && lv.target <= 0) handCounter({ value: String(lv.strings), unit: "", label: stringsLabel });
           if (lv.target > 0) {
-            // (--- plate-redesign --- the house look: the verdict with the loop HUD or a visitor's own captions on too, its result the strings as a number)
-            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && (!captionsOver || house)) resultInParts(lv.strings, stringsLabel);
-            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && (!captionsOver || house)) bigBanner(L.linesDone ?? DEFAULT_LABELS.linesDone!, (L.linesDoneSub ?? DEFAULT_LABELS.linesDoneSub!)(lv.strings), "#a3e635", ART_BANNER_AT); // (D3 review: over the ring's top edge, the art in view)
+            // (--- plate-redesign --- the house look: the verdict with the loop HUD on too, its result the strings as a number)
+            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) resultInParts(lv.strings, stringsLabel);
+            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) bigBanner(L.linesDone ?? DEFAULT_LABELS.linesDone!, (L.linesDoneSub ?? DEFAULT_LABELS.linesDoneSub!)(lv.strings), "#a3e635", ART_BANNER_AT); // (D3 review: over the ring's top edge, the art in view)
             else if (!lv.finished) {
               const age = engine.getElapsedMs() - lv.lastKeyMs;
               const pop = age >= 0 && age < 250 ? 1 - age / 250 : 0;
@@ -3907,9 +3907,6 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // empty before. Not in a loop clip (its HUD counter says "out in 11.2 s" and its seam needs the last frame clean), not
         // with a roster (the winner banner is the card) and not in a clip with captions of its own: their words are its
         // ending, as in every clip the bot and the studio plan, which stay as they were
-        const ringsVerdict = (ringView: ReturnType<typeof engine.getRingEscapeView>) => {
-          if (ringView && ringRunOut(ringView)) bigBanner(L.escaped, (L.ringsOut ?? DEFAULT_LABELS.ringsOut!)(ringView.rings, (ringView.outMs / 1000).toFixed(1)), "#a3e635");
-        };
         if (engine.getCurrentModeName() === "classic" && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) {
           const ringView = engine.getRingEscapeView();
           // --- ring-looks --- the rings left: a pip per ring in its colour, in the square's top-left corner (the same clips as
@@ -3920,11 +3917,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             const rainbowRings = !!ringEscapeRef.current?.rainbow;
             modeTopHud = Math.max(modeTopHud, drawRingPips(ctx, ringView.rings, ringView.escaped, (i) => (rainbowRings ? ringRainbowColor(i, ringView.rings, 1) : wallColor(i)), cx - minDim / 2, cy - minDim / 2, minDim, teamInset));
           }
-          ringsVerdict(ringView);
-        } else if (house && captionsOver && engine.getCurrentModeName() === "classic" && !teamLayer.isActive()) {
-          // --- plate-redesign --- the house look with captions of the visitor's own over the picture: the verdict has the head block,
-          // as in every other mode; the rings left are not counted there (such captions may count them)
-          ringsVerdict(engine.getRingEscapeView());
+          if (ringView && ringRunOut(ringView)) bigBanner(L.escaped, (L.ringsOut ?? DEFAULT_LABELS.ringsOut!)(ringView.rings, (ringView.outMs / 1000).toFixed(1)), "#a3e635");
         }
         // --- gerald-multipliers --- the outgrow finish and the "N Gerald made it home" banner (--- end-banner --- the shared
         // banner fits a long title to the square and its plate covers the gate labels under it)

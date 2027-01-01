@@ -399,15 +399,6 @@ describe("the canvas' wiring of the end banner", () => {
     expect(canvasSource).toMatch(/ctx\.fillText\(p\.watermarkText, cx, wy\);/);
   });
 
-  it("says the verdict in the house look's head block with captions of the visitor's own over the picture, and only there", () => {
-    // Classic, Lines and Paint left such a run on its opening question; every other mode of the house look answered it
-    expect(canvasSource).toMatch(/\} else if \(house && captionsOver && engine\.getCurrentModeName\(\) === "classic" && !teamLayer\.isActive\(\)\) \{\s*(?:\/\/[^\n]*\s*)*ringsVerdict\(engine\.getRingEscapeView\(\)\);/);
-    expect(canvasSource).toMatch(/if \(lv\.finished && [^;{]*\(!captionsOver \|\| house\)\) bigBanner\(L\.linesDone/);
-    expect(canvasSource).toMatch(/const fullCard = done && [^;]*\(!captionsOver \|\| house\);/);
-    // any other look keeps the gate: its banner would lie over the picture with the captions
-    expect(canvasSource).not.toMatch(/if \(captionsOver && engine\.getCurrentModeName/);
-  });
-
   it("gives Classic an end card once the ball is out of the last ring, but not in a loop clip, with a roster or with captions", () => {
     // (--- plate-redesign --- the house look alone shows it in a loop clip too: its head block has the room, the loop HUD's title is its hook)
     expect(canvasSource).toMatch(/engine\.getCurrentModeName\(\) === "classic" && \(!loopHudRef\.current \|\| house\) && !teamLayer\.isActive\(\) && !captionsOver/);

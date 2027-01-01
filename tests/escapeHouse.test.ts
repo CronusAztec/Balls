@@ -650,7 +650,7 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     // Lines: the strings of the goal, or their count in an endless art; the result is the strings as a number
     expect(canvasSource).toContain("if (!handCounter(house ? { value: String(lv.strings), unit: `/ ${lv.target}`, label: stringsLabel } : text)");
     expect(canvasSource).toContain('if (house && !replay && lv.target <= 0) handCounter({ value: String(lv.strings), unit: "", label: stringsLabel });');
-    expect(canvasSource).toContain("if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && (!captionsOver || house)) resultInParts(lv.strings, stringsLabel);");
+    expect(canvasSource).toContain("if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) resultInParts(lv.strings, stringsLabel);");
     // Paint: the share, Picture Paint's beat and schedule in its label; the full canvas' verdict
     expect(canvasSource).toContain("const fullCard = done && !paint.picture && (!loopHudRef.current || house");
     expect(canvasSource).toContain("handCounter(share ? { ...share, label: share.label ? `${share.label} · ${hint}` : hint } : L.painted(pct));");

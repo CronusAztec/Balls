@@ -23,7 +23,6 @@ Small fixes for fights, publishing and the studio
 
 - Publish now gives a Fight League clip the question it shows as its title, for example Thor or Loki. Before, every fight was called Who wins.
 - A recording that its Clip Length ends before the run is over now says so on its result, as a fast export does.
-- In the theme Plate, Classic, Lines and Paint now show their result at the end of a clip with captions of your own too.
 - On a laptop, the answer of Make me a clip in Fight League is no longer hidden under the panel. On a phone, a finished export shows a tick.
 - After you open an older planned link, Make me a clip starts from the normal look again. The opened link keeps its own look.
 
