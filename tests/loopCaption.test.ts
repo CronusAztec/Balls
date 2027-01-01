@@ -69,6 +69,9 @@ describe("Loop style captions", () => {
     }
     expect(Object.keys(pl.LoopCaption).sort()).toEqual(Object.keys(en.LoopCaption).sort());
     expect(Object.keys(es.LoopCaption).sort()).toEqual(Object.keys(en.LoopCaption).sort());
+    // --- studio-words --- the hook is set in lower case, so a second sentence with a capital would come out as ". watch how"
+    for (const [locale, catalog] of Object.entries({ en, pl, es }))
+      for (const [key, words] of Object.entries(catalog.LoopCaption)) if (!key.endsWith("Fact")) expect(words, `${locale} ${key}`).not.toMatch(/[.!?…]\s+\p{Lu}/u);
     // without a fact the caption is the hook alone
     expect(loopCaption({ mode: "grow", hook: "{count} bounces", count: 9 }).caption).toBe("9 bounces 🔊");
   });
