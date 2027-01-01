@@ -22,15 +22,9 @@ const CATALOGS: Record<string, Catalog> = { en, pl, es };
 const LOCALES = Object.keys(CATALOGS);
 
 /**
- * Problems that existed when this test was written: `<locale> <key>: <problem>`. Fix one and delete its line.
- * Controls.flEntrantsTip: its `<division or genre>` and `<id>` read as rich-text tags. The tooltip passes no values, so
- * next-intl shows the text as it is in production; a call with values (or the dev build) would report INVALID_TAG.
+ * Problems that existed when this test was written: `<locale> <key>: <problem>`. Fix one and delete its line. None is left.
  */
-const KNOWN: readonly string[] = [
-  "en Controls.flEntrantsTip: does not compile (INVALID_TAG)",
-  "pl Controls.flEntrantsTip: does not compile (INVALID_TAG)",
-  "es Controls.flEntrantsTip: does not compile (INVALID_TAG)",
-];
+const KNOWN: readonly string[] = [];
 
 /** Every leaf of a catalog with its dotted key (a list's items as `key[i]`: Layout.features, Press.usage.items). */
 function flatten(node: unknown, prefix = "", out = new Map<string, unknown>()): Map<string, unknown> {

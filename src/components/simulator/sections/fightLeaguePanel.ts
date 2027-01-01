@@ -5,6 +5,7 @@ import { FL_BY_ID, FL_CONFERENCES, FL_DIVISIONS, FL_ROSTER, fightersOf, weaponOf
 import { FL2_SERIES_HP, FL2_SERIES_PAIRS } from "@/lib/physics/modes/fightLeagueRules2";
 import { flBestOfGames } from "@/lib/physics/modes/fightLeagueShow";
 import { houseHeldOf, houseSwungOf } from "../fightLeague/houseWeapons";
+import { flEvenTeams, flOpenDuel } from "./fightLeagueOpen";
 import { flPanelSlots, flPresetPatch } from "./fightLeaguePresetMatch";
 
 /*
@@ -193,8 +194,9 @@ const SLOW: ReadonlySet<string> = new Set(["captainamerica", "mario"]);
 /**
  * "Surprise me": fighters of one division for the match on the page, whichever it is (`random`: the page's own numbers; the patch
  * holds concrete ids, so the run itself stays the seed's). A series of two under the heavy rules deals one of its balanced
- * pairs. A boss stays, against new challengers; those a bracket or a boss rush draws past the slots are of the same division.
- * Never the division of the fighter in slot A.
+ * pairs, and a duel or two teams of two an open contest (--- fight-open --- fightLeagueOpen.ts). A boss stays, against new
+ * challengers; those a bracket or a boss rush draws past the slots are of the same division. Never the division of the fighter
+ * in slot A.
  */
 export function flDeal(s: SimulatorSettings, random: () => number): Partial<SimulatorSettings> {
   const pick = <T,>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -208,7 +210,11 @@ export function flDeal(s: SimulatorSettings, random: () => number): Partial<Simu
   const pools = FL_DIVISIONS.map((division) => ({ division, ids: fightersOf(division).filter((r) => !r.custom && !(heavy && SLOW.has(r.id))).map((r) => r.id) })).filter(({ ids }) => ids.length > count && !ids.includes(s.flFighterA));
   const { division, ids } = pick(pools);
   const pool = [...ids];
-  const dealt = Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  const order = Array.from(ids, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  let dealt = order.slice(0, count);
+  // --- fight-open --- (the first one meets the next of its division it has an open contest with; the four part into even teams)
+  if (heavy && s.flMatch === "1v1") dealt = [order[0], order.slice(1).find((foe) => flOpenDuel(order[0], foe)) ?? order[1]];
+  if (heavy && s.flMatch === "2v2") dealt = flEvenTeams(dealt);
   return flPresetPatch({ id: "", label: "", fighters: [...boss, ...dealt], match: s.flMatch, format: "duel", bestOf: s.flBestOf, entrants: flRandomToken(division) }, s);
 }
 

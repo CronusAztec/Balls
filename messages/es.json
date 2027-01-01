@@ -2489,7 +2489,7 @@
     "flBestOfOne": "1 combate",
     "flBestOfN": "Bo{n}",
     "flEntrants": "Participantes",
-    "flEntrantsTip": "Identificadores de luchadores y fichas separados por comas: random, random:<división o género>, division:<id> (la división entera en orden de plantilla). Vacío: la reserva propia del formato – la división del luchador A (en un boss rush: la del jefe, Cómics A para Gerald). Los nombres desconocidos se descartan.",
+    "flEntrantsTip": "Quién participa, separado por comas. Un identificador añade a ese luchador y random a cualquiera. random:[división o género] sortea de ese grupo y division:[división] añade la división entera. Ejemplo: thor, random:games, division:dc. Si lo dejas vacío, salen de la división del luchador A, con Gerald de Cómics A. Los nombres desconocidos se descartan.",
     "flBracketSize": "Tamaño del cuadro",
     "flBracketSizeTip": "Participantes del cuadro. El rango habitual del deslizador es de 2 a 16, y un número escrito puede superarlo. Una partida crea como mucho 256. Un tamaño que no es potencia de dos da pases directos a los mejores cabezas de serie. Cada combate es un duelo con muerte súbita, acotado por el Límite de cada combate. Al mejor de se aplica solo a la final.",
     "flSeeding": "Cabezas de serie",
