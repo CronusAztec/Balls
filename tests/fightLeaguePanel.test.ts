@@ -12,6 +12,7 @@ import es from "../messages/es.json";
 import type { Translate } from "@/components/simulator/ControlPrimitives";
 import FightLeagueSection from "@/components/simulator/sections/FightLeagueSection";
 import { FL_FORMATS, FL_GROUPS, FL_GROUP_IDS, FL_GROUP_LABELS, FL_HOUSE_HIDDEN_KEYS, FL_MATCHUPS, FL_LENGTHS, FL_UNGROUPED, FL_WEAPON_WORDS, flCardName, flDeal, flFormatOf, flFormatPatch, flGroupFighters, flGroupOfValue, flGroupRandoms, flHoldsMatchup, flMatchPatch, flMatchupPatch, flPresetRowPatch, flRulesPatch, flSwapPatch, flWeaponWords } from "@/components/simulator/sections/fightLeaguePanel";
+import { flEvenTeams, flOpenDuel } from "@/components/simulator/sections/fightLeagueOpen"; // --- fight-open ---
 import { isFlSlotValue, flRandomToken, type FlMatch } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, FL_ROSTER, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import { searchKeyShown, sectionKeyShown, type PanelShown } from "@/components/simulator/panelKeys";
@@ -212,6 +213,34 @@ describe("Surprise me", () => {
         }
       }
     }
+  });
+
+  // --- fight-open --- what was measured as one-sided (fightLeagueOpen.ts; the fights themselves: tests/fightLeagueBalanceHeavy.test.ts)
+  it("deals an open contest under the heavy rules, in a duel and in teams, and still every fighter it may deal", () => {
+    const divisions = FL_DIVISIONS.filter((d) => d !== "wildcard").map((d) => FL_ROSTER.filter((r) => r.division === d && !r.custom).map((r) => r.id));
+    const may = divisions.flat().filter((id) => id !== "mario" && id !== "captainamerica").sort();
+    // (a row whose id the roster no longer has would drop out of these counts)
+    expect(divisions.flatMap((ids) => ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => !flOpenDuel(a, b)).map((b) => flOpenDuel(b, a))))).toEqual(new Array(120).fill(false));
+    for (const format of ["duel", "team"] as const) {
+      const s = fight({ flRules: "heavy", ...flFormatPatch(format, { flRules: "heavy" }), flFighterA: "gerald" });
+      const roll = dice(11);
+      const dealt = new Set<string>();
+      for (let i = 0; i < 3000; i++) {
+        const after = { ...s, ...flDeal(s, roll) };
+        const ids = [after.flFighterA, after.flFighterB, after.flFighterC, after.flFighterD].slice(0, format === "duel" ? 2 : 4);
+        if (format === "duel") expect(flOpenDuel(ids[0], ids[1]), ids.join()).toBe(true);
+        else expect(flEvenTeams(ids), ids.join()).toEqual(ids);
+        for (const id of ids) dealt.add(id);
+      }
+      expect([...dealt].sort(), format).toEqual(may);
+    }
+    // the strong are parted, and a strong one stands beside a weak one
+    expect(flEvenTeams(["scorpion", "raiden", "akuma", "subzero"])).toEqual(["scorpion", "subzero", "raiden", "akuma"]);
+    expect(flEvenTeams(["thor", "thanos", "hulk", "ironman"])).toEqual(["thor", "hulk", "thanos", "ironman"]);
+    // the classic rules play other odds: they deal any two of a division
+    const classic = fight({ flFighterA: "gerald" });
+    const roll = dice(11);
+    expect(Array.from({ length: 300 }, () => ({ ...classic, ...flDeal(classic, roll) })).some((a) => !flOpenDuel(a.flFighterA, a.flFighterB))).toBe(true);
   });
 
   it("keeps a match without a button as it is, with its health, and fills its slots from one division", () => {
