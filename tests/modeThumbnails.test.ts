@@ -467,7 +467,7 @@ describe("the viral bot's covers", () => {
     expect(md).toContain(`- **1.** ${coverText(manifest.clips[0].cover, copy)}`);
     const files = batchTextFiles(day.clips, copy, { date: day.date, platform: "reels", locale: "en" }, rendered);
     expect(files.find((f) => f.name === `${day.clips[0].id}.txt`)?.text).toContain(coverText(manifest.clips[0].cover, copy));
-    expect(coverText({ atSec: 12.4, ms: 12400, source: "payoff" }, copy)).toBe("12.4 s – the payoff on screen");
+    expect(coverText({ atSec: 12.4, ms: 12400, source: "payoff" }, copy)).toBe("12.4 s: the payoff on screen");
   });
 
   it("is worded in every language, and the manual steps no longer say to pick a frame near the start", () => {
