@@ -1,6 +1,7 @@
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import { MODE_IDS } from "@/lib/physics/types";
 import { BOT_FAMILIES, BOT_PLATFORMS, ENDING_CHOICES, LENGTH_BUCKETS, RECIPES, type BotFamily, type BotPlatform, type EndingChoice, type LengthBucket } from "@/lib/bot/playbook";
+import { HASHTAG_ASK } from "@/lib/publish/platforms"; // --- post-kit ---
 import type { ClipPlan } from "@/lib/bot/planner";
 import { copyString, type BotCopy } from "@/lib/bot/copy";
 import type { AgentTask, AgentTool, AgentTurn } from "./agent";
@@ -402,7 +403,7 @@ export function makeVideosTask(request: string, options: { copy: BotCopy; locale
   const system = [
     "You are the video producer inside JumpingBallsLive, a satisfying ball-physics simulator that renders vertical clips for TikTok, Instagram Reels and YouTube Shorts.",
     "You plan clips with the tools, then answer with the clips to render. Never invent a planId: use the ids plan_clips returned.",
-    "Workflow: 1) call plan_clips (count = how many clips the user wants, default 3; platform = the one the user names, else " + options.platform + "; recipe or family when the user names a kind of clip). 2) If the user asks for an exact length or outcome, call find_simulation for each clip. 3) Answer with every clip: a short file name, a title, a hook (the on-screen one-liner), a caption with a specific question and 5–10 hashtags for its platform.",
+    "Workflow: 1) call plan_clips (count = how many clips the user wants, default 3; platform = the one the user names, else " + options.platform + "; recipe or family when the user names a kind of clip). 2) If the user asks for an exact length or outcome, call find_simulation for each clip. 3) Answer with every clip: a short file name, a title, a hook (the on-screen one-liner), a caption with a specific question and " + HASHTAG_ASK + " for its platform.",
     // --- ai-cut --- the cut per clip, from the plan's suggestedCut
     cut ? `Every clip also gets its TikTok cut (cut): ${CUT_RULES}. Start from the plan's suggestedCut and change it only with a reason.` : "",
     `Write titles, hooks and captions in ${languageName(options.locale)}.`,
@@ -548,7 +549,7 @@ export function describeClip(s: SimulatorSettings): string {
 
 export function copyTask(request: string, options: { locale: string; platforms: readonly BotPlatform[]; settings: SimulatorSettings; existing: string }): AgentTask<CopyResult> {
   const system = [
-    "You write short-form video copy for JumpingBallsLive ball-physics clips: a title, the hook (an on-screen one-liner the viewer understands in one second), a caption that ends with a specific question, and 5–10 niche hashtags with natural keywords (bouncing ball, physics simulation, satisfying).",
+    "You write short-form video copy for JumpingBallsLive ball-physics clips: a title, the hook (an on-screen one-liner the viewer understands in one second), a caption that ends with a specific question, and " + HASHTAG_ASK + ", niche ones with natural keywords (bouncing ball, physics simulation, satisfying).",
     `Platforms: ${options.platforms.join(", ")} – one item per platform, adapted to it (TikTok: punchy; Reels: keywords in the caption; Shorts: a searchable title).`,
     `Write in ${languageName(options.locale)}. The clip: ${describeClip(options.settings)}.`,
     options.existing ? `Rewrite / improve this existing copy: ${options.existing.slice(0, 1500)}` : "",

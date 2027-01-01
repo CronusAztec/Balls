@@ -59,6 +59,17 @@ export const POST_RULES = {
 
 /** The platforms POST_RULES.hashtags is for. */
 export const FEW_HASHTAG_PLATFORMS: readonly PublishPlatform[] = ["tiktok", "instagram"];
+
+/**
+ * What every AI that writes a post's words is told: the crew's producer, Make videos, Captions & hashtags and the posting plan.
+ * At least three, which their answers' schemas ask for.
+ */
+export const HASHTAG_ASK = `3-${POST_RULES.hashtags} hashtags`;
+
+/** The first hashtags of a list, as many as the clip's platform takes (the bot's "reels" is Instagram). YouTube's stay as they are. */
+export function hashtagsToPost(platform: string, tags: readonly string[]): string[] {
+  return FEW_HASHTAG_PLATFORMS.includes((platform === "reels" ? "instagram" : platform) as PublishPlatform) ? tags.slice(0, POST_RULES.hashtags) : [...tags];
+}
 // --- end post-kit ---
 
 /** The pages the quick share opens on a desktop, where the clip is uploaded by hand. */

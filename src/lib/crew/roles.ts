@@ -1,5 +1,6 @@
 import type { JsonSchema } from "@/lib/desktop/ai/jsonSchema";
 import { CLIP_NAME_MAX, HASHTAG_MAX_CHARS } from "@/lib/desktop/ai/normalise";
+import { HASHTAG_ASK } from "@/lib/publish/platforms"; // --- post-kit ---
 import { BOT_PLATFORMS, ENDING_STYLES, LENGTH_BUCKETS, type BotPlatform, type EndingStyle, type LengthBucket } from "@/lib/bot/playbook";
 import type { ModeId } from "@/lib/physics/types";
 import type { SimulatorSettings } from "@/lib/settings";
@@ -412,7 +413,7 @@ export const ROLE_SPECS: Readonly<Record<CrewRole, RoleSpec>> = {
     role: "producer",
     task: "crew.producer",
     card: [
-      "Your role: the producer. Write the words around each kept clip: a short file name (letters, digits, spaces, - and _), a title, a caption that ends on one specific question, and 5-10 hashtags for its platform.",
+      `Your role: the producer. Write the words around each kept clip: a short file name (letters, digits, spaces, - and _), a title, a caption that ends on one specific question, and ${HASHTAG_ASK} for its platform.`, // --- post-kit --- (one rule with Publish and the post kit)
       "The hook is the one drawn on the clip: copy it exactly as given, never change it. The series label goes in the caption.",
       "Every number in a title or caption is one the clip has (its numbers: what is on screen, its length, the payoff's second, the day); write no other.",
       "Write in the language you are asked for. Never quote other creators' titles or names.",

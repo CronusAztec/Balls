@@ -2,6 +2,8 @@ import { DEFAULT_BOT_WORLD, type BotWorld } from "@/lib/bot/finderRequest";
 import { BOT_DEFAULT_FAMILIES, BOT_FAMILIES, BOT_PLATFORMS, BUCKET_SECONDS, ENDING_STYLES, LENGTH_BUCKETS, RECIPES, recipeById, type BotFamily, type BotFamilyChoice, type BotPlatform, type BotRecipe, type EndingChoice, type LengthBucket } from "@/lib/bot/playbook";
 import { clipShareUrl, drain, payoffSecOf, planBaseSettings, planClipSteps, planTemplateSteps, rerollSeed, type ClipPlan, type PlanOptions, type RunFacts } from "@/lib/bot/planner"; // (--- pace-as-look --- planBaseSettings)
 import { askHookText, BINDINGS, EXPERIMENTAL, SIMPLE_LOOK, SIMPLE_TEXT, TEMPLATE_FORMATS, TEMPLATE_FORMAT_IDS, allTemplates, botRecipeById, readyTemplates, templateById, templateRecipeById, variantBinding, type BotLookId, type ModeBinding, type TemplateInfo } from "@/lib/bot/templates";
+import { captionToPaste } from "@/lib/bot/output"; // --- post-kit ---
+import { hashtagsToPost } from "@/lib/publish/platforms"; // --- post-kit ---
 import { copyString, isBotLocale, recipeCopyVars, recipeText, type BotCopy, type BotLocale } from "@/lib/bot/copy";
 import { factsOfExport, factsOfRun, mergeFacts, payoffMomentSync, planLikeFromSettings, runSync, scorePlanLike, scoreRecipeFor } from "@/lib/insights/score";
 import type { ClipFeatures } from "@/lib/recording/clipFeatures";
@@ -799,9 +801,9 @@ export interface StudioReviewOutcome {
 
 const emptyPanel = (studio: string, planHash: string | null): StudioPanelFile => ({ v: 1, studio, planHash, pre: null, post: null, replans: {}, records: { pre: {}, post: {} } });
 
-/** The words the plan wrote for a clip: the producer's fallback ("copy from the template"). */
+/** The words the plan wrote for a clip: the producer's fallback ("copy from the template"). --- post-kit --- With the hashtags the platform takes, as the bot's own caption files have them. */
 function templateCopy(plan: ClipPlan): TemplateCopy {
-  return { name: plan.id, title: plan.hook, caption: plan.post.caption, hashtags: [...plan.post.hashtags] };
+  return { name: plan.id, title: plan.hook, caption: captionToPaste(plan), hashtags: hashtagsToPost(plan.platform, plan.post.hashtags) };
 }
 
 /** The clip the crew left (a fix applied, the rule fix) as a plan record: the replan's plan when its seed is the clip's. */

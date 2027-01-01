@@ -19,9 +19,14 @@ import { PublishController, sendPlan } from "@/lib/publish/controller";
 import { defaultDraft } from "@/lib/publish/copy";
 import { coverFileName, coverPicture, coverSecOf, cutMarks, type CoverDeps } from "@/lib/publish/cover";
 import { postNotes, tiktokMarkNote, POST_NOTES } from "@/lib/publish/notes";
-import { LIMITS, POST_RULES, PUBLISH_PLATFORMS } from "@/lib/publish/platforms";
+import { HASHTAG_ASK, LIMITS, POST_RULES, PUBLISH_PLATFORMS, hashtagsToPost } from "@/lib/publish/platforms";
 import type { FetchLike } from "@/lib/publish/youtube";
 import { startSettings } from "@/lib/studioLooks";
+import { ROLE_SPECS } from "@/lib/crew/roles";
+import { normaliseCopyResult, normaliseMakeVideosResult } from "@/lib/desktop/ai/normalise";
+import { planTask, platformGuidance } from "@/lib/desktop/ai/plan";
+import { PlanStore, copyTask, makeVideosTask, type StudioPorts } from "@/lib/desktop/ai/studio";
+import { defaultSettings } from "@/lib/settings";
 
 /*
  * --- post-kit --- What the Publish block prepares for a post: the words open with the question the clip shows, TikTok and
@@ -128,6 +133,31 @@ describe("hashtags within five", () => {
     const section = read("src/components/simulator/sections/BotSection.tsx");
     expect(section.match(/clipboard\.writeText\(/g)).toHaveLength(1);
     expect(section).toContain("navigator.clipboard.writeText(captionToPaste(clip));");
+  });
+
+  it("asks every AI that writes a post for the same number, and keeps a model that writes more to it", () => {
+    expect(HASHTAG_ASK).toBe("3-5 hashtags");
+    expect(HASHTAG_ASK.endsWith(`-${POST_RULES.hashtags} hashtags`)).toBe(true);
+    const prompts = {
+      producer: ROLE_SPECS.producer.card,
+      makeVideos: makeVideosTask("x", { copy: en.ViralBot, locale: "en", platform: "reels", store: new PlanStore(), ports: {} as StudioPorts }).system,
+      copy: copyTask("", { locale: "en", platforms: ["reels"], settings: defaultSettings("classic"), existing: "" }).system,
+      plan: planTask({ clips: [], outcomes: [], channels: [], perDay: 1, now: 0, quietFrom: "22:00", quietTo: "07:00", language: "en" } as unknown as Parameters<typeof planTask>[0]).system,
+      tiktok: platformGuidance("tiktok"),
+      instagram: platformGuidance("instagram"),
+    };
+    for (const [name, text] of Object.entries(prompts)) {
+      // every count of hashtags a prompt states, in either dash: one, and the same one
+      expect(text.match(/\d+(?:\s*[-–]\s*\d+)?(?: \w+)? hashtags/g), name).toEqual([HASHTAG_ASK]);
+    }
+    const ten = Array.from({ length: 10 }, (_, i) => `#tag${i}`);
+    expect(hashtagsToPost("reels", ten)).toEqual(ten.slice(0, 5));
+    expect(hashtagsToPost("shorts", ten)).toEqual(ten);
+    const item = (platform: string) => ({ platform, title: "t", hook: "h", caption: "c?", hashtags: ten });
+    const copied = normaliseCopyResult({ items: [item("tiktok"), item("reels"), item("shorts")] }, ["tiktok", "reels", "shorts"]) as { items: { hashtags: string[] }[] };
+    expect(copied.items.map((i) => i.hashtags.length)).toEqual([5, 5, 10]);
+    const made = normaliseMakeVideosResult({ clips: [{ planId: "p", name: "n", ...item("reels") }], summary: "" }, []) as { clips: { hashtags: string[] }[] };
+    expect(made.clips[0].hashtags).toEqual(ten.slice(0, 5));
   });
 });
 

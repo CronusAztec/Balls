@@ -1,4 +1,4 @@
-import { LIMITS } from "@/lib/publish/platforms";
+import { HASHTAG_ASK, LIMITS, hashtagsToPost } from "@/lib/publish/platforms";
 import type { AgentTask } from "./agent";
 import type { JsonSchema } from "./jsonSchema";
 import { HASHTAG_MAX_CHARS, fitText, normaliseHashtags } from "./normalise";
@@ -123,9 +123,9 @@ export function platformGuidance(platform: string): string {
   switch (familyOf(platform)) {
     case "tiktok":
       // --- autonomy --- Postiz's own TikTok limit, the one checkPlanResult and the card hold the text to (socialCard.ts)
-      return `TikTok: punchy caption, a specific question, 3–6 hashtags, at most ${POSTIZ_TIKTOK_CAPTION_MAX} characters.`;
+      return `TikTok: punchy caption, a specific question, ${HASHTAG_ASK}, at most ${POSTIZ_TIKTOK_CAPTION_MAX} characters.`;
     case "instagram":
-      return `Instagram Reels: keywords in the caption, a question, 5–10 hashtags, at most ${LIMITS.instagram.caption} characters and ${LIMITS.instagram.hashtags} hashtags.`;
+      return `Instagram Reels: keywords in the caption, a question, ${HASHTAG_ASK}, at most ${LIMITS.instagram.caption} characters.`;
     case "youtube":
       return `YouTube Shorts: a searchable title (2–${LIMITS.youtube.title} characters) and a description with keywords and #Shorts.`;
     default:
@@ -234,7 +234,7 @@ export function planTask(options: PlanOptions): AgentTask<PlanResult> {
   const outcomes = options.outcomes.slice(0, PLAN_MAX_OUTCOMES);
   const system = [
     "You schedule short-form posts for JumpingBallsLive, a satisfying ball-physics simulator whose clips go to TikTok, Instagram Reels and YouTube Shorts through Postiz. You only propose: a person reviews every proposal and chooses TikTok's audience and interaction settings. Never write those.",
-    `Pick at most ${options.perDay} clip(s) for today from the list, each for one or more of the channels, with a text per channel, a title for YouTube, 3–10 hashtags, a time and one sentence why (why this clip, why this time).`,
+    `Pick at most ${options.perDay} clip(s) for today from the list, each for one or more of the channels, with a text per channel, a title for YouTube, ${HASHTAG_ASK}, a time and one sentence why (why this clip, why this time).`,
     `Time: it is ${localStamp(options.now)} on this PC (${isoOf(options.now)} UTC). Quiet hours ${options.quietFrom}–${options.quietTo} local: never propose a time inside them. A time is "now" or an ISO time in UTC within the next 48 hours, e.g. ${isoOf(options.now + 3 * 60 * 60_000)}. Prefer evenings and weekends when the research below says so.`,
     `Write the texts in ${languageName(options.language)}. ${[...new Set(options.channels.map((c) => c.platform))].map(platformGuidance).join(" ")}`,
     "Channels (integrationId, platform, name):",
