@@ -1,6 +1,99 @@
 {
   "releases": [
     {
+      "id": "site-1-24-1",
+      "product": "site",
+      "version": "1.24.1",
+      "date": "2027-01-01",
+      "headline": {
+        "en": "Small fixes for fights, publishing and the studio",
+        "pl": "Drobne poprawki walk, publikowania i studia",
+        "es": "Pequeñas correcciones en peleas, publicación y estudio"
+      },
+      "items": [
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "Publish now gives a Fight League clip the question it shows as its title, for example Thor or Loki. Before, every fight was called Who wins.",
+            "pl": "Publikuj nadaje teraz klipowi z Ligi walk tytuł z pytaniem, które w nim widać, na przykład Thor czy Loki. Wcześniej każda walka miała tytuł Kto wygra.",
+            "es": "Publicar pone ahora como título de un clip de la Liga de combate la pregunta que muestra, por ejemplo Thor o Loki. Antes todas las peleas se titulaban Quién gana."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A recording that its Clip Length ends before the run is over now says so on its result, as a fast export does.",
+            "pl": "Nagranie, które kończy się przed końcem przebiegu, mówi o tym teraz w swoim wyniku, tak jak szybki eksport.",
+            "es": "Una grabación que termina antes que la partida lo dice ahora en su resultado, igual que una exportación rápida."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "In the theme Plate, Classic, Lines and Paint now show their result at the end of a clip with captions of your own too.",
+            "pl": "W motywie Plansza tryby Klasyczny, Linie i Malowanie pokazują teraz wynik na końcu także w klipie z własnymi napisami.",
+            "es": "Con el tema Lámina, los modos Clásico, Líneas y Pintar muestran ahora el resultado al final también en un clip con subtítulos propios."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "In Fight League, Surprise me now picks fights that either side can win, in duels and in teams of two. You can still choose every pair by hand.",
+            "pl": "W Lidze walk Zaskocz mnie wybiera teraz walki, które może wygrać każda ze stron, w pojedynkach i w parach. Każde starcie nadal ustawisz ręcznie.",
+            "es": "En la Liga de combate, Sorpréndeme elige ahora peleas que puede ganar cualquiera de los dos bandos, en duelos y por parejas. Aún puedes elegir a mano cualquier enfrentamiento."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "When a platform refuses a post, Publish says so in plain words first. The platform's own message is under Error details.",
+            "pl": "Gdy platforma odrzuci post, Publikuj mówi o tym najpierw prostymi słowami. Komunikat platformy jest w Szczegółach błędu.",
+            "es": "Cuando una plataforma rechaza una publicación, Publicar lo explica primero con palabras sencillas. El mensaje de la plataforma está en Detalles del error."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Captions written by the Windows app's AI and posts it plans now keep to five hashtags, and a planned clip's post says its question once.",
+            "pl": "Opisy pisane przez AI w aplikacji Windows i planowane przez nią posty mają teraz najwyżej pięć hashtagów, a post z zaplanowanym klipem zadaje swoje pytanie raz.",
+            "es": "Los textos que escribe la IA de la app de Windows y las publicaciones que planifica llevan ahora cinco hashtags como máximo, y la publicación de un clip planificado hace su pregunta una sola vez."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The playbook score now counts the question a clip opens with as its hook, so such a clip scores higher than before.",
+            "pl": "Ocena według poradnika liczy teraz pytanie na początku klipu jako jego haczyk, więc taki klip ma wyższą ocenę niż wcześniej.",
+            "es": "La puntuación según la guía cuenta ahora como gancho la pregunta con la que empieza un clip, así que ese clip puntúa más que antes."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Tips, notes and error messages in the studio and the Windows app now read as short, plain sentences.",
+            "pl": "Podpowiedzi, uwagi i komunikaty błędów w studiu i w aplikacji Windows to teraz krótkie, proste zdania.",
+            "es": "Los consejos, las notas y los mensajes de error del estudio y de la app de Windows son ahora frases cortas y sencillas."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "On a laptop, the answer of Make me a clip in Fight League is no longer hidden under the panel. On a phone, a finished export shows a tick.",
+            "pl": "Na laptopie odpowiedź Zrób mi klip w Lidze walk nie chowa się już pod panelem. Na telefonie gotowy eksport ma znaczek gotowości.",
+            "es": "En un portátil, la respuesta de Hazme un clip en la Liga de combate ya no queda oculta bajo el panel. En el móvil, una exportación terminada lleva una marca."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "After you open an older planned link, Make me a clip starts from the normal look again. The opened link keeps its own look.",
+            "pl": "Po otwarciu starszego zaplanowanego linku Zrób mi klip znów zaczyna od zwykłego wyglądu. Sam link zachowuje swój wygląd.",
+            "es": "Tras abrir un enlace planificado antiguo, Hazme un clip vuelve a partir del aspecto normal. El enlace abierto conserva el suyo."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-24-0",
       "product": "site",
       "version": "1.24.0",

@@ -7,6 +7,26 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.24.1 · 2027-01-01
+
+Small fixes for fights, publishing and the studio
+
+### Improved
+
+- In Fight League, Surprise me now picks fights that either side can win, in duels and in teams of two. You can still choose every pair by hand.
+- When a platform refuses a post, Publish says so in plain words first. The platform's own message is under Error details.
+- Captions written by the Windows app's AI and posts it plans now keep to five hashtags, and a planned clip's post says its question once.
+- The playbook score now counts the question a clip opens with as its hook, so such a clip scores higher than before.
+- Tips, notes and error messages in the studio and the Windows app now read as short, plain sentences.
+
+### Fixed
+
+- Publish now gives a Fight League clip the question it shows as its title, for example Thor or Loki. Before, every fight was called Who wins.
+- A recording that its Clip Length ends before the run is over now says so on its result, as a fast export does.
+- In the theme Plate, Classic, Lines and Paint now show their result at the end of a clip with captions of your own too.
+- On a laptop, the answer of Make me a clip in Fight League is no longer hidden under the panel. On a phone, a finished export shows a tick.
+- After you open an older planned link, Make me a clip starts from the normal look again. The opened link keeps its own look.
+
 ## Website 1.24.0 · 2026-12-31
 
 Fight League rebuilt, with a weapon that grows
