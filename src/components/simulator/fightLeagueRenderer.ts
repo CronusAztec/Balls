@@ -152,6 +152,8 @@ export const DEFAULT_FIGHT_LEAGUE_LABELS: FightLeagueLabels = {
 
 /** The arena unit's share of the field (the effects' size), as the mode uses it. */
 const UNIT_FRAC = 0.065;
+/** --- heavy-rules --- How far the fan-made line's letters reach over their baseline, in shares of its size. */
+const FAN_TOP = 0.76;
 
 /** --- heavy-rules --- A share at a threshold counts as reaching it (a sum of a step's hits carries rounding). */
 const SHARE_EPS = 1e-9;
@@ -1110,15 +1112,22 @@ export class FightLeagueLayer {
   /**
    * The export frame's background (the recorder's hook, before the square and the watermark): the stage in the letterbox
    * bars (not on the theme stage) and – in a 9:16 frame with the plates on – the plates above and below the square.
+   * `onStage`: the bars are the page's own, round the canvas that lies over them (stageLayer.ts), no frame of a clip.
    */
-  paintExportBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop | null) {
+  paintExportBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop | null, onStage = false) {
     const view = this.view;
     if (!view) return;
     if (this.house) {
       // --- plate-redesign --- the house look: the theme's ground in the bars, the head block in the plates' place; --- heavy-rules --- and
       // under the square of a 9:16 frame the fan-made line, clear of the watermark's badge over it
       const { fan } = this.place;
-      if (this.tall && crop) this.drawFanLine(ctx, this.labels.fanMade, crop.dx + fan.x * crop.dw, crop.dy + fan.y * crop.dh, fan.px * crop.dw, fan.w * crop.dw);
+      if (this.tall && crop) {
+        const px = fan.px * crop.dw;
+        const y = crop.dy + fan.y * crop.dh;
+        // (on a small stage that is under a px from the square, whose canvas lies over the bar and cut the letters' tops: whole px, clear of it)
+        const clear = onStage ? Math.ceil(crop.dy + crop.dh + FAN_TOP * px) + 1 : y;
+        this.drawFanLine(ctx, this.labels.fanMade, crop.dx + fan.x * crop.dw, Math.max(y, clear), px, fan.w * crop.dw);
+      }
       return;
     }
     const pal = stagePalette(view.settings.stage);

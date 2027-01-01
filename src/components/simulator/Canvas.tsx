@@ -1633,11 +1633,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // --- end slow-motion --- (offline)
 
     /** The page's background round this canvas' picture: in an export's bars, and in the strip and at the sides of the live stage's smaller picture (--- plate-redesign --- shrinkStage.ts). */
-    const paintGround = (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => {
+    const paintGround = (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop, onStage = false) => {
       bgPainter().paintExport(c, width, height, crop, backgroundLook());
-      if (engine.isFightLeagueMode()) flLayer.paintExportBackdrop(c, width, height, crop); // --- fl-overhaul --- (Stage 3) the stage in the bars, the 9:16 plates
+      if (engine.isFightLeagueMode()) flLayer.paintExportBackdrop(c, width, height, crop, onStage); // --- fl-overhaul --- (Stage 3) the stage in the bars, the 9:16 plates
       if (engine.isBeatMachineMode()) machineLayer.paintExportBackdrop(c, width, height); // --- stage-fill --- (round two, B8) Beat Machines' stage in the bars
     };
+
+    /** The same in the layer over the stage's frame (stageLayer.ts), on which this canvas lies. */
+    const paintStageGround = (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => paintGround(c, width, height, crop, true);
 
     // --- plate-redesign --- (what those bars are painted from: the layer over the stage's frame paints them again only when it
     // changes. Fight League's own stage carries its fighters' plates there, which change with the fight)
@@ -5135,7 +5138,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- end watermark-everywhere ---
       // --- plate-redesign --- the layer over the frame, once the canvas is done: the page's view only, never in a recorded frame
       if (frameLayer) {
-        frameLayer.paint({ head: block, strip: stripView, worldWidth: size.width, ground: paintGround, groundKey: groundKey(!!block), groundImage: bgImageRef.current, faces: clipFontsLoaded() });
+        frameLayer.paint({ head: block, strip: stripView, worldWidth: size.width, ground: paintStageGround, groundKey: groundKey(!!block), groundImage: bgImageRef.current, faces: clipFontsLoaded() });
         if (stripView) stageShrinkRef.current = stripView.shrink; // (pictureX(): a pointer follows the picture that is seen)
       }
 
